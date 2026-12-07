@@ -6,7 +6,6 @@ import {
     ModalBody,
     ModalFooter,
     ModalCloseButton,
-    FormControl,
     Flex,
     Box,
     Text,
@@ -134,7 +133,6 @@ import ActionButton from 'components/buttons/ActionButton';
             <form onSubmit={handleSubmit}>
               <Flex direction="row" w="100%" gap="20px">
                 <Box flex="1">
-                  <FormControl>
                     {mode === 'create' && (
                       <>
                         <FormInput
@@ -229,10 +227,8 @@ import ActionButton from 'components/buttons/ActionButton';
                         />
                       </>
                     )}
-                  </FormControl>
                 </Box>
                 <Box flex="1">
-                  <FormControl>
                     <FormInput
                       label="Full name"
                       labelColor={textColor}
@@ -296,7 +292,6 @@ import ActionButton from 'components/buttons/ActionButton';
                         ))}
                       </Box>
                     )}
-                  </FormControl>
                 </Box>
               </Flex>
             </form>

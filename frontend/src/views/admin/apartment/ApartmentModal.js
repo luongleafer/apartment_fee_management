@@ -6,7 +6,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalCloseButton,
-  FormControl,
   Flex,
   Box,
   Text,
@@ -67,7 +66,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
               <ModalBody>
                   <Flex direction="row" w="100%" gap="20px">
                       <Box flex="1">
-                          <FormControl>
                               {mode !== 'view' && (
                                   <>
                                       <FormInput
@@ -126,11 +124,9 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                                       />
                                   </>
                               )}
-                          </FormControl>
                       </Box>
 
                       <Box flex="1">
-                          <FormControl>
                               <FormInput
                                 label="Floor"
                                 labelColor={textColor}
@@ -199,7 +195,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                                       ))}
                                   </Box>
                               )}
-                          </FormControl>
                       </Box>
                   </Flex>
               </ModalBody>

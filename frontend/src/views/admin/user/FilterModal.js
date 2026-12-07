@@ -142,39 +142,33 @@ import ActionButton from 'components/buttons/ActionButton';
             <form onSubmit={handleFilterSubmit}>
               <Flex direction="row" w="100%" gap="20px">
                 <Box flex="1">
-                  <FormControl>
-                    <FormInput
-                      label="Full Name"
-                      labelColor={textColor}
-                      showRequired
-                      name="fullname"
-                      value={filters.fullname}
-                      onChange={handleFilterChange}
-                      placeholder="Enter full name"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Username"
-                      labelColor={textColor}
-                      showRequired
-                      name="username"
-                      value={filters.username}
-                      onChange={handleFilterChange}
-                      placeholder="Enter username"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Apartment"
-                      labelColor={textColor}
-                      showRequired
-                      name="apartment"
-                      value={filters.apartment}
-                      onChange={handleFilterChange}
-                      placeholder="Enter apartments (e.g., A101,A102)"
-                    />
-                  </FormControl>
+                  <FormInput
+                    label="Full Name"
+                    labelColor={textColor}
+                    showRequired
+                    name="fullname"
+                    value={filters.fullname}
+                    onChange={handleFilterChange}
+                    placeholder="Enter full name"
+                  />
+                  <FormInput
+                    label="Username"
+                    labelColor={textColor}
+                    showRequired
+                    name="username"
+                    value={filters.username}
+                    onChange={handleFilterChange}
+                    placeholder="Enter username"
+                  />
+                  <FormInput
+                    label="Apartment"
+                    labelColor={textColor}
+                    showRequired
+                    name="apartment"
+                    value={filters.apartment}
+                    onChange={handleFilterChange}
+                    placeholder="Enter apartments (e.g., A101,A102)"
+                  />
                   <FormControl>
                     <FormLabel
                       display="flex"
@@ -203,47 +197,41 @@ import ActionButton from 'components/buttons/ActionButton';
                   </FormControl>
                 </Box>
                 <Box flex="1">
-                  <FormControl>
-                    <FormInput
-                      label="Floors"
-                      labelColor={textColor}
-                      showRequired
-                      name="floors"
-                      value={filters.floors}
-                      onChange={handleFilterChange}
-                      placeholder="Enter floors (e.g., 1,2,3)"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormSelect
-                      label="Status"
-                      labelColor={textColor}
-                      showRequired
-                      name="status"
-                      value={filters.status}
-                      onChange={handleFilterChange}
-                      placeholder="Select status"
-                    >
-                      <option value="None">None</option>
-                      <option value="ACTIVATED">ACTIVATED</option>
-                      <option value="UNACTIVATED">UNACTIVATED</option>
-                    </FormSelect>
-                  </FormControl>
-                  <FormControl>
-                    <FormSelect
-                      label="Role"
-                      labelColor={textColor}
-                      showRequired
-                      name="role"
-                      value={filters.role}
-                      onChange={handleFilterChange}
-                      placeholder="Select role"
-                    >
-                      <option value="None">None</option>
-                      <option value="ADMIN">ADMIN</option>
-                      <option value="USER">USER</option>
-                    </FormSelect>
-                  </FormControl>
+                  <FormInput
+                    label="Floors"
+                    labelColor={textColor}
+                    showRequired
+                    name="floors"
+                    value={filters.floors}
+                    onChange={handleFilterChange}
+                    placeholder="Enter floors (e.g., 1,2,3)"
+                  />
+                  <FormSelect
+                    label="Status"
+                    labelColor={textColor}
+                    showRequired
+                    name="status"
+                    value={filters.status}
+                    onChange={handleFilterChange}
+                    placeholder="Select status"
+                  >
+                    <option value="None">None</option>
+                    <option value="ACTIVATED">ACTIVATED</option>
+                    <option value="UNACTIVATED">UNACTIVATED</option>
+                  </FormSelect>
+                  <FormSelect
+                    label="Role"
+                    labelColor={textColor}
+                    showRequired
+                    name="role"
+                    value={filters.role}
+                    onChange={handleFilterChange}
+                    placeholder="Select role"
+                  >
+                    <option value="None">None</option>
+                    <option value="ADMIN">ADMIN</option>
+                    <option value="USER">USER</option>
+                  </FormSelect>
                   {error.length > 0 && (
                     <Box ms="4px" mb="8px">
                       {error.map((errMsg, index) => (

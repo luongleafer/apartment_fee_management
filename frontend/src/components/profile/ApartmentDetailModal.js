@@ -6,7 +6,6 @@ import {
     ModalBody,
     ModalFooter,
     ModalCloseButton,
-    FormControl,
     Flex,
     Box,
     useColorModeValue,
@@ -47,7 +46,6 @@ import ActionButton from 'components/buttons/ActionButton';
           <ModalBody>
             <Flex direction="row" w="100%" gap="20px">
               <Box flex="1">
-                <FormControl>
                       <FormInput
                         label="Apartment Number"
                         labelColor={textColor}
@@ -70,12 +68,10 @@ import ActionButton from 'components/buttons/ActionButton';
                         onChange={handleChange}
                         isReadOnly={true}
                       />
-  
-                </FormControl>
+
               </Box>
   
               <Box flex="1">
-                <FormControl>
                   <FormInput
                     label="Floor"
                     labelColor={textColor}
@@ -109,7 +105,6 @@ import ActionButton from 'components/buttons/ActionButton';
   isReadOnly={true}
 />
 
-                </FormControl>
               </Box>
             </Flex>
           </ModalBody>

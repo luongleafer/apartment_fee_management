@@ -6,7 +6,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalCloseButton,
-  FormControl,
   Flex,
   Box,
   Text,
@@ -54,7 +53,6 @@ const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
         <ModalBody>
           <Flex direction="row" w="100%" gap="20px">
             <Box flex="1">
-              <FormControl>
                 {mode === 'create' && (
                   <>
                     <FormInput
@@ -86,7 +84,6 @@ const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                   </>
                 )}
 
-              </FormControl>
                               {error && (
                                 <Box ms="4px" mb="8px">
                                   {error.map((errMsg, index) => (

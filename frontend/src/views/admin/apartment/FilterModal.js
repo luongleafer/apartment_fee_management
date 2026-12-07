@@ -141,39 +141,33 @@ export default function ApartmentFilterModal({ isOpen, onClose, onFilterSuccess 
           <form onSubmit={handleFilterSubmit}>
             <Flex direction="row" w="100%" gap="20px">
               <Box flex="1">
-                <FormControl>
-                  <FormInput
-                    label="Apartment Number"
-                    labelColor={textColor}
-                    showRequired
-                    name="apartmentNumber"
-                    value={filters.apartmentNumber}
-                    onChange={handleFilterChange}
-                    placeholder="Enter apartment number"
-                  />
-                </FormControl>
-                <FormControl>
-                  <FormInput
-                    label="Room Number"
-                    labelColor={textColor}
-                    showRequired
-                    name="roomNumber"
-                    value={filters.roomNumber}
-                    onChange={handleFilterChange}
-                    placeholder="Enter room number"
-                  />
-                </FormControl>
-                <FormControl>
-                  <FormInput
-                    label="Floors"
-                    labelColor={textColor}
-                    showRequired
-                    name="floors"
-                    value={filters.floors}
-                    onChange={handleFilterChange}
-                    placeholder="Enter floors (e.g., 1,2,3)"
-                  />
-                </FormControl>
+                <FormInput
+                  label="Apartment Number"
+                  labelColor={textColor}
+                  showRequired
+                  name="apartmentNumber"
+                  value={filters.apartmentNumber}
+                  onChange={handleFilterChange}
+                  placeholder="Enter apartment number"
+                />
+                <FormInput
+                  label="Room Number"
+                  labelColor={textColor}
+                  showRequired
+                  name="roomNumber"
+                  value={filters.roomNumber}
+                  onChange={handleFilterChange}
+                  placeholder="Enter room number"
+                />
+                <FormInput
+                  label="Floors"
+                  labelColor={textColor}
+                  showRequired
+                  name="floors"
+                  value={filters.floors}
+                  onChange={handleFilterChange}
+                  placeholder="Enter floors (e.g., 1,2,3)"
+                />
                 <FormControl>
                   <FormLabel
                     display="flex"
@@ -202,52 +196,44 @@ export default function ApartmentFilterModal({ isOpen, onClose, onFilterSuccess 
                 </FormControl>
               </Box>
               <Box flex="1">
-                <FormControl>
-                  <FormInput
-                    label="Min Area"
-                    labelColor={textColor}
-                    showRequired
-                    name="minArea"
-                    type="number"
-                    value={filters.minArea}
-                    onChange={handleFilterChange}
-                    placeholder="Enter min area"
-                  />
-                </FormControl>
-                <FormControl>
-                  <FormInput
-                    label="Max Area"
-                    labelColor={textColor}
-                    showRequired
-                    name="maxArea"
-                    type="number"
-                    value={filters.maxArea}
-                    onChange={handleFilterChange}
-                    placeholder="Enter max area"
-                  />
-                </FormControl>
-                <FormControl>
-                  <FormInput
-                    label="Status"
-                    labelColor={textColor}
-                    showRequired
-                    name="status"
-                    value={filters.status}
-                    onChange={handleFilterChange}
-                    placeholder="Enter statuses (e.g., AVAILABLE,OCCUPIED)"
-                  />
-                </FormControl>
-                <FormControl>
-                  <FormInput
-                    label="Type"
-                    labelColor={textColor}
-                    showRequired
-                    name="type"
-                    value={filters.type}
-                    onChange={handleFilterChange}
-                    placeholder="Enter types (e.g., PENTHOUSE,KIOT,STANDARD)"
-                  />
-                </FormControl>
+                <FormInput
+                  label="Min Area"
+                  labelColor={textColor}
+                  showRequired
+                  name="minArea"
+                  type="number"
+                  value={filters.minArea}
+                  onChange={handleFilterChange}
+                  placeholder="Enter min area"
+                />
+                <FormInput
+                  label="Max Area"
+                  labelColor={textColor}
+                  showRequired
+                  name="maxArea"
+                  type="number"
+                  value={filters.maxArea}
+                  onChange={handleFilterChange}
+                  placeholder="Enter max area"
+                />
+                <FormInput
+                  label="Status"
+                  labelColor={textColor}
+                  showRequired
+                  name="status"
+                  value={filters.status}
+                  onChange={handleFilterChange}
+                  placeholder="Enter statuses (e.g., AVAILABLE,OCCUPIED)"
+                />
+                <FormInput
+                  label="Type"
+                  labelColor={textColor}
+                  showRequired
+                  name="type"
+                  value={filters.type}
+                  onChange={handleFilterChange}
+                  placeholder="Enter types (e.g., PENTHOUSE,KIOT,STANDARD)"
+                />
                 {error.length > 0 && (
                   <Box ms="4px" mb="8px">
                     {error.map((errMsg, index) => (

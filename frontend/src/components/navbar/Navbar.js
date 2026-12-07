@@ -8,39 +8,38 @@ import {
   Link,
   Text,
   useColorModeValue,
-} from "@chakra-ui/react";
-import PropTypes from "prop-types";
-import React, { useState, useEffect } from "react";
-import AdminNavbarLinks from "components/navbar/NavbarLinksAdmin";
+} from '@chakra-ui/react';
+import PropTypes from 'prop-types';
+import React, { useState, useEffect } from 'react';
+import AdminNavbarLinks from 'components/navbar/NavbarLinksAdmin';
 
-export default function AdminNavbar(props) {
+export default function Navbar(props) {
   const [scrolled, setScrolled] = useState(false);
+  const isRtl = document.documentElement.dir === 'rtl';
 
   useEffect(() => {
-    window.addEventListener("scroll", changeNavbar);
+    window.addEventListener('scroll', changeNavbar);
 
     return () => {
-      window.removeEventListener("scroll", changeNavbar);
+      window.removeEventListener('scroll', changeNavbar);
     };
   });
 
   const { secondary, message, brandText } = props;
 
   // Here are all the props that may change depending on navbar's type or state.(secondary, variant, scrolled)
-  let mainText = useColorModeValue("navy.700", "white");
-  let secondaryText = useColorModeValue("gray.700", "white");
-  let navbarPosition = "fixed";
-  let navbarFilter = "none";
-  let navbarBackdrop = "blur(20px)";
-  let navbarShadow = "none";
-  let navbarBg = useColorModeValue(
-    "rgba(244, 247, 254, 0.2)",
-    "rgba(11,20,55,0.5)"
-  );
-  let navbarBorder = "transparent";
-  let secondaryMargin = "0px";
-  let paddingX = "15px";
-  let gap = "0px";
+  let mainText = useColorModeValue('navy.700', 'white');
+  let secondaryText = useColorModeValue('gray.700', 'white');
+  let navbarPosition = 'fixed';
+  let navbarFilter = 'none';
+  let navbarBackdrop = 'blur(20px)';
+  let navbarShadow = 'none';
+  let navbarBg = useColorModeValue('rgba(244, 247, 254, 0.2)', 'rgba(11,20,55,0.5)');
+  let navbarBorder = 'transparent';
+  let secondaryMargin = '0px';
+  let paddingX = '15px';
+  let gap = '0px';
+  const sidePosition = { base: '12px', md: '30px', lg: '30px', xl: '30px' };
   const changeNavbar = () => {
     if (window.scrollY > 1) {
       setScrolled(true);
@@ -66,40 +65,40 @@ export default function AdminNavbar(props) {
       transitionDuration=' 0.25s, 0.25s, 0.25s, 0s'
       transition-property='box-shadow, background-color, filter, border'
       transitionTimingFunction='linear, linear, linear, linear'
-      alignItems={{ xl: "center" }}
-      display={secondary ? "block" : "flex"}
+      alignItems={{ xl: 'center' }}
+      display={secondary ? 'block' : 'flex'}
       minH='75px'
-      justifyContent={{ xl: "center" }}
+      justifyContent={{ xl: 'center' }}
       lineHeight='25.6px'
       mx='auto'
       mt={secondaryMargin}
       pb='8px'
-      left={{ base: "12px", md: "30px", lg: "30px", xl: "30px" }}
+      {...(isRtl ? { left: sidePosition } : { right: sidePosition })}
       px={{
         sm: paddingX,
-        md: "10px",
+        md: '10px',
       }}
       ps={{
-        xl: "12px",
+        xl: '12px',
       }}
       pt='8px'
-      top={{ base: "12px", md: "16px", xl: "18px" }}
+      top={{ base: '12px', md: '16px', lg: '20px', xl: '20px' }}
       w={{
-        base: "calc(100vw - 6%)",
-        md: "calc(100vw - 8%)",
-        lg: "calc(100vw - 6%)",
-        xl: "calc(100vw - 350px)",
-        "2xl": "calc(100vw - 365px)",
+        base: 'calc(100vw - 6%)',
+        md: 'calc(100vw - 8%)',
+        lg: 'calc(100vw - 6%)',
+        xl: 'calc(100vw - 350px)',
+        '2xl': 'calc(100vw - 365px)',
       }}>
       <Flex
         w='100%'
         flexDirection={{
-          sm: "column",
-          md: "row",
+          sm: 'column',
+          md: 'row',
         }}
-        alignItems={{ xl: "center" }}
+        alignItems={{ xl: 'center' }}
         mb={gap}>
-        <Box mb={{ sm: "8px", md: "0px" }}>
+        <Box mb={{ sm: '8px', md: '0px' }}>
           <Breadcrumb>
             <BreadcrumbItem color={secondaryText} fontSize='sm' mb='5px'>
               <BreadcrumbLink href='#' color={secondaryText}>
@@ -107,7 +106,7 @@ export default function AdminNavbar(props) {
               </BreadcrumbLink>
             </BreadcrumbItem>
 
-            <BreadcrumbItem color={secondaryText} fontSize='sm'>
+            <BreadcrumbItem color={secondaryText} fontSize='sm' mb='5px'>
               <BreadcrumbLink href='#' color={secondaryText}>
                 {brandText}
               </BreadcrumbLink>
@@ -123,17 +122,17 @@ export default function AdminNavbar(props) {
             fontSize='34px'
             _hover={{ color: { mainText } }}
             _active={{
-              bg: "inherit",
-              transform: "none",
-              borderColor: "transparent",
+              bg: 'inherit',
+              transform: 'none',
+              borderColor: 'transparent',
             }}
             _focus={{
-              boxShadow: "none",
+              boxShadow: 'none',
             }}>
             {brandText}
           </Link>
         </Box>
-        <Box ms='auto' w={{ sm: "100%", md: "unset" }}>
+        <Box ms='auto' w={{ sm: '100%', md: 'unset' }}>
           <AdminNavbarLinks
             onOpen={props.onOpen}
             logoText={props.logoText}
@@ -148,7 +147,7 @@ export default function AdminNavbar(props) {
   );
 }
 
-AdminNavbar.propTypes = {
+Navbar.propTypes = {
   brandText: PropTypes.string,
   variant: PropTypes.string,
   secondary: PropTypes.bool,

@@ -216,7 +216,6 @@ function SignIn() {
           me="auto"
           mb={{ base: '20px', md: 'auto' }}
         >
-          <FormControl>
             <AuthInput
               label="Username"
               isRequired
@@ -272,7 +271,6 @@ function SignIn() {
             >
               Sign In
             </Button>
-          </FormControl>
           <Flex
             flexDirection="column"
             justifyContent="center"

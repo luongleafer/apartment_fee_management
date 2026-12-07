@@ -155,117 +155,99 @@ import ActionButton from 'components/buttons/ActionButton';
             <form onSubmit={handleFilterSubmit}>
               <Flex direction="row" w="100%" gap="20px">
                 <Box flex="1">
-                  <FormControl>
-                    <FormInput
-                      label="Apartment Number"
-                      labelColor={textColor}
-                      showRequired
-                      name="apartmentNumber"
-                      value={filters.apartmentNumber}
-                      onChange={handleFilterChange}
-                      placeholder="Enter apartment number"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Description"
-                      labelColor={textColor}
-                      showRequired
-                      name="description"
-                      value={filters.description}
-                      onChange={handleFilterChange}
-                      placeholder="Enter description"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Min Amount"
-                      labelColor={textColor}
-                      showRequired
-                      name="minAmount"
-                      type="number"
-                      value={filters.minAmount}
-                      onChange={handleFilterChange}
-                      placeholder="Enter min amount"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Max Amount"
-                      labelColor={textColor}
-                      showRequired
-                      name="maxAmount"
-                      type="number"
-                      value={filters.maxAmount}
-                      onChange={handleFilterChange}
-                      placeholder="Enter max amount"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormSelect
-                      label="Bill Type"
-                      labelColor={textColor}
-                      showRequired
-                      name="billType"
-                      value={filters.billType}
-                      onChange={handleFilterChange}
-                      placeholder="Select bill type"
-                    >
-                      {billTypeOptions.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </FormSelect>
-                  </FormControl>
+                  <FormInput
+                    label="Apartment Number"
+                    labelColor={textColor}
+                    showRequired
+                    name="apartmentNumber"
+                    value={filters.apartmentNumber}
+                    onChange={handleFilterChange}
+                    placeholder="Enter apartment number"
+                  />
+                  <FormInput
+                    label="Description"
+                    labelColor={textColor}
+                    showRequired
+                    name="description"
+                    value={filters.description}
+                    onChange={handleFilterChange}
+                    placeholder="Enter description"
+                  />
+                  <FormInput
+                    label="Min Amount"
+                    labelColor={textColor}
+                    showRequired
+                    name="minAmount"
+                    type="number"
+                    value={filters.minAmount}
+                    onChange={handleFilterChange}
+                    placeholder="Enter min amount"
+                  />
+                  <FormInput
+                    label="Max Amount"
+                    labelColor={textColor}
+                    showRequired
+                    name="maxAmount"
+                    type="number"
+                    value={filters.maxAmount}
+                    onChange={handleFilterChange}
+                    placeholder="Enter max amount"
+                  />
+                  <FormSelect
+                    label="Bill Type"
+                    labelColor={textColor}
+                    showRequired
+                    name="billType"
+                    value={filters.billType}
+                    onChange={handleFilterChange}
+                    placeholder="Select bill type"
+                  >
+                    {billTypeOptions.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </FormSelect>
                 </Box>
                 <Box flex="1">
-                  <FormControl>
-                    <FormInput
-                      label="From Due Date"
-                      labelColor={textColor}
-                      showRequired
-                      name="fromDueDate"
-                      type="date"
-                      value={filters.fromDueDate}
-                      onChange={handleFilterChange}
-                      placeholder="Select from due date"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="To Due Date"
-                      labelColor={textColor}
-                      showRequired
-                      name="toDueDate"
-                      type="date"
-                      value={filters.toDueDate}
-                      onChange={handleFilterChange}
-                      placeholder="Select to due date"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Status"
-                      labelColor={textColor}
-                      showRequired
-                      name="status"
-                      value={filters.status}
-                      onChange={handleFilterChange}
-                      placeholder="Enter status"
-                    />
-                  </FormControl>
-                  <FormControl>
-                    <FormInput
-                      label="Floors"
-                      labelColor={textColor}
-                      showRequired
-                      name="floors"
-                      value={filters.floors}
-                      onChange={handleFilterChange}
-                      placeholder="Enter floors (e.g., 1,2,3)"
-                    />
-                  </FormControl>
+                  <FormInput
+                    label="From Due Date"
+                    labelColor={textColor}
+                    showRequired
+                    name="fromDueDate"
+                    type="date"
+                    value={filters.fromDueDate}
+                    onChange={handleFilterChange}
+                    placeholder="Select from due date"
+                  />
+                  <FormInput
+                    label="To Due Date"
+                    labelColor={textColor}
+                    showRequired
+                    name="toDueDate"
+                    type="date"
+                    value={filters.toDueDate}
+                    onChange={handleFilterChange}
+                    placeholder="Select to due date"
+                  />
+                  <FormInput
+                    label="Status"
+                    labelColor={textColor}
+                    showRequired
+                    name="status"
+                    value={filters.status}
+                    onChange={handleFilterChange}
+                    placeholder="Enter status"
+                  />
+                  <FormInput
+                    label="Floors"
+                    labelColor={textColor}
+                    showRequired
+                    name="floors"
+                    value={filters.floors}
+                    onChange={handleFilterChange}
+                    placeholder="Enter floors (e.g., 1,2,3)"
+                  />
                   <FormControl>
                     <FormLabel
                       display="flex"

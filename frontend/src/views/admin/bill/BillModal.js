@@ -6,7 +6,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalCloseButton,
-  FormControl,
   Flex,
   Box,
   Text,
@@ -62,7 +61,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
         <ModalBody>
           <Flex direction="row" w="100%" gap="20px">
             <Box flex="1">
-              <FormControl>
                 {mode !== 'non' && (
                   <>
                     <FormInput
@@ -126,11 +124,9 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
                     />
                   </>
                 )}
-              </FormControl>
             </Box>
 
             <Box flex="1">
-              <FormControl>
                 <FormInput
                   label="Description"
                   labelColor={textColor}
@@ -171,7 +167,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
                     ))}
                   </Box>
                 )}
-              </FormControl>
             </Box>
           </Flex>
         </ModalBody>
