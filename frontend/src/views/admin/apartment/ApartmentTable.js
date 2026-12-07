@@ -15,13 +15,6 @@ import {
   useDisclosure,
   Spinner,
   Checkbox,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalFooter,
-  ModalBody,
-  ModalCloseButton,
   Select,
 } from '@chakra-ui/react';
 import * as React from 'react';
@@ -43,6 +36,7 @@ import columnsDataIcon from './AppartmentIconButton';
 import UserListModal from 'components/profile/UserListModal';
 import { FiCheckSquare, FiXSquare, FiEdit } from 'react-icons/fi';
 import ActionButton from 'components/buttons/ActionButton';
+import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -835,38 +829,26 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
         onFilterSuccess={handleFilterSuccess}
       />
 
-      <Modal isOpen={isStatusModalOpen} onClose={onStatusModalClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Setup Apartment Status</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Text mb={4}>
-              You are setting up status for {selectedRows.length} apartment(s).
-            </Text>
-            <Select
-              placeholder="Select status"
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-            >
-              <option value="OCCUPIED">OCCUPIED</option>
-              <option value="VACANT">VACANT</option>
-              <option value="RENT">RENT</option>
-            </Select>
-          </ModalBody>
-          <ModalFooter>
-            <ActionButton
-              mr={3}
-              onClick={handleStatusSubmit}
-            >
-              Submit
-            </ActionButton>
-            <Button variant="ghost" onClick={onStatusModalClose}>
-              Cancel
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <ConfirmModal
+        isOpen={isStatusModalOpen}
+        onClose={onStatusModalClose}
+        title="Setup Apartment Status"
+        confirmLabel="Submit"
+        onConfirm={handleStatusSubmit}
+      >
+        <Text mb={4}>
+          You are setting up status for {selectedRows.length} apartment(s).
+        </Text>
+        <Select
+          placeholder="Select status"
+          value={selectedStatus}
+          onChange={(e) => setSelectedStatus(e.target.value)}
+        >
+          <option value="OCCUPIED">OCCUPIED</option>
+          <option value="VACANT">VACANT</option>
+          <option value="RENT">RENT</option>
+        </Select>
+      </ConfirmModal>
     </Card>
   );
 }

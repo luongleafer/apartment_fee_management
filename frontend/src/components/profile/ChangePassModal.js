@@ -1,37 +1,15 @@
-import {
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  ModalCloseButton,
-  Flex,
-  Box,
-  Text,
-  useColorModeValue,
-} from '@chakra-ui/react';
-import { useState, useEffect } from 'react';
-import { WarningIcon } from '@chakra-ui/icons'; 
+import { Box, useColorModeValue } from '@chakra-ui/react';
+import { useState } from 'react';
 import FormInput from 'components/fields/FormInput';
 import ActionButton from 'components/buttons/ActionButton';
+import BaseModal from 'components/modals/BaseModal';
+import FormErrors from 'components/errors/FormErrors';
 
-const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
+const emptyForm = { oldPassword: '', newPassword: '' };
+
+const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
-  const [formData, setFormData] = useState({
-    ...(mode === 'create' ? { oldPassword: '' } : {}), 
-    ...(mode === 'create' ? { newPassword: '' } : {}), 
-  });
-  useEffect(() => {
-    if (mode === 'edit' || mode === 'view') {
-      setFormData(userData);
-    } else {
-      setFormData({
-        ...(mode === 'create' ? { oldPassword: '' } : {}), 
-        ...(mode === 'create' ? { newPassword: '' } : {}), 
-      });
-    }
-  }, [mode, userData]);
+  const [formData, setFormData] = useState(emptyForm);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -39,90 +17,44 @@ const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="xl">
-      <ModalOverlay />
-      <ModalContent>
-        <ModalHeader>
-          {mode === 'create'
-            ? 'Change your password'
-            : mode === 'edit'
-              ? 'Edit User'
-              : 'User Details'}
-        </ModalHeader>
-        <ModalCloseButton />
-        <ModalBody>
-          <Flex direction="row" w="100%" gap="20px">
-            <Box flex="1">
-                {mode === 'create' && (
-                  <>
-                    <FormInput
-                      label="Old Password"
-                      labelColor={textColor}
-                      showRequired
-                      isRequired
-                      type="password"
-                      name="oldPassword"
-                      value={formData.oldPassword}
-                      onChange={handleChange}
-                      isReadOnly={mode === 'view'}
-                    />
-                  </>
-                )}
-
-                {mode === 'create' && (
-                  <>
-                    <FormInput
-                      label="New Password"
-                      labelColor={textColor}
-                      showRequired
-                      isRequired
-                      type="password"
-                      name="newPassword"
-                      value={formData.newPassword}
-                      onChange={handleChange}
-                    />
-                  </>
-                )}
-
-                              {error && (
-                                <Box ms="4px" mb="8px">
-                                  {error.map((errMsg, index) => (
-                                    <Text
-                                      key={index}
-                                      fontSize="sm"
-                                      fontWeight="bold"
-                                      color="red.500"
-                                      display="flex"
-                                      alignItems="center"
-                                    >
-                                      <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}
-                                      {/* Icon cảnh báo */}
-                                      {errMsg}
-                                    </Text>
-                                  ))}
-                                </Box>
-                              )}
-            </Box>
-           </Flex>
-        </ModalBody>
-
-        <ModalFooter>
-          {mode !== 'view' && (
-            <ActionButton
-              onClick={() => onSubmit(formData)}
-            >
-              Save
-            </ActionButton>
-          )}
-          <ActionButton
-            variant="whiteBrand"
-            onClick={onClose}
-          >
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="xl"
+      title="Change your password"
+      footer={
+        <>
+          <ActionButton onClick={() => onSubmit(formData)}>Save</ActionButton>
+          <ActionButton variant="whiteBrand" onClick={onClose}>
             Close
           </ActionButton>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </>
+      }
+    >
+      <Box flex="1">
+        <FormInput
+          label="Old Password"
+          labelColor={textColor}
+          showRequired
+          isRequired
+          type="password"
+          name="oldPassword"
+          value={formData.oldPassword}
+          onChange={handleChange}
+        />
+        <FormInput
+          label="New Password"
+          labelColor={textColor}
+          showRequired
+          isRequired
+          type="password"
+          name="newPassword"
+          value={formData.newPassword}
+          onChange={handleChange}
+        />
+        <FormErrors errors={error} />
+      </Box>
+    </BaseModal>
   );
 };
 

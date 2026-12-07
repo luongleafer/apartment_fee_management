@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
-import { Icon, IconButton, Spinner, Flex, Text, Button, Modal, ModalOverlay, ModalContent, ModalHeader, ModalFooter, ModalBody, ModalCloseButton, useDisclosure } from '@chakra-ui/react';
+import { Icon, IconButton, Spinner, Flex, Text, Button, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
+import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -162,24 +163,19 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
         )}
       </Flex>
 
-      <Modal isOpen={isOpen} onClose={onClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Confirm Payment</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Text>Do you want to confirm payment for this bill?</Text>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" onClick={onClose} mr={3}>
-              Cancel
-            </Button>
-            <Button colorScheme="green" onClick={handleVerify} isLoading={verifyStatus === 'loading'}>
-              Confirm
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <ConfirmModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Confirm Payment"
+        message="Do you want to confirm payment for this bill?"
+        confirmLabel="Confirm"
+        onConfirm={handleVerify}
+        confirmProps={{
+          variant: 'solid',
+          colorScheme: 'green',
+          isLoading: verifyStatus === 'loading',
+        }}
+      />
     </>
   );
 };

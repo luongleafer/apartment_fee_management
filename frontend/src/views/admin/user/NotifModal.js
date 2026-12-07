@@ -1,12 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalFooter,
-  ModalBody,
-  ModalCloseButton,
   Button,
   FormControl,
   FormLabel,
@@ -23,6 +16,7 @@ import {
 import { CheckIcon } from '@chakra-ui/icons';
 import axios from 'axios';
 import ActionButton from 'components/buttons/ActionButton';
+import BaseModal from 'components/modals/BaseModal';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080';
 
@@ -189,13 +183,37 @@ const NotificationModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="xl">
-      <ModalOverlay />
-      <ModalContent>
-        <ModalHeader>Send Notification</ModalHeader>
-        <ModalCloseButton isDisabled={isFetching || isSending} />
-        <ModalBody>
-          <FormControl>
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="xl"
+      title="Send Notification"
+      isCloseButtonDisabled={isFetching || isSending}
+      footer={
+        <>
+          <ActionButton
+            onClick={handleSend}
+            isDisabled={isFetching || isSending || isSent}
+            leftIcon={
+              isSending ? <Spinner size="sm" /> : isSent ? <CheckIcon /> : null
+            }
+          >
+            {isSent ? 'Sent' : 'Send'}
+          </ActionButton>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            fontSize="sm"
+            fontWeight="500"
+            size="lg"
+            isDisabled={isFetching || isSending}
+          >
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <FormControl>
             <FormLabel
               display="flex"
               ms="4px"
@@ -289,30 +307,7 @@ const NotificationModal = ({ isOpen, onClose }) => {
               </Box>
             )}
           </FormControl>
-        </ModalBody>
-        <ModalFooter>
-          <ActionButton
-            onClick={handleSend}
-            isDisabled={isFetching || isSending || isSent}
-            leftIcon={
-              isSending ? <Spinner size="sm" /> : isSent ? <CheckIcon /> : null
-            }
-          >
-            {isSent ? 'Sent' : 'Send'}
-          </ActionButton>
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            fontSize="sm"
-            fontWeight="500"
-            size="lg"
-            isDisabled={isFetching || isSending}
-          >
-            Cancel
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+    </BaseModal>
   );
 };
 

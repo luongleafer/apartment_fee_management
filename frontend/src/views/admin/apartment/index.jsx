@@ -1,6 +1,5 @@
-import { Box, SimpleGrid, useDisclosure } from "@chakra-ui/react";
+import { Box, SimpleGrid } from "@chakra-ui/react";
 import ApartmentTable from "./ApartmentTable";
-import ApartmentFilterModal from "./FilterModal"; // Import modal filter
 import { useEffect, useState, useCallback, useRef } from "react";
 import axios from "axios";
 import { columnsAppartmentDataColumns } from "./ColumnsData";
@@ -10,7 +9,6 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 export default function Settings() {
   const [tableComplaintData, setTableComplaintData] = useState([]);
   const pollingIntervalRef = useRef(null);
-  const { isOpen: isFilterOpen, onOpen: onFilterOpen, onClose: onFilterClose } = useDisclosure();
 
   const fetchComplaintData = useCallback(async () => {
     try {
@@ -32,10 +30,6 @@ export default function Settings() {
       console.error("Error fetching apartments:", error);
     }
   }, []);
-
-  const handleFilterSuccess = (newData) => {
-    setTableComplaintData(newData);
-  };
 
   useEffect(() => {
     fetchComplaintData();
@@ -62,11 +56,6 @@ export default function Settings() {
           refreshData={fetchComplaintData}
         />
       </SimpleGrid>
-      <ApartmentFilterModal
-        isOpen={isFilterOpen}
-        onClose={onFilterClose}
-        onFilterSuccess={handleFilterSuccess}
-      />
     </Box>
   );
 }

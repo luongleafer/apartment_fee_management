@@ -6,7 +6,7 @@ export default function ActionButton({
   color,
   ...rest
 }) {
-  const resolvedColor = color || (variant === 'whiteBrand' ? 'dark' : 'white');
+  const resolvedColor = color || (variant === 'whiteBrand' ? 'secondaryGray.900' : 'white');
 
   return (
     <Button

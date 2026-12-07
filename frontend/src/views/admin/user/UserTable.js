@@ -14,13 +14,6 @@ import {
   Button,
   useDisclosure,
   Checkbox,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalFooter,
-  ModalBody,
-  ModalCloseButton,
   Spinner,
 } from '@chakra-ui/react';
 import * as React from 'react';
@@ -49,6 +42,7 @@ import UserFilterModal from './FilterModal';
 import NotificationModal from './NotifModal';
 import columnsIcon from './IconButton';
 import ActionButton from 'components/buttons/ActionButton';
+import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -1092,74 +1086,32 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               onFilterSuccess={handleFilterSuccess}
           />
 
-          <Modal isOpen={isActivateModalOpen} onClose={onActivateModalClose}>
-              <ModalOverlay />
-              <ModalContent>
-                  <ModalHeader>Confirm Activation</ModalHeader>
-                  <ModalCloseButton />
-                  <ModalBody>
-                      Are you sure you want to activate {selectedRows.length} users?
-                  </ModalBody>
-                  <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onActivateModalClose}>
-                          Cancel
-                      </Button>
-                      <Button
-                          bg="gray.700"
-                          color="white"
-                          onClick={confirmBatchActivate}
-                      >
-                          Activate
-                      </Button>
-                  </ModalFooter>
-              </ModalContent>
-          </Modal>
+          <ConfirmModal
+              isOpen={isActivateModalOpen}
+              onClose={onActivateModalClose}
+              title="Confirm Activation"
+              message={`Are you sure you want to activate ${selectedRows.length} users?`}
+              confirmLabel="Activate"
+              onConfirm={confirmBatchActivate}
+          />
 
-          <Modal isOpen={isDeleteModalOpen} onClose={onDeleteModalClose}>
-              <ModalOverlay />
-              <ModalContent>
-                  <ModalHeader>Confirm Deletion</ModalHeader>
-                  <ModalCloseButton />
-                  <ModalBody>
-                      Are you sure you want to delete {selectedRows.length} users?
-                  </ModalBody>
-                  <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onDeleteModalClose}>
-                          Cancel
-                      </Button>
-                      <Button
-                          bg="gray.700"
-                          color="white"
-                          onClick={confirmBatchDelete}
-                      >
-                          Delete
-                      </Button>
-                  </ModalFooter>
-              </ModalContent>
-          </Modal>
+          <ConfirmModal
+              isOpen={isDeleteModalOpen}
+              onClose={onDeleteModalClose}
+              title="Confirm Deletion"
+              message={`Are you sure you want to delete ${selectedRows.length} users?`}
+              confirmLabel="Delete"
+              onConfirm={confirmBatchDelete}
+          />
 
-          <Modal isOpen={isNotifyModalOpen} onClose={onNotifyModalClose}>
-              <ModalOverlay />
-              <ModalContent>
-                  <ModalHeader>Confirm Notification</ModalHeader>
-                  <ModalCloseButton />
-                  <ModalBody>
-                      Are you sure you want to send notifications to {selectedRows.length} users?
-                  </ModalBody>
-                  <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onNotifyModalClose}>
-                          Cancel
-                      </Button>
-                      <Button
-                          bg="gray.700"
-                          color="white"
-                          onClick={handleConfirmNotify}
-                      >
-                          Notify
-                      </Button>
-                  </ModalFooter>
-              </ModalContent>
-          </Modal>
+          <ConfirmModal
+              isOpen={isNotifyModalOpen}
+              onClose={onNotifyModalClose}
+              title="Confirm Notification"
+              message={`Are you sure you want to send notifications to ${selectedRows.length} users?`}
+              confirmLabel="Notify"
+              onConfirm={handleConfirmNotify}
+          />
 
           <NotificationModal
               isOpen={isNotificationModalOpen}

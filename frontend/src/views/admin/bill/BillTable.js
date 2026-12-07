@@ -15,13 +15,6 @@ import {
     useDisclosure,
     Spinner,
     Checkbox,
-    Modal,
-    ModalOverlay,
-    ModalContent,
-    ModalHeader,
-    ModalFooter,
-    ModalBody,
-    ModalCloseButton,
     Select,
   } from '@chakra-ui/react';
   import * as React from 'react';
@@ -44,6 +37,7 @@ import {
   import columnsBillIcon from './IconButton';
   import UserListModal from 'components/profile/UserListModal';
 import ActionButton from 'components/buttons/ActionButton';
+import ConfirmModal from 'components/modals/ConfirmModal';
   
   const columnHelper = createColumnHelper();
   const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -800,38 +794,26 @@ import ActionButton from 'components/buttons/ActionButton';
           onClose={onFilterClose}
           onFilterSuccess={handleFilterSuccess}
         />
-        <Modal isOpen={isStatusModalOpen} onClose={onStatusModalClose}>
-          <ModalOverlay />
-          <ModalContent>
-            <ModalHeader>Setup Bill Status</ModalHeader>
-            <ModalCloseButton />
-            <ModalBody>
-              <Text mb={4}>
-                You are setting up status for {selectedRows.length} bill(s).
-              </Text>
-              <Select
-                placeholder="Select status"
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-              >
-                <option value="PAID">PAID</option>
-                <option value="UNPAID">UNPAID</option>
-                <option value="PENDING">PENDING</option>
-              </Select>
-            </ModalBody>
-            <ModalFooter>
-              <ActionButton
-                mr={3}
-                onClick={handleStatusSubmit}
-              >
-                Submit
-              </ActionButton>
-              <Button variant="ghost" onClick={onStatusModalClose}>
-                Cancel
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
+        <ConfirmModal
+          isOpen={isStatusModalOpen}
+          onClose={onStatusModalClose}
+          title="Setup Bill Status"
+          confirmLabel="Submit"
+          onConfirm={handleStatusSubmit}
+        >
+          <Text mb={4}>
+            You are setting up status for {selectedRows.length} bill(s).
+          </Text>
+          <Select
+            placeholder="Select status"
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value)}
+          >
+            <option value="PAID">PAID</option>
+            <option value="UNPAID">UNPAID</option>
+            <option value="PENDING">PENDING</option>
+          </Select>
+        </ConfirmModal>
       </Card>
     );
   }

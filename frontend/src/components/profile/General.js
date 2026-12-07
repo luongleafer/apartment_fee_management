@@ -14,19 +14,7 @@ export default function GeneralInformation(props) {
   const { ...rest } = props;
   const toast = useToast(); // 🔹 Hook để hiển thị thông báo
   const [error, setError] = React.useState('');
-  const [mode, setMode] = React.useState('');
   const { isOpen, onOpen, onClose } = useDisclosure(); // Điều khiển modal
-    const [newUser, setNewUser] = React.useState({
-      name: '',
-      password: '',
-      role: '',
-      fullName: '',
-      age: '',
-      gender: '',
-      phone: '',
-      email: '',
-      apartmentId: '',
-    });
   // Chakra Color Mode
 
   const [user, setUser] = useState({});
@@ -145,10 +133,7 @@ export default function GeneralInformation(props) {
           <Information boxShadow={cardShadow} title='Phone' value={user.phone} />
           <Information boxShadow={cardShadow} title='Age' value={user.age} />
           <ActionButton
-            onClick={() => {
-                    onOpen();
-                    setMode('create');
-                  }}
+            onClick={onOpen}
           >
                   Change password
                 </ActionButton>
@@ -156,8 +141,6 @@ export default function GeneralInformation(props) {
               <ChangePassModal
                 isOpen={isOpen}
                 onClose={onClose}
-                userData={newUser}
-                mode={mode}
                 onSubmit={handleSubmit}
                 error={error}
               />

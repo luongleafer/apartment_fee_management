@@ -42,17 +42,17 @@ export default function Main() {
           key={location.pathname}
           path="admin/*"
           element={
-            <AuthGuard>
-              <AdminLayout theme={currentTheme} setTheme={setCurrentTheme} />
-            </AuthGuard>
+            // <AuthGuard>
+            <AdminLayout theme={currentTheme} setTheme={setCurrentTheme} />
+            // </AuthGuard>
           }
         />
         <Route
           path="user/*"
           element={
-            <AuthGuard>
-              <UserLayout theme={currentTheme} setTheme={setCurrentTheme} />
-            </AuthGuard>
+            // <AuthGuard>
+            <UserLayout theme={currentTheme} setTheme={setCurrentTheme} />
+            // </AuthGuard>
           }
         />
 
