@@ -17,10 +17,9 @@ import {
 import { InfoIcon, CheckCircleIcon, CalendarIcon, StarIcon } from '@chakra-ui/icons';
 import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
-// Adjust paths as needed
-import playImg from '../../../assets/img/play.jpg';
-import gymImg from '../../../assets/img/gym.jpg';
-import poolImg from '../../../assets/img/pool.jpg';
+import playImg from '../../assets/img/play.jpg';
+import gymImg from '../../assets/img/gym.jpg';
+import poolImg from '../../assets/img/pool.jpg';
 import ActionButton from 'components/buttons/ActionButton';
 
 const events = [

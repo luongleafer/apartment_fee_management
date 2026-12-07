@@ -165,6 +165,7 @@ const ApartmentList = () => {
               isOpen={isUserListOpen}
               onClose={() => setUserListOpen(false)}
               users={residents}
+              title="Your Resident List"
             />
             <BillListModal
               isOpen={isBillsListOpen}

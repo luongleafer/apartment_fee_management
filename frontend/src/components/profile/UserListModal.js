@@ -20,7 +20,7 @@ import {
   } from "@chakra-ui/react";
   import { useState } from "react";
   
-  const UserListModal = ({ isOpen, onClose, users }) => {
+  const UserListModal = ({ isOpen, onClose, users, title = "Resident List" }) => {
     const textColor = useColorModeValue("secondaryGray.900", "white");
     const itemsPerPage = 5;
     const [currentPage, setCurrentPage] = useState(1);
@@ -33,7 +33,7 @@ import {
       <Modal isOpen={isOpen} onClose={onClose} size="6xl">
         <ModalOverlay />
         <ModalContent>
-          <ModalHeader>Resident List</ModalHeader>
+          <ModalHeader>{title}</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
             <Table variant="simple">
@@ -46,7 +46,6 @@ import {
                     <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Age</Th>
                     <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Gender</Th>
                     <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Apartment</Th>
-                
                 </Tr>
               </Thead>
               <Tbody>
@@ -59,7 +58,6 @@ import {
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.age || "N/A"}</Td>
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.gender || "N/A"}</Td>
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.apartmentNumbers.join(", ")}</Td>
-
                   </Tr>
                 ))}
               </Tbody>

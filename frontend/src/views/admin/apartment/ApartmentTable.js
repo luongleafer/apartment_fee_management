@@ -41,7 +41,7 @@ import { IconButton } from '@chakra-ui/react';
 import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import AppartmentModal from './ApartmentModal';
 import columnsDataIcon from './AppartmentIconButton';
-import UserListModal from './UserListModal';
+import UserListModal from 'components/profile/UserListModal';
 import { FiPlus, FiFilter, FiCheckSquare, FiXSquare, FiDownload, FiEdit } from 'react-icons/fi';
 import ActionButton from 'components/buttons/ActionButton';
 

@@ -43,7 +43,7 @@ import {
   import BillModal from './BillModal';
   import BillFilterModal from './FilterModal'; // Assumed to exist, similar to ApartmentFilterModal
   import columnsBillIcon from './IconButton';
-  import UserListModal from './UserListModal';
+  import UserListModal from 'components/profile/UserListModal';
 import ActionButton from 'components/buttons/ActionButton';
   
   const columnHelper = createColumnHelper();

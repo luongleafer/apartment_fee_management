@@ -11,8 +11,7 @@ import {
 } from 'react-icons/md';
 
 // Admin, user Imports
-import Profile from 'views/admin/profile';
-import UserProfile from 'views/user/profile';
+import Profile from 'views/common/Profile';
 import Bill from "views/admin/bill";
 import UserPay from 'views/user/payment';
 // Auth Imports
@@ -23,8 +22,7 @@ import ForgotSignUpCentered from 'views/auth/forgotPassword';
 import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
-import UserHomePage from 'views/user/homepage';
-import AdminHomePage from 'views/admin/homepage';
+import HomePage from 'views/common/HomePage';
 // Admin routes
 export const adminRoutes = [
   {
@@ -39,7 +37,7 @@ export const adminRoutes = [
         color="inherit"
       />
     ),
-    component: <AdminHomePage />,
+    component: <HomePage />,
     secondary: true,
   },
   {
@@ -47,7 +45,7 @@ export const adminRoutes = [
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile />,
+    component: <Profile job="You are admin" />,
   },
   {
     name: 'Apartment Management',
@@ -79,14 +77,14 @@ export const userRoutes = [
     layout: '/user',
     path: '/profile-user',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <UserProfile />,
+    component: <Profile job="Your are User" />,
   },
   {
     name: 'User Homepage',
     layout: '/user',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <UserHomePage />,
+    component: <HomePage />,
   },
   {
     name: 'Bill Payment Service',

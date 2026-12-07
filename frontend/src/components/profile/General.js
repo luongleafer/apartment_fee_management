@@ -5,7 +5,7 @@ import Card from "components/card/Card.js";
 import React from "react";
 import {useEffect, useState} from "react";
 import { useToast } from '@chakra-ui/react';
-import Information from "views/admin/profile/components/Information";
+import Information from "components/profile/Information";
 import ChangePassModal from "./ChangePassModal";
 import ActionButton from 'components/buttons/ActionButton';
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
