@@ -6,11 +6,11 @@ import {
   ModalBody,
   ModalFooter,
   ModalCloseButton,
-  Button,
   Flex,
   Text,
   useColorModeValue,
 } from '@chakra-ui/react';
+import ActionButton from 'components/buttons/ActionButton';
 
 const PaymentModal = ({ isOpen, onClose }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
@@ -33,18 +33,12 @@ const PaymentModal = ({ isOpen, onClose }) => {
           </Flex>
         </ModalBody>
         <ModalFooter>
-          <Button
+          <ActionButton
             variant="whiteBrand"
-            color="dark"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             onClick={onClose}
           >
             Close
-          </Button>
+          </ActionButton>
         </ModalFooter>
       </ModalContent>
     </Modal>

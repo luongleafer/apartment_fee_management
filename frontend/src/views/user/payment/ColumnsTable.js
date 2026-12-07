@@ -39,6 +39,7 @@ import {
   import Card from 'components/card/Card';
   import Menu from 'components/menu/TableMenu';
   import PaymentModal from './PaymentModal';
+import ActionButton from 'components/buttons/ActionButton';
   
   const columnHelper = createColumnHelper();
   const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -426,18 +427,11 @@ import {
               <Text>{selectedContent}</Text>
             </ModalBody>
             <ModalFooter>
-              <Button
-                variant="darkBrand"
-                color="white"
-                fontSize="sm"
-                fontWeight="500"
-                borderRadius="10px"
-                px="15px"
-                py="5px"
+              <ActionButton
                 onClick={contentDisclosure.onClose}
               >
                 Close
-              </Button>
+              </ActionButton>
             </ModalFooter>
           </ModalContent>
         </Modal>

@@ -44,6 +44,7 @@ import {
   import BillFilterModal from './FilterModal'; // Assumed to exist, similar to ApartmentFilterModal
   import columnsBillIcon from './IconButton';
   import UserListModal from './UserListModal';
+import ActionButton from 'components/buttons/ActionButton';
   
   const columnHelper = createColumnHelper();
   const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -633,15 +634,8 @@ import {
         </Flex>
         <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
           <Flex align="center" gap="8px" flexWrap="wrap">
-            <Button
+            <ActionButton
               leftIcon={<FiPlus />}
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
               onClick={() => {
                 onOpen();
                 setMode('create');
@@ -659,20 +653,13 @@ import {
               }}
             >
               New Bill
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
               onClick={handleToggleSelectAll}
             >
               {isAllSelected ? 'Deselect All' : 'Select All'}
-            </Button>
+            </ActionButton>
           </Flex>
           <Box w={{ base: '100%', md: '300px' }}>
             <Input
@@ -834,19 +821,12 @@ import {
               </Select>
             </ModalBody>
             <ModalFooter>
-              <Button
-                variant="darkBrand"
-                color="white"
-                fontSize="sm"
-                fontWeight="500"
-                borderRadius="10px"
-                px="15px"
-                py="5px"
+              <ActionButton
                 mr={3}
                 onClick={handleStatusSubmit}
               >
                 Submit
-              </Button>
+              </ActionButton>
               <Button variant="ghost" onClick={onStatusModalClose}>
                 Cancel
               </Button>

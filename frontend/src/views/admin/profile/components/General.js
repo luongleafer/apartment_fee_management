@@ -7,6 +7,7 @@ import {useEffect, useState} from "react";
 import { useToast } from '@chakra-ui/react';
 import Information from "views/admin/profile/components/Information";
 import ChangePassModal from "./ChangePassModal";
+import ActionButton from 'components/buttons/ActionButton';
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 // Assets
 export default function GeneralInformation(props) {
@@ -143,21 +144,14 @@ export default function GeneralInformation(props) {
           <Information boxShadow={cardShadow} title='Email' value={user.email} />
           <Information boxShadow={cardShadow} title='Phone' value={user.phone} />
           <Information boxShadow={cardShadow} title='Age' value={user.age} />
-          <Button
-                  variant="darkBrand"
-                  color="white"
-                  fontSize="sm"
-                  fontWeight="500"
-                  borderRadius="10px"
-                  px="15px"
-                  py="5px"
-                  onClick={() => {
+          <ActionButton
+            onClick={() => {
                     onOpen();
                     setMode('create');
                   }}
-                >
+          >
                   Change password
-                </Button>
+                </ActionButton>
       </SimpleGrid>
               <ChangePassModal
                 isOpen={isOpen}

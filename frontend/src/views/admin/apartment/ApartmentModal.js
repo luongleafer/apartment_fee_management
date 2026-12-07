@@ -6,7 +6,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalCloseButton,
-  Button,
   FormControl,
   Flex,
   Box,
@@ -17,6 +16,7 @@ import { useState, useEffect } from 'react';
 import { WarningIcon } from '@chakra-ui/icons';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
+import ActionButton from 'components/buttons/ActionButton';
 
 const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
@@ -206,31 +206,18 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
 
               <ModalFooter>
                   {mode !== 'view' && (
-                      <Button
-                          variant="darkBrand"
-                          color="white"
-                          fontSize="sm"
-                          fontWeight="500"
-                          borderRadius="10px"
-                          px="15px"
-                          py="5px"
-                          onClick={() => onSubmit(formData)}
+                      <ActionButton
+                        onClick={() => onSubmit(formData)}
                       >
                           Save
-                      </Button>
+                      </ActionButton>
                   )}
-                  <Button
-                      variant="whiteBrand"
-                      color="dark"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={onClose}
+                  <ActionButton
+                    variant="whiteBrand"
+                    onClick={onClose}
                   >
                       Close
-                  </Button>
+                  </ActionButton>
               </ModalFooter>
           </ModalContent>
       </Modal>

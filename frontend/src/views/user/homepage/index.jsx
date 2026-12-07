@@ -9,7 +9,6 @@ import {
   Tr,
   Th,
   Td,
-  Button,
   FormLabel,
   useColorModeValue,
   Image,
@@ -22,6 +21,7 @@ import 'react-calendar/dist/Calendar.css';
 import playImg from '../../../assets/img/play.jpg';
 import gymImg from '../../../assets/img/gym.jpg';
 import poolImg from '../../../assets/img/pool.jpg';
+import ActionButton from 'components/buttons/ActionButton';
 
 const events = [
   { date: '25/05/2025', title: 'Họp cư dân định kỳ', description: 'Thảo luận về quy định chung và kế hoạch bảo trì.' },
@@ -93,17 +93,10 @@ const HomePage = () => {
             <strong>Địa chỉ:</strong> Số 1, đường Đại Cồ Việt, Hai Bà Trưng, Hà Nội, Việt Nam.
           </Text>
           <Box mt={4} textAlign="center">
-            <Button
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
+                        <ActionButton
             >
               Tìm hiểu thêm
-            </Button>
+            </ActionButton>
           </Box>
         </Box>
 

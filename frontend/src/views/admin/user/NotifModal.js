@@ -22,6 +22,7 @@ import {
 } from '@chakra-ui/react';
 import { CheckIcon } from '@chakra-ui/icons';
 import axios from 'axios';
+import ActionButton from 'components/buttons/ActionButton';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080';
 
@@ -290,14 +291,7 @@ const NotificationModal = ({ isOpen, onClose }) => {
           </FormControl>
         </ModalBody>
         <ModalFooter>
-          <Button
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
+          <ActionButton
             onClick={handleSend}
             isDisabled={isFetching || isSending || isSent}
             leftIcon={
@@ -305,7 +299,7 @@ const NotificationModal = ({ isOpen, onClose }) => {
             }
           >
             {isSent ? 'Sent' : 'Send'}
-          </Button>
+          </ActionButton>
           <Button
             variant="ghost"
             onClick={onClose}

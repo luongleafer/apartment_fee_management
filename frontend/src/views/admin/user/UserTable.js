@@ -52,6 +52,7 @@ import UserModal from './UserModal';
 import UserFilterModal from './FilterModal';
 import NotificationModal from './NotifModal';
 import columnsIcon from './IconButton';
+import ActionButton from 'components/buttons/ActionButton';
 
 const columnHelper = createColumnHelper();
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -929,16 +930,9 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
           <Flex px="25px" mb="12px" justifyContent="space-between" align="center">
               <Flex align="center" gap="8px" flexWrap="wrap">
-                  <Button
-                      leftIcon={<FiPlus />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={() => {
+                  <ActionButton
+                    leftIcon={<FiPlus />}
+                    onClick={() => {
                           onOpen();
                           setMode('create');
                           setNewUser({
@@ -955,46 +949,25 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                       }}
                   >
                       New Account
-                  </Button>
-                  <Button
-                      leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={handleToggleSelectAll}
+                  </ActionButton>
+                  <ActionButton
+                    leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
+                    onClick={handleToggleSelectAll}
                   >
                       {isAllSelected ? 'Deselect All' : 'Select All'}
-                  </Button>
-                  <Button
-                      leftIcon={<FiUserCheck />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={handleBatchActivate}
+                  </ActionButton>
+                  <ActionButton
+                    leftIcon={<FiUserCheck />}
+                    onClick={handleBatchActivate}
                   >
                       Activate
-                  </Button>
-                  <Button
-                      leftIcon={<FiTrash2 />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={handleBatchDelete}
+                  </ActionButton>
+                  <ActionButton
+                    leftIcon={<FiTrash2 />}
+                    onClick={handleBatchDelete}
                   >
                       Delete
-                  </Button>
+                  </ActionButton>
               </Flex>
               <Box w={{ base: '100%', md: '300px' }}>
                   <Input

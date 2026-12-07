@@ -6,7 +6,6 @@ import {
     ModalBody,
     ModalFooter,
     ModalCloseButton,
-    Button,
     FormControl,
     Flex,
     Box,
@@ -14,6 +13,7 @@ import {
   } from '@chakra-ui/react';
   import { useState, useEffect } from 'react';
 import FormInput from 'components/fields/FormInput';
+import ActionButton from 'components/buttons/ActionButton';
   
   const AppartmentModal = ({ isOpen, onClose, userData}) => {
     console.log("log : ", userData)
@@ -115,18 +115,12 @@ import FormInput from 'components/fields/FormInput';
           </ModalBody>
   
           <ModalFooter>
-            <Button
+            <ActionButton
               variant="whiteBrand"
-              color="dark"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
               onClick={onClose}
             >
               Close
-            </Button>
+            </ActionButton>
           </ModalFooter>
         </ModalContent>
       </Modal>

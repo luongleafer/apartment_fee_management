@@ -8,7 +8,6 @@ import {
   ModalHeader,
   ModalBody,
   ModalFooter,
-  Button,
   RadioGroup,
   Radio,
   HStack,
@@ -23,6 +22,7 @@ import { MdCheckCircle } from 'react-icons/md';
 import { WarningIcon } from '@chakra-ui/icons';
 import axios from 'axios';
 import FormInput from 'components/fields/FormInput';
+import ActionButton from 'components/buttons/ActionButton';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -270,27 +270,14 @@ export default function ApartmentFilterModal({ isOpen, onClose, onFilterSuccess 
           </form>
         </ModalBody>
         <ModalFooter>
-          <Button
+          <ActionButton
             variant="whiteBrand"
-            color="dark"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             mr={3}
             onClick={handleResetFilters}
           >
             Reset
-          </Button>
-          <Button
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
+          </ActionButton>
+          <ActionButton
             onClick={handleFilterSubmit}
             isDisabled={isFiltering}
             leftIcon={
@@ -302,7 +289,7 @@ export default function ApartmentFilterModal({ isOpen, onClose, onFilterSuccess 
             }
           >
             {isFiltering ? 'Filtering...' : filterSuccess ? 'Success' : 'Filter'}
-          </Button>
+          </ActionButton>
         </ModalFooter>
       </ModalContent>
     </Modal>

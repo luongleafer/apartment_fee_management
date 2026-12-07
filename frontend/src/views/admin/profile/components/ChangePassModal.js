@@ -6,7 +6,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalCloseButton,
-  Button,
   FormControl,
   Flex,
   Box,
@@ -16,6 +15,7 @@ import {
 import { useState, useEffect } from 'react';
 import { WarningIcon } from '@chakra-ui/icons'; 
 import FormInput from 'components/fields/FormInput';
+import ActionButton from 'components/buttons/ActionButton';
 
 const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
@@ -111,31 +111,18 @@ const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
 
         <ModalFooter>
           {mode !== 'view' && (
-            <Button
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
+            <ActionButton
               onClick={() => onSubmit(formData)}
             >
               Save
-            </Button>
+            </ActionButton>
           )}
-          <Button
+          <ActionButton
             variant="whiteBrand"
-            color="dark"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             onClick={onClose}
           >
             Close
-          </Button>
+          </ActionButton>
         </ModalFooter>
       </ModalContent>
     </Modal>

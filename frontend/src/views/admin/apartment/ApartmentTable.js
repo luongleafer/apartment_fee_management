@@ -43,6 +43,7 @@ import AppartmentModal from './ApartmentModal';
 import columnsDataIcon from './AppartmentIconButton';
 import UserListModal from './UserListModal';
 import { FiPlus, FiFilter, FiCheckSquare, FiXSquare, FiDownload, FiEdit } from 'react-icons/fi';
+import ActionButton from 'components/buttons/ActionButton';
 
 const columnHelper = createColumnHelper();
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -681,32 +682,18 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       </Flex>
       <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
         <Flex align="center" gap="8px" flexWrap="wrap">
-          <Button
+          <ActionButton
             leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             onClick={handleToggleSelectAll}
           >
             {isAllSelected ? 'Deselect All' : 'Select All'}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             leftIcon={<FiEdit />}
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             onClick={handleSetStatus}
           >
             Set Status
-          </Button>
+          </ActionButton>
         </Flex>
         <Box w={{ base: '100%', md: '300px' }}>
           <Input
@@ -869,19 +856,12 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
             </Select>
           </ModalBody>
           <ModalFooter>
-            <Button 
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
+            <ActionButton
               mr={3}
               onClick={handleStatusSubmit}
             >
               Submit
-            </Button>
+            </ActionButton>
             <Button variant="ghost" onClick={onStatusModalClose}>
               Cancel
             </Button>

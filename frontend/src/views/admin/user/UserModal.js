@@ -6,7 +6,6 @@ import {
     ModalBody,
     ModalFooter,
     ModalCloseButton,
-    Button,
     FormControl,
     Flex,
     Box,
@@ -20,6 +19,7 @@ import {
   import { MdCheckCircle } from 'react-icons/md';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
+import ActionButton from 'components/buttons/ActionButton';
   
   const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
     const textColor = useColorModeValue('secondaryGray.900', 'white');
@@ -303,14 +303,7 @@ import FormSelect from 'components/fields/FormSelect';
           </ModalBody>
           <ModalFooter>
             {mode !== 'view' && (
-              <Button
-                variant="darkBrand"
-                color="white"
-                fontSize="sm"
-                fontWeight="500"
-                borderRadius="10px"
-                px="15px"
-                py="5px"
+              <ActionButton
                 onClick={handleSubmit}
                 isDisabled={isSubmitting || !isFormValid}
                 leftIcon={
@@ -322,21 +315,15 @@ import FormSelect from 'components/fields/FormSelect';
                 }
               >
                 {isSubmitting ? 'Saving...' : submitSuccess ? 'Success' : 'Save'}
-              </Button>
+              </ActionButton>
             )}
-            <Button
+            <ActionButton
               variant="whiteBrand"
-              color="dark"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
               onClick={onClose}
               ml={3}
             >
               Close
-            </Button>
+            </ActionButton>
           </ModalFooter>
         </ModalContent>
       </Modal>
