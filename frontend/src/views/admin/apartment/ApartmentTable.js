@@ -36,13 +36,12 @@ import {
 import axios from 'axios';
 import ApartmentFilterModal from './FilterModal';
 import Card from 'components/card/Card';
-import Menu from 'components/menu/TableMenu';
 import { IconButton } from '@chakra-ui/react';
 import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import AppartmentModal from './ApartmentModal';
 import columnsDataIcon from './AppartmentIconButton';
 import UserListModal from 'components/profile/UserListModal';
-import { FiPlus, FiFilter, FiCheckSquare, FiXSquare, FiDownload, FiEdit } from 'react-icons/fi';
+import { FiCheckSquare, FiXSquare, FiEdit } from 'react-icons/fi';
 import ActionButton from 'components/buttons/ActionButton';
 
 const columnHelper = createColumnHelper();

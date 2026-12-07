@@ -36,10 +36,9 @@ import {
   import axios from 'axios';
   // Custom components
   import Card from 'components/card/Card';
-  import Menu from 'components/menu/TableMenu';
   import { IconButton } from '@chakra-ui/react';
   import { MdCancel, MdCheckCircle } from 'react-icons/md';
-  import { FiPlus, FiFilter, FiDownload, FiCheckSquare, FiXSquare, FiEdit } from 'react-icons/fi';
+  import { FiPlus, FiCheckSquare, FiXSquare } from 'react-icons/fi';
   import BillModal from './BillModal';
   import BillFilterModal from './FilterModal'; // Assumed to exist, similar to ApartmentFilterModal
   import columnsBillIcon from './IconButton';

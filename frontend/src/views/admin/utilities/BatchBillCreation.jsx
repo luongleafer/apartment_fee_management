@@ -24,7 +24,6 @@ import {
   Spinner,
   NumberInput,
   NumberInputField,
-  Stack,
   Divider,
   Alert,
   AlertIcon,
@@ -32,7 +31,7 @@ import {
   AlertDescription,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
-import { MdAdd, MdSave, MdRefresh, MdSearch } from 'react-icons/md';
+import { MdSave, MdRefresh, MdSearch } from 'react-icons/md';
 
 const BatchBillCreation = () => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');

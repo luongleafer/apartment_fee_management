@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
-import { Icon, IconButton, Spinner, Flex, Text } from '@chakra-ui/react';
+import { MdEdit, MdVisibility } from 'react-icons/md';
+import { Icon, IconButton, Flex, Text } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 
 const columnHelper = createColumnHelper();

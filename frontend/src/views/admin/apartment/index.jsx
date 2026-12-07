@@ -1,4 +1,4 @@
-import { Box, SimpleGrid, Button, useDisclosure } from "@chakra-ui/react";
+import { Box, SimpleGrid, useDisclosure } from "@chakra-ui/react";
 import ApartmentTable from "./ApartmentTable";
 import ApartmentFilterModal from "./FilterModal"; // Import modal filter
 import { useEffect, useState, useCallback, useRef } from "react";

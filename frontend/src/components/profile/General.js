@@ -1,5 +1,5 @@
 // Chakra imports
-import { SimpleGrid, Text, useColorModeValue, Button, useDisclosure } from "@chakra-ui/react";
+import { SimpleGrid, Text, useColorModeValue, useDisclosure } from "@chakra-ui/react";
 // Custom components
 import Card from "components/card/Card.js";
 import React from "react";

@@ -24,19 +24,15 @@ import {
   Spinner,
   NumberInput,
   NumberInputField,
-  Stack,
   Divider,
   Alert,
   AlertIcon,
   AlertTitle,
   AlertDescription,
-  Badge,
-  IconButton,
-  Tooltip,
   HStack,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
-import { MdAdd, MdSave, MdRefresh, MdSearch, MdWaterDrop, MdElectricBolt, MdFilterAlt, MdCalculate } from 'react-icons/md';
+import { MdSave, MdRefresh, MdSearch, MdWaterDrop, MdElectricBolt, MdFilterAlt } from 'react-icons/md';
 
 const UtilityBillsCreation = () => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');

@@ -24,8 +24,6 @@ import {
   } from '@chakra-ui/react';
   import * as React from 'react';
   import { useToast } from '@chakra-ui/react';
-  import { HStack } from '@chakra-ui/react';
-  import { WarningIcon } from '@chakra-ui/icons';
   import {
     createColumnHelper,
     flexRender,
@@ -37,7 +35,6 @@ import {
   import { MdCheckCircle, MdCancel, MdHourglassEmpty, MdAutorenew } from 'react-icons/md';
   // Custom components
   import Card from 'components/card/Card';
-  import Menu from 'components/menu/TableMenu';
   import PaymentModal from './PaymentModal';
 import ActionButton from 'components/buttons/ActionButton';
   

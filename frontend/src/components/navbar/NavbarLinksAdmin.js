@@ -25,7 +25,6 @@ import PropTypes from 'prop-types';
 import navImage from 'assets/img/layout/Navbar.png';
 import { MdNotificationsNone, MdInfoOutline } from 'react-icons/md';
 import { IoMdMoon, IoMdSunny } from 'react-icons/io';
-import { FaEthereum } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@chakra-ui/react';
 import routes from 'routes';

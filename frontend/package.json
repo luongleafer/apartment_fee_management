@@ -20,7 +20,6 @@
         "jwt-decode": "^4.0.0",
         "npm-force-resolutions": "^0.0.10",
         "react": "^18.3.1",
-        "react-calendar": "^5.0.0",
         "react-custom-scrollbars-2": "^4.5.0",
         "react-dom": "^18.3.1",
         "react-dropzone": "^14.2.3",

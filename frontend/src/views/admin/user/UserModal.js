@@ -12,7 +12,6 @@ import {
     useColorModeValue,
     Spinner,
   } from '@chakra-ui/react';
-  import { useState, useEffect } from 'react';
   import * as React from 'react';
   import { WarningIcon } from '@chakra-ui/icons';
   import { MdCheckCircle } from 'react-icons/md';

@@ -26,13 +26,10 @@ import {
 import * as React from 'react';
 import { 
   FiPlus, 
-  FiFilter, 
   FiCheckSquare, 
   FiXSquare, 
   FiUserCheck, 
-  FiTrash2, 
-  FiBell, 
-  FiDownload 
+  FiTrash2 
 } from 'react-icons/fi';
 import { useToast } from '@chakra-ui/react';
 import {
@@ -45,7 +42,6 @@ import {
 import axios from 'axios';
 // Custom components
 import Card from 'components/card/Card';
-import Menu from 'components/menu/TableMenu';
 import { IconButton } from '@chakra-ui/react';
 import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import UserModal from './UserModal';

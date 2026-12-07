@@ -3,23 +3,11 @@ import {
   Box,
   SimpleGrid,
   Text,
-  Table,
-  Thead,
-  Tbody,
-  Tr,
-  Th,
-  Td,
   FormLabel,
   useColorModeValue,
-  Image,
   Icon,
 } from '@chakra-ui/react';
-import { InfoIcon, CheckCircleIcon, CalendarIcon, StarIcon } from '@chakra-ui/icons';
-import Calendar from 'react-calendar';
-import 'react-calendar/dist/Calendar.css';
-import playImg from '../../assets/img/play.jpg';
-import gymImg from '../../assets/img/gym.jpg';
-import poolImg from '../../assets/img/pool.jpg';
+import { InfoIcon, CheckCircleIcon } from '@chakra-ui/icons';
 import ActionButton from 'components/buttons/ActionButton';
 
 const events = [
@@ -99,9 +87,6 @@ const HomePage = () => {
           </Box>
         </Box>
 
-        {/* Events Section */}
-
-        {/* Calendar Section */}
       </SimpleGrid>
     </Box>
   );
