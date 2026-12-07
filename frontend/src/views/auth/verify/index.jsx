@@ -1,11 +1,11 @@
 /* eslint-disable */
 /*!
-  _   _  ___  ____  ___ ________  _   _   _   _ ___   
- | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _| 
- | |_| | | | | |_) || |  / / | | |  \| | | | | || | 
+  _   _  ___  ____  ___ ________  _   _   _   _ ___
+ | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _|
+ | |_| | | | | |_) || |  / / | | |  \| | | | | || |
  |  _  | |_| |  _ < | | / /| |_| | |\  | | |_| || |
  |_| |_|\___/|_| \_\___/____\___/|_| \_|  \___/|___|
-                                                                                                                                                                                                                                                                                                                                       
+
 =========================================================
 * Horizon UI - v1.1.0
 =========================================================
@@ -32,21 +32,15 @@ import {
   Button,
   Flex,
   FormControl,
-  FormLabel,
   Heading,
-  Icon,
-  Input,
-  InputGroup,
-  InputRightElement,
   Text,
   useColorModeValue,
 } from '@chakra-ui/react';
 // Custom components
 import DefaultAuth from 'layouts/auth/Default';
+import AuthInput from 'components/fields/AuthInput';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
-import { MdOutlineRemoveRedEye } from 'react-icons/md';
-import { RiEyeCloseLine } from 'react-icons/ri';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 function SignIn() {
@@ -57,10 +51,6 @@ function SignIn() {
   const textColorSecondary = 'gray.400';
   const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
   const textColorBrand = useColorModeValue('brand.500', 'white');
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
-  const [show, setShow] = React.useState(false);
-  const handleClick = () => setShow(!show);
-
   const [OTP, setOTP] = useState('');
   const [error, setError] = useState('');
 
@@ -83,19 +73,22 @@ function SignIn() {
 
   const handleSend = async () => {
     const requestBody = { otp: OTP }; // Create a JSON object containing the OTP
-  
+
     console.log('Data sent to backend:', JSON.stringify(requestBody, null, 2)); // ✅ Log the sent data
-  
+
     try {
-      const resendResponse = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // Ensure session is sent
-        body: JSON.stringify(requestBody), // ✅ Send OTP to the server
-      });
-  
+      const resendResponse = await fetch(
+        `${API_BASE_URL}/api/auth/verify-otp`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include', // Ensure session is sent
+          body: JSON.stringify(requestBody), // ✅ Send OTP to the server
+        },
+      );
+
       const resendData = await resendResponse.json();
-      
+
       if (resendData.message === 'Xác thực thành công!') {
         toast({
           title: 'Registration Successful!',
@@ -103,36 +96,12 @@ function SignIn() {
           duration: 1000,
           isClosable: true,
         });
-  
+
         localStorage.clear();
         setTimeout(() => {
           navigate('/auth/sign-in');
         }, 2000);
-      }else if (resendData.message === 'Phiên đăng ký đã hết hạn!') {
-        toast({
-            title: 'Verification Failed!',
-            description: 'Session is outdated',
-            status: 'error',
-            duration: 2000,
-            isClosable: true,
-          });
-  
-        localStorage.clear();
-        setTimeout(() => {
-          navigate('/auth/sign-up');
-        }, 2000);
-      }
-      else if (resendData.message === 'OTP không đúng. Vui lòng thử lại!!') {
-        toast({
-            title: 'Verification Failed!',
-            description: 'OTP is wrong. Please try again!',
-            status: 'error',
-            duration: 2000,
-            isClosable: true,
-          });
-  
-      }
-       else {
+      } else if (resendData.message === 'Phiên đăng ký đã hết hạn!') {
         toast({
           title: 'Verification Failed!',
           description: 'Session is outdated',
@@ -141,7 +110,27 @@ function SignIn() {
           isClosable: true,
         });
 
-          
+        localStorage.clear();
+        setTimeout(() => {
+          navigate('/auth/sign-up');
+        }, 2000);
+      } else if (resendData.message === 'OTP không đúng. Vui lòng thử lại!!') {
+        toast({
+          title: 'Verification Failed!',
+          description: 'OTP is wrong. Please try again!',
+          status: 'error',
+          duration: 2000,
+          isClosable: true,
+        });
+      } else {
+        toast({
+          title: 'Verification Failed!',
+          description: 'Session is outdated',
+          status: 'error',
+          duration: 2000,
+          isClosable: true,
+        });
+
         localStorage.clear();
         setTimeout(() => {
           navigate('/auth/sign-up');
@@ -155,19 +144,15 @@ function SignIn() {
         status: 'error',
         duration: 2000,
         isClosable: true,
-
       });
     }
   };
   const handleResend = async () => {
-    const resendResponse = await fetch(
-      `${API_BASE_URL}/api/auth/resend-otp`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // Đảm bảo session được gửi đi
-      },
-    );
+    const resendResponse = await fetch(`${API_BASE_URL}/api/auth/resend-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include', // Đảm bảo session được gửi đi
+    });
     const resendData = await resendResponse.json();
     if (resendData.message === 'OTP đã được gửi lại!') {
       toast({
@@ -220,38 +205,15 @@ function SignIn() {
           me="auto"
           mb={{ base: '20px', md: 'auto' }}
         >
-          <FormControl>
-            <FormLabel
-              ms="4px"
-              fontSize="sm"
-              fontWeight="500"
-              color={textColor}
-              display="flex"
-            >
-              OTP Code<Text color={brandStars}>*</Text>
-            </FormLabel>
-            <InputGroup size="md">
-              <Input
-                isRequired={true}
-                fontSize="sm"
-                placeholder="Min. 6 characters"
-                mb="24px"
-                size="lg"
-                type={show ? 'text' : 'password'}
-                variant="auth"
-                value={OTP} // Thêm dòng này để liên kết state với input
-                onChange={(e) => setOTP(e.target.value)}
-              />
-              <InputRightElement display="flex" alignItems="center" mt="4px">
-                <Icon
-                  color={textColorSecondary}
-                  _hover={{ cursor: 'pointer' }}
-                  as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
-                  onClick={handleClick}
-                />
-              </InputRightElement>
-            </InputGroup>
-            <Flex justifyContent="space-between" align="center" mb="24px">
+          <AuthInput
+            label="OTP Code"
+            isRequired
+            secure
+            placeholder="Min. 6 characters"
+            value={OTP}
+            onChange={(e) => setOTP(e.target.value)}
+          />
+          <Flex justifyContent="space-between" align="center" mb="24px">
               <FormControl display="flex" alignItems="center">
                 <Text color="red.500" fontSize="sm" fontWeight="500">
                   OTP expires in: {formatTime(otpTimer)}
@@ -280,7 +242,6 @@ function SignIn() {
             >
               Submit
             </Button>
-          </FormControl>
           <Flex
             flexDirection="column"
             justifyContent="center"

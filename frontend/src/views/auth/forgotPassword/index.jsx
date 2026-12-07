@@ -31,16 +31,13 @@ import {
   Box,
   Button,
   Flex,
-  FormControl,
-  FormLabel,
   Heading,
-  Input,
-  InputGroup,
   Text,
   useColorModeValue,
 } from '@chakra-ui/react';
 // Custom components
 import DefaultAuth from 'layouts/auth/Default';
+import AuthInput from 'components/fields/AuthInput';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -53,7 +50,6 @@ function SignIn() {
   const textColorSecondary = 'gray.400';
   const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
   const textColorBrand = useColorModeValue('brand.500', 'white');
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
   const [OTP, setOTP] = useState('');
   const [error, setError] = useState('');
 
@@ -178,45 +174,25 @@ function SignIn() {
           me="auto"
           mb={{ base: '20px', md: 'auto' }}
         >
-          <FormControl>
-            <FormLabel
-              ms="4px"
-              fontSize="sm"
-              fontWeight="500"
-              color={textColor}
-              display="flex"
-            >
-              Username<Text color={brandStars}>*</Text>
-            </FormLabel>
-            <InputGroup size="md">
-              <Input
-                isRequired={true}
-                type = "text"
-                fontSize="sm"
-                placeholder="nguyenvana123"
-                mb="24px"
-                size="lg"
-                variant="auth"
-                value={OTP} // Thêm dòng này để liên kết state với input
-                onChange={(e) => setOTP(e.target.value)}
-              />
-            </InputGroup>
-            <Flex justifyContent="space-between" align="center" mb="24px">
-              <FormControl display="flex" alignItems="center">
-              </FormControl>
-            </Flex>
-            <Button
-              fontSize="sm"
-              variant="brand"
-              fontWeight="500"
-              w="100%"
-              h="50"
-              mb="24px"
-              onClick={handleSend}
-            >
-              Submit
-            </Button>
-          </FormControl>
+          <AuthInput
+            label="Username"
+            isRequired
+            type="text"
+            placeholder="nguyenvana123"
+            value={OTP}
+            onChange={(e) => setOTP(e.target.value)}
+          />
+          <Button
+            fontSize="sm"
+            variant="brand"
+            fontWeight="500"
+            w="100%"
+            h="50"
+            mb="24px"
+            onClick={handleSend}
+          >
+            Submit
+          </Button>
           <Flex
             flexDirection="column"
             justifyContent="center"

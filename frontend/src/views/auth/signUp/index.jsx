@@ -1,11 +1,11 @@
 /* eslint-disable */
 /*!
-  _   _  ___  ____  ___ ________  _   _   _   _ ___   
- | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _| 
- | |_| | | | | |_) || |  / / | | |  \| | | | | || | 
+  _   _  ___  ____  ___ ________  _   _   _   _ ___
+ | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _|
+ | |_| | | | | |_) || |  / / | | |  \| | | | | || |
  |  _  | |_| |  _ < | | / /| |_| | |\  | | |_| || |
  |_| |_|\___/|_| \_\___/____\___/|_| \_|  \___/|___|
-                                                                                                                                                                                                                                                                                                                                       
+
 =========================================================
 * Horizon UI - v1.1.0
 =========================================================
@@ -25,7 +25,7 @@ import React, { useState } from 'react';
 import { useToast } from '@chakra-ui/react';
 import { NavLink } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom'; // Thêm import này
-import { WarningIcon } from "@chakra-ui/icons"; // Nhúng icon từ Chakra UI
+import { WarningIcon } from '@chakra-ui/icons'; // Nhúng icon từ Chakra UI
 // Chakra imports
 import {
   Box,
@@ -35,20 +35,15 @@ import {
   FormControl,
   FormLabel,
   Heading,
-  Icon,
-  Input,
-  InputGroup,
-  InputRightElement,
   Text,
   useColorModeValue,
   Select,
 } from '@chakra-ui/react';
 // Custom components
 import DefaultAuth from 'layouts/auth/Default';
+import AuthInput from 'components/fields/AuthInput';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
-import { MdOutlineRemoveRedEye } from 'react-icons/md';
-import { RiEyeCloseLine } from 'react-icons/ri';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -61,8 +56,6 @@ function SignUp() {
   const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
   const textColorBrand = useColorModeValue('brand.500', 'white');
   const brandStars = useColorModeValue('brand.500', 'brand.400');
-  const [show, setShow] = React.useState(false);
-  const handleClick = () => setShow(!show);
 
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
@@ -77,13 +70,13 @@ function SignUp() {
   const handleSignUp = async () => {
     // Reset lỗi ban đầu, đặt error là mảng rỗng
     setError([]);
-  
+
     // Kiểm tra name và password có giá trị không
     if (!name.trim() || !password.trim()) {
       setError(['Username and password must not be empty.']);
       return;
     }
-  
+
     const requestBody = {
       fullName,
       email,
@@ -94,74 +87,75 @@ function SignUp() {
       password,
     };
 
-  
-  
     try {
       const formattedData = {
         ...requestBody,
-        apartmentNumbers: null // Nếu không hợp lệ, gán null
-    };
-    console.log(
-      'Sending JSON to backend:',
-      JSON.stringify(formattedData, null, 2)
-    );
+        apartmentNumbers: null, // Nếu không hợp lệ, gán null
+      };
+      console.log(
+        'Sending JSON to backend:',
+        JSON.stringify(formattedData, null, 2),
+      );
       const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formattedData),
         credentials: 'include', // 🔥 QUAN TRỌNG: Đảm bảo gửi session cookie
       });
-    
+
       const rawData = await response.json(); // Parse JSON từ backend
       console.log('Response:', rawData);
 
       // Nếu đăng ký thành công, chuyển hướng
       if (rawData.message === 'User saved to session successfully!') {
+        const resendResponse = await fetch(
+          `${API_BASE_URL}/api/auth/resend-otp`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include', // Đảm bảo session được gửi đi
+          },
+        );
+        toast({
+          title: 'Registration Successful!',
+          description: 'Sending OTP...',
+          status: 'success',
+          duration: 4000,
+          isClosable: true,
+        });
 
-      const resendResponse = await fetch(`${API_BASE_URL}/api/auth/resend-otp`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include', // Đảm bảo session được gửi đi
-      });
-      toast({
-        title: 'Registration Successful!',
-        description: 'Sending OTP...',
-        status: 'success',
-        duration: 4000,
-        isClosable: true,
-    });
+        const resendData = await resendResponse.json();
+        console.log('Resend OTP Response:', resendData);
 
-  
-      const resendData = await resendResponse.json();
-      console.log('Resend OTP Response:', resendData);
-  
         localStorage.clear();
         setTimeout(() => {
           navigate('/auth/verify');
         }, 2000);
-    
+
         return;
-      }else{
+      } else {
         const errorMessages =
-        rawData && typeof rawData === 'object' && rawData.errors
-          ? Object.values(rawData.errors) // Extract all error messages
-          : ['Verification failed'];
-          setError(errorMessages); // Store errors as an array for UI mapping
-          return; // Exit without throwing to avoid duplicate error logs
+          rawData && typeof rawData === 'object' && rawData.errors
+            ? Object.values(rawData.errors) // Extract all error messages
+            : ['Verification failed'];
+        setError(errorMessages); // Store errors as an array for UI mapping
+        return; // Exit without throwing to avoid duplicate error logs
       }
-  
     } catch (err) {
       console.error('Fetch Error:', err);
-    
+
       let errorMessage = 'Error in server, please try later.';
-    
+
       // Kiểm tra lỗi do kết nối không thành công
-      if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
+      if (
+        err.message.includes('Failed to fetch') ||
+        err.message.includes('NetworkError')
+      ) {
         errorMessage = 'Error in server, please try later.';
       } else {
         errorMessage = err.message;
       }
-    
+
       // Nếu errorMessage chứa dấu " | ", tách thành mảng
       if (errorMessage.includes(' | ')) {
         setError(errorMessage.split(' | '));
@@ -170,7 +164,7 @@ function SignUp() {
       }
     }
   };
-  
+
   return (
     <DefaultAuth illustrationBackground={illustration} image={illustration}>
       <Flex
@@ -213,110 +207,38 @@ function SignUp() {
         >
           <Flex direction="row" w="100%" gap="20px">
             <Box flex="1">
-              <FormControl>
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Username<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  type="email"
-                  placeholder="username"
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
-                  value={name} // Thêm dòng này để liên kết state với input
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <FormLabel
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  display="flex"
-                >
-                  Password<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <InputGroup size="md">
-                  <Input
-                    isRequired={true}
-                    fontSize="sm"
-                    placeholder="Min. 8 characters"
-                    mb="24px"
-                    size="lg"
-                    type={show ? 'text' : 'password'}
-                    variant="auth"
-                    value={password} // Thêm dòng này để liên kết state với input
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <InputRightElement
-                    display="flex"
-                    alignItems="center"
-                    mt="4px"
-                  >
-                    <Icon
-                      color={textColorSecondary}
-                      _hover={{ cursor: 'pointer' }}
-                      as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
-                      onClick={handleClick}
-                    />
-                  </InputRightElement>
-                </InputGroup>
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Email<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  type="email"
-                  placeholder="nguyenvana@gmail.com"
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
-                  value={email} // Thêm dòng này để liên kết state với input
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Phone<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  type="phone"
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
-                  value={phone} // Thêm dòng này để liên kết state với input
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-                <Flex justifyContent="space-between" align="center" mb="24px">
+              <AuthInput
+                label="Username"
+                isRequired
+                type="email"
+                placeholder="username"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <AuthInput
+                label="Password"
+                isRequired
+                secure
+                placeholder="Min. 8 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <AuthInput
+                label="Email"
+                isRequired
+                type="email"
+                placeholder="nguyenvana@gmail.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <AuthInput
+                label="Phone"
+                isRequired
+                type="phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+              <Flex justifyContent="space-between" align="center" mb="24px">
                   <FormControl display="flex" alignItems="center">
                     <Checkbox
                       id="remember-login"
@@ -351,57 +273,24 @@ function SignUp() {
                 >
                   Sign Up
                 </Button>
-              </FormControl>
             </Box>
             {/* Cột 2 */}
             <Box flex="1">
-              <FormControl>
-              <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Full name<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  type="fullName"
-                  placeholder="Nguyen Van A"
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
-                  value={fullName} // Thêm dòng này để liên kết state với input
-                  onChange={(e) => setFullName(e.target.value)}
-                />
-
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Age<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  type="phone"
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
-                  value={age} // Thêm dòng này để liên kết state với input
-                  onChange={(e) => setAge(e.target.value)}
-                />
+              <AuthInput
+                label="Full name"
+                isRequired
+                type="fullName"
+                placeholder="Nguyen Van A"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <AuthInput
+                label="Age"
+                isRequired
+                type="phone"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+              />
 
                 <FormLabel
                   display="flex"
@@ -428,17 +317,24 @@ function SignUp() {
                   <option value="male">Male</option>
                   <option value="female">Female</option>
                 </Select>
-{error && (
-  <Box ms="4px" mb="8px">
-    {error.map((errMsg, index) => (
-      <Text key={index} fontSize="sm" fontWeight="bold" color="red.500" display="flex" alignItems="center">
-        <WarningIcon boxSize={4} color="red.500" mr={2} /> {/* Icon cảnh báo */}
-        {errMsg}
-      </Text>
-    ))}
-  </Box>
-)}
-              </FormControl>
+                {error && (
+                  <Box ms="4px" mb="8px">
+                    {error.map((errMsg, index) => (
+                      <Text
+                        key={index}
+                        fontSize="sm"
+                        fontWeight="bold"
+                        color="red.500"
+                        display="flex"
+                        alignItems="center"
+                      >
+                        <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}
+                        {/* Icon cảnh báo */}
+                        {errMsg}
+                      </Text>
+                    ))}
+                  </Box>
+                )}
             </Box>
           </Flex>
         </Flex>

@@ -32,21 +32,15 @@ import {
   Button,
   Flex,
   FormControl,
-  FormLabel,
   Heading,
-  Icon,
-  Input,
-  InputGroup,
-  InputRightElement,
   Text,
   useColorModeValue,
 } from '@chakra-ui/react';
 // Custom components
 import DefaultAuth from 'layouts/auth/Default';
+import AuthInput from 'components/fields/AuthInput';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
-import { MdOutlineRemoveRedEye } from 'react-icons/md';
-import { RiEyeCloseLine } from 'react-icons/ri';
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 function SignIn() {
@@ -57,10 +51,6 @@ function SignIn() {
   const textColorSecondary = 'gray.400';
   const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
   const textColorBrand = useColorModeValue('brand.500', 'white');
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
-  const [show, setShow] = React.useState(false);
-  const handleClick = () => setShow(!show);
-
   const [OTP, setOTP] = useState('');
   const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -212,111 +202,48 @@ function SignIn() {
           me="auto"
           mb={{ base: '20px', md: 'auto' }}
         >
-          <FormControl>
-            <FormLabel
-                              display="flex"
-                              ms="4px"
-                              fontSize="sm"
-                              fontWeight="500"
-                              color={textColor}
-                              mb="8px"
-                            >
-                              Email<Text color={brandStars}>*</Text>
-                            </FormLabel>
-                            <Input
-                              isRequired={true}
-                              variant="auth"
-                              fontSize="sm"
-                              ms={{ base: '0px', md: '0px' }}
-                              type="email"
-                              placeholder="nguyenvana@gmail.com"
-                              mb="24px"
-                              fontWeight="500"
-                              size="lg"
-                              value={email} // Thêm dòng này để liên kết state với input
-                              onChange={(e) => setEmail(e.target.value)}
-                            />
-            
-            <FormLabel
-              ms="4px"
-              fontSize="sm"
-              fontWeight="500"
-              color={textColor}
-              display="flex"
-            >
-              New Password<Text color={brandStars}>*</Text>
-            </FormLabel>
-            <InputGroup size="md">
-              <Input
-                isRequired={true}
-                fontSize="sm"
-                placeholder="Min. 6 characters"
-                mb="24px"
-                size="lg"
-                type={show ? 'text' : 'password'}
-                variant="auth"
-                value={newPassword} // Thêm dòng này để liên kết state với input
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-              <InputRightElement display="flex" alignItems="center" mt="4px">
-                <Icon
-                  color={textColorSecondary}
-                  _hover={{ cursor: 'pointer' }}
-                  as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
-                  onClick={handleClick}
-                />
-              </InputRightElement>
-            </InputGroup>
-
-            <FormLabel
-              ms="4px"
-              fontSize="sm"
-              fontWeight="500"
-              color={textColor}
-              display="flex"
-            >
-              OTP Code<Text color={brandStars}>*</Text>
-            </FormLabel>
-            <InputGroup size="md">
-              <Input
-                isRequired={true}
-                fontSize="sm"
-                placeholder="Min. 6 characters"
-                mb="24px"
-                size="lg"
-                type={show ? 'text' : 'password'}
-                variant="auth"
-                value={OTP} // Thêm dòng này để liên kết state với input
-                onChange={(e) => setOTP(e.target.value)}
-              />
-              <InputRightElement display="flex" alignItems="center" mt="4px">
-                <Icon
-                  color={textColorSecondary}
-                  _hover={{ cursor: 'pointer' }}
-                  as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
-                  onClick={handleClick}
-                />
-              </InputRightElement>
-            </InputGroup>
-            <Flex justifyContent="space-between" align="center" mb="24px">
-              <FormControl display="flex" alignItems="center">
-                <Text color="red.500" fontSize="sm" fontWeight="500">
-                  OTP expires in: {formatTime(otpTimer)}
-                </Text>
-              </FormControl>
-            </Flex>
-            <Button
-              fontSize="sm"
-              variant="brand"
-              fontWeight="500"
-              w="100%"
-              h="50"
-              mb="24px"
-              onClick={handleSend}
-            >
-              Submit
-            </Button>
-          </FormControl>
+          <AuthInput
+            label="Email"
+            isRequired
+            type="email"
+            placeholder="nguyenvana@gmail.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <AuthInput
+            label="New Password"
+            isRequired
+            secure
+            placeholder="Min. 6 characters"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+          <AuthInput
+            label="OTP Code"
+            isRequired
+            secure
+            placeholder="Min. 6 characters"
+            value={OTP}
+            onChange={(e) => setOTP(e.target.value)}
+          />
+          <Flex justifyContent="space-between" align="center" mb="24px">
+            <FormControl display="flex" alignItems="center">
+              <Text color="red.500" fontSize="sm" fontWeight="500">
+                OTP expires in: {formatTime(otpTimer)}
+              </Text>
+            </FormControl>
+          </Flex>
+          <Button
+            fontSize="sm"
+            variant="brand"
+            fontWeight="500"
+            w="100%"
+            h="50"
+            mb="24px"
+            onClick={handleSend}
+          >
+            Submit
+          </Button>
           <Flex
             flexDirection="column"
             justifyContent="center"
