@@ -21,46 +21,29 @@
 
 */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useToast } from '@chakra-ui/react';
 import { NavLink } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom'; // Thêm import này
-import { jwtDecode } from 'jwt-decode';
 import { WarningIcon } from '@chakra-ui/icons'; // Nhúng icon từ Chakra UI
 // Chakra imports
 import {
   Box,
   Button,
-  Checkbox,
   Flex,
   FormControl,
   FormLabel,
   Heading,
-  Icon,
   Input,
   InputGroup,
-  InputRightElement,
   Text,
   useColorModeValue,
 } from '@chakra-ui/react';
 // Custom components
-import { HSeparator } from 'components/separator/Separator';
 import DefaultAuth from 'layouts/auth/Default';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
-import { FcGoogle } from 'react-icons/fc';
-import { MdOutlineRemoveRedEye } from 'react-icons/md';
-import { RiEyeCloseLine } from 'react-icons/ri';
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-// 🔹 Hàm kiểm tra token hết hạn
-const isTokenExpired = (token) => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1])); // Giải mã payload từ JWT
-    return payload.exp * 1000 < Date.now(); // So sánh thời gian hết hạn với thời gian hiện tại
-  } catch (e) {
-    return true; // Token không hợp lệ => coi như hết hạn
-  }
-};
 
 function SignIn() {
   // Chakra color mode
@@ -71,17 +54,6 @@ function SignIn() {
   const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
   const textColorBrand = useColorModeValue('brand.500', 'white');
   const brandStars = useColorModeValue('brand.500', 'brand.400');
-  const googleBg = useColorModeValue('secondaryGray.300', 'whiteAlpha.200');
-  const googleText = useColorModeValue('navy.700', 'white');
-  const googleHover = useColorModeValue(
-    { bg: 'gray.200' },
-    { bg: 'whiteAlpha.300' },
-  );
-  const googleActive = useColorModeValue(
-    { bg: 'secondaryGray.300' },
-    { bg: 'whiteAlpha.200' },
-  );
-  const [show, setShow] = React.useState(false);
   const [OTP, setOTP] = useState('');
   const [error, setError] = useState('');
 

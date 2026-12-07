@@ -7,7 +7,7 @@ import RTLLayout from './layouts/rtl';
 import { ChakraProvider } from '@chakra-ui/react';
 import initialTheme from './theme/theme';
 import { useState, useEffect } from 'react';
-import AuthGuard from "./authguard/AuthGuard"; // Import AuthGuard
+import AuthGuard from './authguard/AuthGuard'; // Import AuthGuard
 
 import { useLocation } from 'react-router-dom';
 
@@ -17,14 +17,14 @@ export default function Main() {
   const location = useLocation();
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    
+    const token = localStorage.getItem('token');
+
     if (token) {
       try {
         const decodedToken = JSON.parse(atob(token.split('.')[1])); // Giải mã JWT
         setRole(decodedToken.role); // Lấy giá trị role từ token
       } catch (error) {
-        console.error("Lỗi khi giải mã token:", error);
+        console.error('Lỗi khi giải mã token:', error);
         setRole(null);
       }
     } else {
@@ -38,26 +38,29 @@ export default function Main() {
         <Route path="auth/*" element={<AuthLayout />} />
 
         {/* Bọc admin và user bằng AuthGuard đúng cách */}
-        <Route key={location.pathname}
+        <Route
+          key={location.pathname}
           path="admin/*"
           element={
-            <AuthGuard>
-              <AdminLayout theme={currentTheme} setTheme={setCurrentTheme} />
-            </AuthGuard>
+            // <AuthGuard>
+            <AdminLayout theme={currentTheme} setTheme={setCurrentTheme} />
+            // </AuthGuard>
           }
         />
-        <Route 
+        <Route
           path="user/*"
           element={
-            <AuthGuard>
-              <UserLayout theme={currentTheme} setTheme={setCurrentTheme} />
-            </AuthGuard>
+            // <AuthGuard>
+            <UserLayout theme={currentTheme} setTheme={setCurrentTheme} />
+            // </AuthGuard>
           }
         />
 
-        <Route 
+        <Route
           path="rtl/*"
-          element={<RTLLayout theme={currentTheme} setTheme={setCurrentTheme} />}
+          element={
+            <RTLLayout theme={currentTheme} setTheme={setCurrentTheme} />
+          }
         />
 
         <Route path="/" element={<Navigate to="/auth/sign-in" replace />} />

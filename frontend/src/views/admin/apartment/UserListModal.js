@@ -46,7 +46,7 @@ import {
                     <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Age</Th>
                     <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Gender</Th>
                     <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Apartment</Th>
-                    <Th justifyContent="space-between" align="center" fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">Role</Th>
+                
                 </Tr>
               </Thead>
               <Tbody>
@@ -56,10 +56,10 @@ import {
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.fullName}</Td>
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.email}</Td>
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.phone}</Td>
-                    <Td color={textColor} fontSize="sm" fontWeight="700">{user.age}</Td>
+                    <Td color={textColor} fontSize="sm" fontWeight="700">{user.age || "N/A"}</Td>
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.gender || "N/A"}</Td>
                     <Td color={textColor} fontSize="sm" fontWeight="700">{user.apartmentNumbers.join(", ")}</Td>
-                    <Td color={textColor} fontSize="sm" fontWeight="700">{user.role}</Td>
+
                   </Tr>
                 ))}
               </Tbody>

@@ -1,23 +1,12 @@
 import React from 'react';
 import { Icon } from '@chakra-ui/react';
 import {
-  MdBarChart,
   MdPerson,
   MdLock,
-  MdOutlineShoppingCart,
-  MdFeedback,
   MdHome,
   MdPayment,
-  MdLocalParking,
-  MdAttachMoney,
   MdReceiptLong,
-  MdWaterDrop,
-  MdElectricalServices,
-  MdLibraryBooks,
-  MdSell,
   MdPeople,
-  MdNotifications,
-  MdExplore,
   MdLocationCity,
 } from 'react-icons/md';
 

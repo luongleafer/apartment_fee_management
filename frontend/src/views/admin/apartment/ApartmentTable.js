@@ -40,8 +40,8 @@ import Menu from 'components/menu/TableMenu';
 import { IconButton } from '@chakra-ui/react';
 import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import AppartmentModal from './ApartmentModal';
-import columnsDataIcon from '../dataTables/components/AppartmentIconButton';
-import UserListModal from '../dataTables/components/UserListModal';
+import columnsDataIcon from './AppartmentIconButton';
+import UserListModal from './UserListModal';
 import { FiPlus, FiFilter, FiCheckSquare, FiXSquare, FiDownload, FiEdit } from 'react-icons/fi';
 
 const columnHelper = createColumnHelper();
