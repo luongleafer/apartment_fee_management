@@ -8,19 +8,17 @@ import {
   ModalCloseButton,
   Button,
   FormControl,
-  FormLabel,
-  Input,
   Flex,
   Box,
   Text,
-  Select,
   useColorModeValue,
 } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { WarningIcon } from '@chakra-ui/icons';
+import FormInput from 'components/fields/FormInput';
+import FormSelect from 'components/fields/FormSelect';
 
 const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [formData, setFormData] = useState({
     ...(mode !== 'non' ? { apartmentNumber: '' } : {}),
@@ -67,26 +65,13 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               <FormControl>
                 {mode !== 'non' && (
                   <>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Apartment Number<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Apartment Number"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       type="text"
                       name="apartmentNumber"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.apartmentNumber}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
@@ -96,56 +81,30 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
 
                 {mode !== 'view' && (
                   <>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Bill Type<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Select
+                    <FormSelect
+                      label="Bill Type"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       name="billType"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.billType}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
                     >
                       <option value="FIXED_COST">FIXED_COST</option>
                       <option value="SERVICE_COST">SERVICE_COST</option>
-                    </Select>
+                    </FormSelect>
                   </>
                 )}
 
                 {mode === 'view' && (
                   <>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Bill Type<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Bill Type"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       name="billType"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.billType}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
@@ -155,25 +114,12 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
 
                 {mode !== 'non' && (
                   <>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Due Date (YYYY-MM-DD)<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Due Date (YYYY-MM-DD)"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       name="dueDate"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.dueDate}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
@@ -185,49 +131,23 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
 
             <Box flex="1">
               <FormControl>
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Description<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
+                <FormInput
+                  label="Description"
+                  labelColor={textColor}
+                  showRequired
+                  isRequired
                   name="description"
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
                   value={formData.description}
                   onChange={handleChange}
                   isReadOnly={mode === 'view'}
                 />
 
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Amount (VND)<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Input
+                <FormInput
+                  label="Amount (VND)"
+                  labelColor={textColor}
+                  showRequired
+                  isRequired
                   name="amount"
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
                   value={formData.amount}
                   onChange={handleChange}
                   isReadOnly={mode === 'view'}

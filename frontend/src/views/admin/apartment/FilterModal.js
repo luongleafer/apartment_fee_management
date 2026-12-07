@@ -2,7 +2,6 @@ import {
   Flex,
   FormControl,
   FormLabel,
-  Input,
   Modal,
   ModalOverlay,
   ModalContent,
@@ -23,6 +22,7 @@ import * as React from 'react';
 import { MdCheckCircle } from 'react-icons/md';
 import { WarningIcon } from '@chakra-ui/icons';
 import axios from 'axios';
+import FormInput from 'components/fields/FormInput';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -142,75 +142,36 @@ export default function ApartmentFilterModal({ isOpen, onClose, onFilterSuccess 
             <Flex direction="row" w="100%" gap="20px">
               <Box flex="1">
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Apartment Number<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Apartment Number"
+                    labelColor={textColor}
+                    showRequired
                     name="apartmentNumber"
                     value={filters.apartmentNumber}
                     onChange={handleFilterChange}
                     placeholder="Enter apartment number"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Room Number<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Room Number"
+                    labelColor={textColor}
+                    showRequired
                     name="roomNumber"
                     value={filters.roomNumber}
                     onChange={handleFilterChange}
                     placeholder="Enter room number"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Floors<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Floors"
+                    labelColor={textColor}
+                    showRequired
                     name="floors"
                     value={filters.floors}
                     onChange={handleFilterChange}
                     placeholder="Enter floors (e.g., 1,2,3)"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 <FormControl>
@@ -242,101 +203,49 @@ export default function ApartmentFilterModal({ isOpen, onClose, onFilterSuccess 
               </Box>
               <Box flex="1">
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Min Area<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Min Area"
+                    labelColor={textColor}
+                    showRequired
                     name="minArea"
                     type="number"
                     value={filters.minArea}
                     onChange={handleFilterChange}
                     placeholder="Enter min area"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Max Area<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Max Area"
+                    labelColor={textColor}
+                    showRequired
                     name="maxArea"
                     type="number"
                     value={filters.maxArea}
                     onChange={handleFilterChange}
                     placeholder="Enter max area"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Status<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Status"
+                    labelColor={textColor}
+                    showRequired
                     name="status"
                     value={filters.status}
                     onChange={handleFilterChange}
                     placeholder="Enter statuses (e.g., AVAILABLE,OCCUPIED)"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    display="flex"
-                    ms="4px"
-                    fontSize="sm"
-                    fontWeight="500"
-                    color={textColor}
-                    mb="8px"
-                  >
-                    Type<Text color={brandStars}>*</Text>
-                  </FormLabel>
-                  <Input
+                  <FormInput
+                    label="Type"
+                    labelColor={textColor}
+                    showRequired
                     name="type"
                     value={filters.type}
                     onChange={handleFilterChange}
                     placeholder="Enter types (e.g., PENTHOUSE,KIOT,STANDARD)"
-                    variant="auth"
-                    fontSize="sm"
-                    ms={{ base: '0px', md: '0px' }}
-                    mb="24px"
-                    fontWeight="500"
-                    size="lg"
                   />
                 </FormControl>
                 {error.length > 0 && (

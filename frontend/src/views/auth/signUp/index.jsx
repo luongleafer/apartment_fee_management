@@ -33,15 +33,14 @@ import {
   Checkbox,
   Flex,
   FormControl,
-  FormLabel,
   Heading,
   Text,
   useColorModeValue,
-  Select,
 } from '@chakra-ui/react';
 // Custom components
 import DefaultAuth from 'layouts/auth/Default';
 import AuthInput from 'components/fields/AuthInput';
+import FormSelect from 'components/fields/FormSelect';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
 
@@ -55,7 +54,6 @@ function SignUp() {
   const textColorSecondary = 'gray.400';
   const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
   const textColorBrand = useColorModeValue('brand.500', 'white');
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
 
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
@@ -292,31 +290,18 @@ function SignUp() {
                 onChange={(e) => setAge(e.target.value)}
               />
 
-                <FormLabel
-                  display="flex"
-                  ms="4px"
-                  fontSize="sm"
-                  fontWeight="500"
-                  color={textColor}
-                  mb="8px"
-                >
-                  Gender<Text color={brandStars}>*</Text>
-                </FormLabel>
-                <Select
-                  isRequired={true}
-                  variant="auth"
-                  fontSize="sm"
-                  ms={{ base: '0px', md: '0px' }}
+                <FormSelect
+                  label="Gender"
+                  labelColor={textColor}
+                  showRequired
+                  isRequired
                   placeholder="Select Gender"
-                  mb="24px"
-                  fontWeight="500"
-                  size="lg"
-                  value={gender} // Thêm dòng này để liên kết state với input
+                  value={gender}
                   onChange={(e) => setGender(e.target.value)}
                 >
                   <option value="male">Male</option>
                   <option value="female">Female</option>
-                </Select>
+                </FormSelect>
                 {error && (
                   <Box ms="4px" mb="8px">
                     {error.map((errMsg, index) => (

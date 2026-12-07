@@ -8,9 +8,6 @@ import {
   ModalCloseButton,
   Button,
   FormControl,
-  FormLabel,
-  Input,
-  Select,
   Flex,
   Box,
   Text,
@@ -18,9 +15,10 @@ import {
 } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { WarningIcon } from '@chakra-ui/icons';
+import FormInput from 'components/fields/FormInput';
+import FormSelect from 'components/fields/FormSelect';
 
 const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [formData, setFormData] = useState({
       ...(mode !== 'view' ? { apartmentNumber: '' } : {}),
@@ -72,112 +70,59 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                           <FormControl>
                               {mode !== 'view' && (
                                   <>
-                                      <FormLabel
-                                          display="flex"
-                                          ms="4px"
-                                          fontSize="sm"
-                                          fontWeight="500"
-                                          color={textColor}
-                                          mb="8px"
-                                      >
-                                          Apartment Number<Text color={brandStars}>*</Text>
-                                      </FormLabel>
-                                      <Input
-                                          type="text"
-                                          name="apartmentNumber"
-                                          isRequired={true}
-                                          variant="auth"
-                                          fontSize="sm"
-                                          ms={{ base: '0px', md: '0px' }}
-                                          mb="24px"
-                                          fontWeight="500"
-                                          size="lg"
-                                          value={formData.apartmentNumber}
-                                          onChange={handleChange}
-                                          isReadOnly={mode === 'edit'}
+                                      <FormInput
+                                        label="Apartment Number"
+                                        labelColor={textColor}
+                                        showRequired
+                                        isRequired
+                                        type="text"
+                                        name="apartmentNumber"
+                                        value={formData.apartmentNumber}
+                                        onChange={handleChange}
+                                        isReadOnly={mode === 'edit'}
                                       />
                                   </>
                               )}
 
                               {mode !== 'view' && (
                                   <>
-                                      <FormLabel
-                                          display="flex"
-                                          ms="4px"
-                                          fontSize="sm"
-                                          fontWeight="500"
-                                          color={textColor}
-                                          mb="8px"
-                                      >
-                                          Room Number<Text color={brandStars}>*</Text>
-                                      </FormLabel>
-                                      <Input
-                                          name="roomNumber"
-                                          isRequired={true}
-                                          variant="auth"
-                                          fontSize="sm"
-                                          ms={{ base: '0px', md: '0px' }}
-                                          mb="24px"
-                                          fontWeight="500"
-                                          size="lg"
-                                          value={formData.roomNumber}
-                                          onChange={handleChange}
+                                      <FormInput
+                                        label="Room Number"
+                                        labelColor={textColor}
+                                        showRequired
+                                        isRequired
+                                        name="roomNumber"
+                                        value={formData.roomNumber}
+                                        onChange={handleChange}
                                       />
                                   </>
                               )}
 
                               {mode !== 'view' ? (
                                   <>
-                                      <FormLabel
-                                          display="flex"
-                                          ms="4px"
-                                          fontSize="sm"
-                                          fontWeight="500"
-                                          color={textColor}
-                                          mb="8px"
+                                      <FormSelect
+                                        label="Type"
+                                        labelColor={textColor}
+                                        showRequired
+                                        isRequired
+                                        name="type"
+                                        value={formData.type}
+                                        onChange={handleChange}
+                                        placeholder="Select type"
                                       >
-                                          Type<Text color={brandStars}>*</Text>
-                                      </FormLabel>
-                                      <Select
-                                          name="type"
-                                          isRequired={true}
-                                          variant="auth"
-                                          fontSize="sm"
-                                          ms={{ base: '0px', md: '0px' }}
-                                          mb="24px"
-                                          fontWeight="500"
-                                          size="lg"
-                                          value={formData.type}
-                                          onChange={handleChange}
-                                          placeholder="Select type"
-                                      >
-                                          <option value="PENHOUSE">PENHOUSE</option>
-                                          <option value="STANDARD">STANDARD</option>
-                                          <option value="KIOT">KIOT</option>
-                                      </Select>
+                                        <option value="PENHOUSE">PENHOUSE</option>
+                                        <option value="STANDARD">STANDARD</option>
+                                        <option value="KIOT">KIOT</option>
+                                      </FormSelect>
                                   </>
                               ) : (
                                   <>
-                                      <FormLabel
-                                          display="flex"
-                                          ms="4px"
-                                          fontSize="sm"
-                                          fontWeight="500"
-                                          color={textColor}
-                                          mb="8px"
-                                      >
-                                          Type
-                                      </FormLabel>
-                                      <Input
-                                          name="type"
-                                          variant="auth"
-                                          fontSize="sm"
-                                          ms={{ base: '0px', md: '0px' }}
-                                          mb="24px"
-                                          fontWeight="500"
-                                          size="lg"
-                                          value={formData.type}
-                                          isReadOnly={true}
+                                      <FormInput
+                                        label="Type"
+                                        labelColor={textColor}
+                                        name="type"
+                                        value={formData.type}
+                                        isReadOnly={true}
                                       />
                                   </>
                               )}
@@ -186,106 +131,53 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
 
                       <Box flex="1">
                           <FormControl>
-                              <FormLabel
-                                  display="flex"
-                                  ms="4px"
-                                  fontSize="sm"
-                                  fontWeight="500"
-                                  color={textColor}
-                                  mb="8px"
-                              >
-                                  Floor<Text color={brandStars}>*</Text>
-                              </FormLabel>
-                              <Input
-                                  name="floor"
-                                  isRequired={true}
-                                  variant="auth"
-                                  fontSize="sm"
-                                  ms={{ base: '0px', md: '0px' }}
-                                  mb="24px"
-                                  fontWeight="500"
-                                  size="lg"
-                                  value={formData.floor}
-                                  onChange={handleChange}
-                                  isReadOnly={mode === 'view'}
+                              <FormInput
+                                label="Floor"
+                                labelColor={textColor}
+                                showRequired
+                                isRequired
+                                name="floor"
+                                value={formData.floor}
+                                onChange={handleChange}
+                                isReadOnly={mode === 'view'}
                               />
 
-                              <FormLabel
-                                  display="flex"
-                                  ms="4px"
-                                  fontSize="sm"
-                                  fontWeight="500"
-                                  color={textColor}
-                                  mb="8px"
-                              >
-                                  Area (m²)<Text color={brandStars}>*</Text>
-                              </FormLabel>
-                              <Input
-                                  name="area"
-                                  isRequired={true}
-                                  variant="auth"
-                                  fontSize="sm"
-                                  ms={{ base: '0px', md: '0px' }}
-                                  mb="24px"
-                                  fontWeight="500"
-                                  size="lg"
-                                  value={formData.area}
-                                  onChange={handleChange}
-                                  isReadOnly={mode === 'view'}
+                              <FormInput
+                                label="Area (m²)"
+                                labelColor={textColor}
+                                showRequired
+                                isRequired
+                                name="area"
+                                value={formData.area}
+                                onChange={handleChange}
+                                isReadOnly={mode === 'view'}
                               />
 
                               {mode !== 'view' ? (
                                   <>
-                                      <FormLabel
-                                          display="flex"
-                                          ms="4px"
-                                          fontSize="sm"
-                                          fontWeight="500"
-                                          color={textColor}
-                                          mb="8px"
+                                      <FormSelect
+                                        label="Status"
+                                        labelColor={textColor}
+                                        showRequired
+                                        isRequired
+                                        name="status"
+                                        value={formData.status}
+                                        onChange={handleChange}
+                                        placeholder="Select status"
                                       >
-                                          Status<Text color={brandStars}>*</Text>
-                                      </FormLabel>
-                                      <Select
-                                          name="status"
-                                          isRequired={true}
-                                          variant="auth"
-                                          fontSize="sm"
-                                          ms={{ base: '0px', md: '0px' }}
-                                          mb="24px"
-                                          fontWeight="500"
-                                          size="lg"
-                                          value={formData.status}
-                                          onChange={handleChange}
-                                          placeholder="Select status"
-                                      >
-                                          <option value="OCCUPIED">OCCUPIED</option>
-                                          <option value="RENT">RENT</option>
-                                          <option value="VACANT">VACANT</option>
-                                      </Select>
+                                        <option value="OCCUPIED">OCCUPIED</option>
+                                        <option value="RENT">RENT</option>
+                                        <option value="VACANT">VACANT</option>
+                                      </FormSelect>
                                   </>
                               ) : (
                                   <>
-                                      <FormLabel
-                                          display="flex"
-                                          ms="4px"
-                                          fontSize="sm"
-                                          fontWeight="500"
-                                          color={textColor}
-                                          mb="8px"
-                                      >
-                                          Status
-                                      </FormLabel>
-                                      <Input
-                                          name="status"
-                                          variant="auth"
-                                          fontSize="sm"
-                                          ms={{ base: '0px', md: '0px' }}
-                                          mb="24px"
-                                          fontWeight="500"
-                                          size="lg"
-                                          value={formData.status}
-                                          isReadOnly={true}
+                                      <FormInput
+                                        label="Status"
+                                        labelColor={textColor}
+                                        name="status"
+                                        value={formData.status}
+                                        isReadOnly={true}
                                       />
                                   </>
                               )}

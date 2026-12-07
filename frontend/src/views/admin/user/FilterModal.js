@@ -2,7 +2,6 @@ import {
     Flex,
     FormControl,
     FormLabel,
-    Input,
     Modal,
     ModalOverlay,
     ModalContent,
@@ -18,12 +17,13 @@ import {
     useColorModeValue,
     Box,
     Text,
-    Select,
   } from '@chakra-ui/react';
   import * as React from 'react';
   import { MdCheckCircle } from 'react-icons/md';
   import { WarningIcon } from '@chakra-ui/icons';
   import axios from 'axios';
+import FormInput from 'components/fields/FormInput';
+import FormSelect from 'components/fields/FormSelect';
   
   const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
   
@@ -143,75 +143,36 @@ import {
               <Flex direction="row" w="100%" gap="20px">
                 <Box flex="1">
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Full Name<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Full Name"
+                      labelColor={textColor}
+                      showRequired
                       name="fullname"
                       value={filters.fullname}
                       onChange={handleFilterChange}
                       placeholder="Enter full name"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Username<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Username"
+                      labelColor={textColor}
+                      showRequired
                       name="username"
                       value={filters.username}
                       onChange={handleFilterChange}
                       placeholder="Enter username"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Apartment<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Apartment"
+                      labelColor={textColor}
+                      showRequired
                       name="apartment"
                       value={filters.apartment}
                       onChange={handleFilterChange}
                       placeholder="Enter apartments (e.g., A101,A102)"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
@@ -243,84 +204,45 @@ import {
                 </Box>
                 <Box flex="1">
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Floors<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Floors"
+                      labelColor={textColor}
+                      showRequired
                       name="floors"
                       value={filters.floors}
                       onChange={handleFilterChange}
                       placeholder="Enter floors (e.g., 1,2,3)"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Status<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Select
+                    <FormSelect
+                      label="Status"
+                      labelColor={textColor}
+                      showRequired
                       name="status"
                       value={filters.status}
                       onChange={handleFilterChange}
                       placeholder="Select status"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     >
                       <option value="None">None</option>
                       <option value="ACTIVATED">ACTIVATED</option>
                       <option value="UNACTIVATED">UNACTIVATED</option>
-                    </Select>
+                    </FormSelect>
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Role<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Select
+                    <FormSelect
+                      label="Role"
+                      labelColor={textColor}
+                      showRequired
                       name="role"
                       value={filters.role}
                       onChange={handleFilterChange}
                       placeholder="Select role"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     >
                       <option value="None">None</option>
                       <option value="ADMIN">ADMIN</option>
                       <option value="USER">USER</option>
-                    </Select>
+                    </FormSelect>
                   </FormControl>
                   {error.length > 0 && (
                     <Box ms="4px" mb="8px">

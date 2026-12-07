@@ -8,9 +8,6 @@ import {
     ModalCloseButton,
     Button,
     FormControl,
-    FormLabel,
-    Input,
-    Select,
     Flex,
     Box,
     Text,
@@ -21,9 +18,10 @@ import {
   import * as React from 'react';
   import { WarningIcon } from '@chakra-ui/icons';
   import { MdCheckCircle } from 'react-icons/md';
+import FormInput from 'components/fields/FormInput';
+import FormSelect from 'components/fields/FormSelect';
   
   const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
-    const brandStars = useColorModeValue('brand.500', 'brand.400');
     const textColor = useColorModeValue('secondaryGray.900', 'white');
     const [formData, setFormData] = React.useState({
       ...(mode === 'create'
@@ -139,97 +137,45 @@ import {
                   <FormControl>
                     {mode === 'create' && (
                       <>
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Username<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Input
+                        <FormInput
+                          label="Username"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           type="text"
                           name="name"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.name}
                           onChange={handleChange}
                           isReadOnly={mode === 'view'}
                         />
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Password<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Input
+                        <FormInput
+                          label="Password"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           type="password"
                           name="password"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.password}
                           onChange={handleChange}
                         />
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Email<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Input
+                        <FormInput
+                          label="Email"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           type="email"
                           name="email"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.email}
                           onChange={handleChange}
                           isReadOnly={mode === 'view'}
                         />
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Phone<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Input
+                        <FormInput
+                          label="Phone"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           type="tel"
                           name="phone"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.phone}
                           onChange={handleChange}
                           isReadOnly={mode === 'view'}
@@ -238,26 +184,13 @@ import {
                     )}
                     {(mode === 'edit' || mode === 'view') && (
                       <>
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Phone<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Input
+                        <FormInput
+                          label="Phone"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           type="tel"
                           name="phone"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.phone}
                           onChange={handleChange}
                           isReadOnly={mode === 'view'}
@@ -266,56 +199,30 @@ import {
                     )}
                     {(mode === 'create' || mode === 'edit') && (
                       <>
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Role<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Select
+                        <FormSelect
+                          label="Role"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           name="role"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.role}
                           onChange={handleChange}
                           isDisabled={mode === 'view'}
                         >
                           <option value="ADMIN">ADMIN</option>
                           <option value="USER">USER</option>
-                        </Select>
+                        </FormSelect>
                       </>
                     )}
                     {mode === 'view' && userData.email && (
                       <>
-                        <FormLabel
-                          display="flex"
-                          ms="4px"
-                          fontSize="sm"
-                          fontWeight="500"
-                          color={textColor}
-                          mb="8px"
-                        >
-                          Email<Text color={brandStars}>*</Text>
-                        </FormLabel>
-                        <Input
+                        <FormInput
+                          label="Email"
+                          labelColor={textColor}
+                          showRequired
+                          isRequired
                           type="email"
                           name="email"
-                          isRequired={true}
-                          variant="auth"
-                          fontSize="sm"
-                          ms={{ base: '0px', md: '0px' }}
-                          mb="24px"
-                          fontWeight="500"
-                          size="lg"
                           value={formData.email}
                           onChange={handleChange}
                           isReadOnly={true}
@@ -326,72 +233,33 @@ import {
                 </Box>
                 <Box flex="1">
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Full name<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Full name"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       name="fullName"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.fullName}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
                     />
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Age<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Age"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       type="number"
                       name="age"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.age}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
                     />
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Status<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Select
+                    <FormSelect
+                      label="Status"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       name="status"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.status}
                       onChange={handleChange}
                       isDisabled={mode === 'view'}
@@ -399,27 +267,14 @@ import {
                       <option value="THUONGTRU">THUONGTRU</option>
                       <option value="TAMTRU">TAMTRU</option>
                       <option value="TAMVANG">TAMVANG</option>
-                    </Select>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Apartment Numbers<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    </FormSelect>
+                    <FormInput
+                      label="Apartment Numbers"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       type="text"
                       name="apartmentNumbers"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.apartmentNumbers}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}

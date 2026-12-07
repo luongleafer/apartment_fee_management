@@ -2,7 +2,6 @@ import {
     Flex,
     FormControl,
     FormLabel,
-    Input,
     Modal,
     ModalOverlay,
     ModalContent,
@@ -18,12 +17,13 @@ import {
     useColorModeValue,
     Box,
     Text,
-    Select,
   } from '@chakra-ui/react';
   import * as React from 'react';
   import { MdCheckCircle } from 'react-icons/md';
   import { WarningIcon } from '@chakra-ui/icons';
   import axios from 'axios';
+import FormInput from 'components/fields/FormInput';
+import FormSelect from 'components/fields/FormSelect';
   
   const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
   
@@ -156,231 +156,114 @@ import {
               <Flex direction="row" w="100%" gap="20px">
                 <Box flex="1">
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Apartment Number<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Apartment Number"
+                      labelColor={textColor}
+                      showRequired
                       name="apartmentNumber"
                       value={filters.apartmentNumber}
                       onChange={handleFilterChange}
                       placeholder="Enter apartment number"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Description<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Description"
+                      labelColor={textColor}
+                      showRequired
                       name="description"
                       value={filters.description}
                       onChange={handleFilterChange}
                       placeholder="Enter description"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Min Amount<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Min Amount"
+                      labelColor={textColor}
+                      showRequired
                       name="minAmount"
                       type="number"
                       value={filters.minAmount}
                       onChange={handleFilterChange}
                       placeholder="Enter min amount"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Max Amount<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Max Amount"
+                      labelColor={textColor}
+                      showRequired
                       name="maxAmount"
                       type="number"
                       value={filters.maxAmount}
                       onChange={handleFilterChange}
                       placeholder="Enter max amount"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Bill Type<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Select
+                    <FormSelect
+                      label="Bill Type"
+                      labelColor={textColor}
+                      showRequired
                       name="billType"
                       value={filters.billType}
                       onChange={handleFilterChange}
                       placeholder="Select bill type"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     >
                       {billTypeOptions.map((type) => (
                         <option key={type} value={type}>
                           {type}
                         </option>
                       ))}
-                    </Select>
+                    </FormSelect>
                   </FormControl>
                 </Box>
                 <Box flex="1">
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      From Due Date<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="From Due Date"
+                      labelColor={textColor}
+                      showRequired
                       name="fromDueDate"
                       type="date"
                       value={filters.fromDueDate}
                       onChange={handleFilterChange}
                       placeholder="Select from due date"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      To Due Date<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="To Due Date"
+                      labelColor={textColor}
+                      showRequired
                       name="toDueDate"
                       type="date"
                       value={filters.toDueDate}
                       onChange={handleFilterChange}
                       placeholder="Select to due date"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Status<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Status"
+                      labelColor={textColor}
+                      showRequired
                       name="status"
                       value={filters.status}
                       onChange={handleFilterChange}
                       placeholder="Enter status"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Floors<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Floors"
+                      labelColor={textColor}
+                      showRequired
                       name="floors"
                       value={filters.floors}
                       onChange={handleFilterChange}
                       placeholder="Enter floors (e.g., 1,2,3)"
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                     />
                   </FormControl>
                   <FormControl>

@@ -8,9 +8,6 @@ import {
   ModalCloseButton,
   Button,
   FormControl,
-  FormLabel,
-  Input,
-  Select,
   Flex,
   Box,
   Text,
@@ -18,9 +15,9 @@ import {
 } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { WarningIcon } from '@chakra-ui/icons'; 
+import FormInput from 'components/fields/FormInput';
 
 const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [formData, setFormData] = useState({
     ...(mode === 'create' ? { oldPassword: '' } : {}), 
@@ -60,26 +57,13 @@ const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
               <FormControl>
                 {mode === 'create' && (
                   <>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      Old Password<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="Old Password"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       type="password"
                       name="oldPassword"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.oldPassword}
                       onChange={handleChange}
                       isReadOnly={mode === 'view'}
@@ -89,26 +73,13 @@ const ChangePassModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
 
                 {mode === 'create' && (
                   <>
-                    <FormLabel
-                      display="flex"
-                      ms="4px"
-                      fontSize="sm"
-                      fontWeight="500"
-                      color={textColor}
-                      mb="8px"
-                    >
-                      New Password<Text color={brandStars}>*</Text>
-                    </FormLabel>
-                    <Input
+                    <FormInput
+                      label="New Password"
+                      labelColor={textColor}
+                      showRequired
+                      isRequired
                       type="password"
                       name="newPassword"
-                      isRequired={true}
-                      variant="auth"
-                      fontSize="sm"
-                      ms={{ base: '0px', md: '0px' }}
-                      mb="24px"
-                      fontWeight="500"
-                      size="lg"
                       value={formData.newPassword}
                       onChange={handleChange}
                     />
