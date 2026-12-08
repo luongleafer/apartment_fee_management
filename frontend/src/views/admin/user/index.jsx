@@ -1,26 +1,12 @@
 import { Box, SimpleGrid } from "@chakra-ui/react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import UserTable from "./UserTable";
 import { columnsDataColumns } from "./ColumnsData";
-import api from "services/apiConfig";
-
-const fetchUsers = async (filters) => {
-  const hasFilters = filters && Object.keys(filters).length > 0;
-  const response = await api.get(
-    hasFilters ? '/residents/admin/filter' : '/admin/users',
-    hasFilters ? { params: filters } : undefined,
-  );
-  return response.data?.data ?? response.data;
-};
+import { useUsersQuery } from "hooks/admin/useAdminUsers";
 
 export default function Settings() {
   const [filters, setFilters] = useState({});
-
-  const { data = [], refetch } = useQuery({
-    queryKey: ['admin', 'users', filters],
-    queryFn: () => fetchUsers(filters),
-  });
+  const { data = [], isLoading } = useUsersQuery(filters);
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
@@ -32,7 +18,7 @@ export default function Settings() {
         <UserTable
           columnsConfig={columnsDataColumns}
           tableData={data}
-          refreshData={refetch}
+          queryLoading={isLoading}
           onFilterChange={setFilters}
         />
       </SimpleGrid>

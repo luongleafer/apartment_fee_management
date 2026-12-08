@@ -1,26 +1,12 @@
 import { Box, SimpleGrid } from "@chakra-ui/react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import BillTable from "./BillTable";
 import { columnsBillDataColumns } from "./ColumnsData";
-import api from "services/apiConfig";
-
-const fetchBills = async (filters) => {
-  const hasFilters = filters && Object.keys(filters).length > 0;
-  const response = await api.get(
-    hasFilters ? '/bills/filter' : '/admin/bills',
-    hasFilters ? { params: filters } : undefined,
-  );
-  return response.data?.data ?? response.data;
-};
+import { useBillsQuery } from "hooks/admin/useAdminBills";
 
 export default function Settings() {
   const [filters, setFilters] = useState({});
-
-  const { data = [], refetch } = useQuery({
-    queryKey: ['admin', 'bills', filters],
-    queryFn: () => fetchBills(filters),
-  });
+  const { data = [], isLoading } = useBillsQuery(filters);
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
@@ -32,7 +18,7 @@ export default function Settings() {
         <BillTable
           columnsConfig={columnsBillDataColumns}
           tableData={data}
-          refreshData={refetch}
+          queryLoading={isLoading}
           onFilterChange={setFilters}
         />
       </SimpleGrid>

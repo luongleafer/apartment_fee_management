@@ -7,7 +7,6 @@ import {
     Text,
     Th,
     Thead,
-    Icon,
     Tr,
     Input,
     useColorModeValue,
@@ -26,11 +25,11 @@ import {
     getSortedRowModel,
     useReactTable,
   } from '@tanstack/react-table';
-  import api from 'services/apiConfig';
+  import { getApiErrorMessage } from 'services/apiConfig';
+  import { billsApi } from 'services/adminApi';
+  import { useBillMutations } from 'hooks/admin/useAdminBills';
   // Custom components
   import Card from 'components/card/Card';
-  import { IconButton } from '@chakra-ui/react';
-  import { MdCancel, MdCheckCircle } from 'react-icons/md';
   import { FiPlus, FiCheckSquare, FiXSquare } from 'react-icons/fi';
   import BillModal from './BillModal';
   import BillFilterModal from './FilterModal'; // Assumed to exist, similar to ApartmentFilterModal
@@ -41,69 +40,17 @@ import ConfirmModal from 'components/modals/ConfirmModal';
   
   const columnHelper = createColumnHelper();
   
-  const activateAccount = async (globalId, toast) => {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-      }
-  
-      const response = await api.post(
-        `/admin/activate/${globalId}`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-  
-      if (response.status === 200) {
-        toast({
-          title: 'Account activated!',
-          description: `Account with ID: ${globalId} has been successfully activated.`,
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-      }
-    } catch (error) {
-      console.error('Error activating account:', error);
-      toast({
-        title: 'Activation failed!',
-        description: 'An error occurred while activating the account.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
-    }
-  };
-  
-  const toggleStatus = (id, accessor, setOriginalData, setData) => {
-    setOriginalData((prevData) =>
-      prevData.map((item) =>
-        item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-      ),
-    );
-  
-    setData((prevData) =>
-      prevData.map((item) =>
-        item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-      ),
-    );
-  };
-  
   const generateColumns = (
     columnsConfig,
     textColor,
     setData,
-    toggleStatus,
     toast,
     handleEdit,
     handleView,
     selectedRows,
     setSelectedRows,
+    removeBill,
+    confirmPayment,
   ) => {
     return [
       {
@@ -135,41 +82,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
             </Text>
           ),
           cell: (info) => {
-            const row = info.row.original;
             const cellValue = info.getValue();
-  
-            if (typeof cellValue === 'boolean') {
-              return (
-                <Flex
-                  align="center"
-                  cursor="pointer"
-                  onClick={() => {
-                    toggleStatus(row.id, accessor);
-                    activateAccount(row.id, toast);
-                  }}
-                >
-                  <IconButton
-                    aria-label={cellValue ? 'Activated' : 'Unactivated'}
-                    icon={
-                      <Icon
-                        w="24px"
-                        h="24px"
-                        me="5px"
-                        color={cellValue ? 'green.500' : 'red.500'}
-                        as={cellValue ? MdCheckCircle : MdCancel}
-                      />
-                    }
-                    size="sm"
-                    variant="ghost"
-                    mr="8px"
-                  />
-                  <Text color={textColor} fontSize="sm" fontWeight="700">
-                    {cellValue ? 'Activated' : 'Unactivated'}
-                  </Text>
-                </Flex>
-              );
-            }
-  
+
             return (
               <Text color={textColor} fontSize="sm" fontWeight="700">
                 {cellValue}
@@ -178,11 +92,30 @@ import ConfirmModal from 'components/modals/ConfirmModal';
           },
         }),
       ),
-      ...columnsBillIcon({ setData, toast, handleEdit, handleView }),
+      ...columnsBillIcon({
+        setData,
+        toast,
+        handleEdit,
+        handleView,
+        removeBill,
+        confirmPayment,
+      }),
     ];
   };
   
-  export default function ColumnTable({ tableData, columnsConfig, refreshData, onFilterChange }) {
+  export default function ColumnTable({
+    tableData,
+    columnsConfig,
+    onFilterChange,
+    queryLoading = false,
+  }) {
+    const {
+      create,
+      update,
+      remove: removeBill,
+      confirmPayment,
+      batchUpdateStatus,
+    } = useBillMutations();
     const [userList, setUserList] = React.useState([]);
     const [isUserListOpen, setUserListOpen] = React.useState(false);
     const [sorting, setSorting] = React.useState([]);
@@ -194,7 +127,6 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     const [error, setError] = React.useState('');
     const [currentPage, setCurrentPage] = React.useState(1);
     const [isVisible, setIsVisible] = React.useState(true);
-    const [isLoading, setIsLoading] = React.useState(true);
     const rowsPerPage = 5;
     const [idEdit, setIdEdit] = React.useState(0);
     const [mode, setMode] = React.useState('');
@@ -234,141 +166,56 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       setCurrentPage(1);
     };
   
-    const handleExport = async () => {
-      setIsLoading(true);
+    const handleSubmit = async (formData) => {
+      setError('');
       try {
-        const response = await api.get('/admin/export/bills', {
-          responseType: 'blob',
-        });
-  
-        const blob = response.data;
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'bills.xlsx';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-  
-        toast({
-          title: 'Export Successful!',
-          description: 'The bill data has been exported to an Excel file.',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-      } catch (error) {
-        console.error('Error exporting bills:', error);
-        toast({
-          title: 'Export Failed!',
-          description: 'An error occurred while exporting the bill data.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-  
-    const submitUserData = async (
-      url,
-      method,
-      formData,
-      expectedResponse,
-      successTitle,
-    ) => {
-      setError([]);
-      console.log(
-        `${method === 'POST' ? 'Saving' : 'Editing'} bill:`,
-        JSON.stringify(formData),
-      );
-  
-      try {
-        const response = await api.request({
-          url,
-          method,
-          data: formData,
-        });
-  
-        const rawData = response.data;
-  
-        if (rawData === expectedResponse) {
+        if (mode === 'create') {
+          await create.mutateAsync(formData);
           toast({
-            title: successTitle,
+            title: 'Creation Successful!',
             status: 'success',
             duration: 2000,
             isClosable: true,
           });
-  
-          refreshData();
+          onClose();
+        } else if (mode === 'edit') {
+          await update.mutateAsync({ id: idEdit, payload: formData });
+          toast({
+            title: 'Updating Successful!',
+            status: 'success',
+            duration: 2000,
+            isClosable: true,
+          });
           onClose();
         }
       } catch (err) {
         console.error('API Error:', err);
-        const responseData = err.response?.data;
+        setError(getApiErrorMessage(err));
+      }
+    };
 
-        let errorMessages = ['Bill operation failed'];
-        if (responseData && typeof responseData === 'object') {
-          errorMessages = Object.values(responseData);
-        } else if (typeof responseData === 'string' && responseData) {
-          errorMessages = [responseData];
-        } else if (err.message) {
-          errorMessages = [err.message];
-        }
-        setError(errorMessages);
-      }
-    };
-  
-    const handleSubmit = async (formData) => {
-      setIsLoading(true);
-      if (mode === 'create') {
-        await submitUserData(
-          `/admin/bills`,
-          'POST',
-          formData,
-          'Bill added successfully',
-          'Creation Successful!',
-        );
-      } else if (mode === 'edit') {
-        await submitUserData(
-          `/admin/bills/edit/${idEdit}`,
-          'PUT',
-          formData,
-          'Bill updated successfully',
-          'Updating Successful!',
-        );
-      }
-      setIsLoading(false);
-    };
-  
     const handleView = async (id) => {
-      setIsLoading(true);
       try {
-        const response = await api.get(`/admin/bills/${id}`);
-        setNewUser(response.data);
+        const data = await billsApi.view(id);
+        setNewUser(data);
         setMode('view');
         onOpen();
       } catch (error) {
         console.error('Error viewing bill:', error);
         toast({
           title: 'Failed!',
-          description: 'An error occurred while viewing the bill.',
+          description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
           isClosable: true,
         });
-      } finally {
-        setIsLoading(false);
       }
     };
-  
+
     const handleEdit = async (id) => {
-      setIsLoading(true);
       try {
-        const response = await api.get(`/admin/bills/${id}`);
-        setNewUser(response.data);
+        const data = await billsApi.view(id);
+        setNewUser(data);
         setMode('edit');
         setIdEdit(id);
         onOpen();
@@ -376,13 +223,11 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         console.error('Error editing bill:', error);
         toast({
           title: 'Failed!',
-          description: 'An error occurred while editing the bill.',
+          description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
           isClosable: true,
         });
-      } finally {
-        setIsLoading(false);
       }
     };
   
@@ -421,58 +266,42 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         });
         return;
       }
-  
-      setIsLoading(true);
+
       try {
-        const token = localStorage.getItem('token');
-        const response = await api.post(
-          `/bills/batch-update-status`,
-          {
-            ids: selectedRows,
-            status: selectedStatus,
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
+        await batchUpdateStatus.mutateAsync({
+          ids: selectedRows,
+          status: selectedStatus,
+        });
+
+        toast({
+          title: 'Status Updated!',
+          description: `Status for ${selectedRows.length} bills updated to ${selectedStatus}.`,
+          status: 'success',
+          duration: 2000,
+          isClosable: true,
+        });
+
+        setData((prevData) =>
+          prevData.map((item) =>
+            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+          ),
         );
-  
-        if (response.status === 200) {
-          toast({
-            title: 'Status Updated!',
-            description: `Status for ${selectedRows.length} bills updated to ${selectedStatus}.`,
-            status: 'success',
-            duration: 2000,
-            isClosable: true,
-          });
-  
-          setData((prevData) =>
-            prevData.map((item) =>
-              selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-            ),
-          );
-          setOriginalData((prevData) =>
-            prevData.map((item) =>
-              selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-            ),
-          );
-          setSelectedRows([]);
-          onStatusModalClose();
-          refreshData();
-        }
+        setOriginalData((prevData) =>
+          prevData.map((item) =>
+            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+          ),
+        );
+        setSelectedRows([]);
+        onStatusModalClose();
       } catch (error) {
         console.error('Error updating status:', error);
         toast({
           title: 'Update Failed!',
-          description: 'An error occurred while updating the status.',
+          description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
           isClosable: true,
         });
-      } finally {
-        setIsLoading(false);
       }
     };
   
@@ -486,19 +315,13 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     );
   
     React.useEffect(() => {
-      setIsLoading(true);
       if (Array.isArray(tableData)) {
         setOriginalData(tableData);
         setData(tableData);
-        setIsLoading(false);
       } else {
         console.warn('tableData is not an array, skipping update');
-        setIsLoading(false);
       }
     }, [tableData]);
-  
-    const toggleStatusHandler = (id, accessor) =>
-      toggleStatus(id, accessor, setOriginalData, setData);
   
     const columns = React.useMemo(
       () =>
@@ -506,14 +329,15 @@ import ConfirmModal from 'components/modals/ConfirmModal';
           columnsConfig,
           textColor,
           setData,
-          toggleStatusHandler,
           toast,
           handleEdit,
           handleView,
           selectedRows,
           setSelectedRows,
+          removeBill,
+          confirmPayment,
         ),
-      [columnsConfig, textColor, selectedRows],
+      [columnsConfig, textColor, selectedRows, removeBill, confirmPayment],
     );
   
     const table = useReactTable({
@@ -601,7 +425,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
   
         {isVisible && (
           <>
-            {isLoading || !tableData || tableData.length === 0 ? (
+            {queryLoading ? (
               <Flex
                 justify="center"
                 align="center"

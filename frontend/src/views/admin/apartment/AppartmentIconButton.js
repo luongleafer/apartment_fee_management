@@ -1,55 +1,21 @@
-import { useState } from 'react';
 import { MdEdit, MdVisibility } from 'react-icons/md';
 import { Icon, IconButton, Flex, Text } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import api from 'services/apiConfig';
 
 const columnHelper = createColumnHelper();
-const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
-  const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
 
-  const handleDelete = async () => {
-    try {
-      setStatus('loading'); // Hiện icon loading
-      await api.delete(`/admin/apartment-list/delete/${row.id}`);
-
-      setStatus('success'); // Chuyển icon thành check-circle
-
-      setTimeout(() => {
-        setData((prevData) => prevData.filter((user) => user.id !== row.id));
-      }, 1000); // 1s sau mới xóa hàng
-
-      toast({
-        title: 'Apartment deleted',
-        description: `Apartment with ID: ${row.id} has been deleted successfully.`,
-        status: 'success',
-        duration: 500,
-        isClosable: true,
-      });
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      setStatus('idle'); // Trả lại icon Delete nếu lỗi
-      toast({
-        title: 'Deletion failed!',
-        description: 'An error occurred while deleting the user.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
-    }
-  };
-
+const ActionsCell = ({ row, handleEdit, handleView }) => {
   return (
     <Flex>
       <IconButton
-        aria-label="View User"
+        aria-label="View Residents"
         icon={<Icon as={MdVisibility} w="24px" h="24px" color="black.600" />}
         size="sm"
         variant="ghost"
         onClick={() => handleView(row.id)}
       />
       <IconButton
-        aria-label="Edit User"
+        aria-label="Edit Apartment"
         icon={<Icon as={MdEdit} w="24px" h="24px" color="blue.500" />}
         size="sm"
         variant="ghost"
@@ -59,7 +25,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   );
 };
 
-const columnsDataIcon = ({ setData, toast, handleEdit, handleView }) => {
+const columnsDataIcon = ({ handleEdit, handleView }) => {
   return [
     columnHelper.display({
       id: 'actions',
@@ -71,8 +37,6 @@ const columnsDataIcon = ({ setData, toast, handleEdit, handleView }) => {
       cell: (info) => (
         <ActionsCell
           row={info.row.original}
-          setData={setData}
-          toast={toast}
           handleEdit={handleEdit}
           handleView={handleView}
         />

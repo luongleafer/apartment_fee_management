@@ -7,7 +7,6 @@ import {
   Text,
   Th,
   Thead,
-  Icon,
   Tr,
   Input,
   useColorModeValue,
@@ -26,11 +25,11 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import api from 'services/apiConfig';
+import { getApiErrorMessage } from 'services/apiConfig';
+import { apartmentsApi } from 'services/adminApi';
+import { useApartmentMutations } from 'hooks/admin/useAdminApartments';
 import ApartmentFilterModal from './FilterModal';
 import Card from 'components/card/Card';
-import { IconButton } from '@chakra-ui/react';
-import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import AppartmentModal from './ApartmentModal';
 import columnsDataIcon from './AppartmentIconButton';
 import UserListModal from 'components/profile/UserListModal';
@@ -40,68 +39,10 @@ import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
 
-// Simple cache object for API responses
-const cache = {};
-
-const activateAccount = async (globalId, toast) => {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.log('Authentication failed: No token found!');
-      return;
-    }
-
-    const response = await api.post(
-      `/admin/activate/${globalId}`,
-      {},
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      },
-    );
-
-    if (response.status === 200) {
-      toast({
-        title: 'Account activated!',
-        description: `Account with ID: ${globalId} has been successfully activated.`,
-        status: 'success',
-        duration: 2000,
-        isClosable: true,
-      });
-    }
-  } catch (error) {
-    console.error('Error activating account:', error);
-    toast({
-      title: 'Activation failed!',
-      description: 'An error occurred while activating the account.',
-      status: 'error',
-      duration: 2000,
-      isClosable: true,
-    });
-  }
-};
-
-const toggleStatus = (id, accessor, setOriginalData, setData) => {
-  setOriginalData((prevData) =>
-    prevData.map((item) =>
-      item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-    ),
-  );
-
-  setData((prevData) =>
-    prevData.map((item) =>
-      item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-    ),
-  );
-};
-
 const generateColumns = (
   columnsConfig,
   textColor,
   setData,
-  toggleStatus,
   toast,
   handleEdit,
   handleView,
@@ -138,40 +79,7 @@ const generateColumns = (
           </Text>
         ),
         cell: (info) => {
-          const row = info.row.original;
           const cellValue = info.getValue();
-
-          if (typeof cellValue === 'boolean') {
-            return (
-              <Flex
-                align="center"
-                cursor="pointer"
-                onClick={() => {
-                  toggleStatus(row.id, accessor);
-                  activateAccount(row.id, toast);
-                }}
-              >
-                <IconButton
-                  aria-label={cellValue ? 'Activated' : 'Unactivated'}
-                  icon={
-                    <Icon
-                      w="24px"
-                      h="24px"
-                      me="5px"
-                      color={cellValue ? 'green.500' : 'red.500'}
-                      as={cellValue ? MdCheckCircle : MdCancel}
-                    />
-                  }
-                  size="sm"
-                  variant="ghost"
-                  mr="8px"
-                />
-                <Text color={textColor} fontSize="sm" fontWeight="700">
-                  {cellValue ? 'Activated' : 'Unactivated'}
-                </Text>
-              </Flex>
-            );
-          }
 
           return (
             <Text color={textColor} fontSize="sm" fontWeight="700">
@@ -181,11 +89,17 @@ const generateColumns = (
         },
       }),
     ),
-    ...columnsDataIcon({ setData, toast, handleEdit, handleView }),
+    ...columnsDataIcon({ handleEdit, handleView }),
   ];
 };
 
-export default function ColumnTable({ tableData, columnsConfig, refreshData, onFilterChange }) {
+export default function ColumnTable({
+  tableData,
+  columnsConfig,
+  onFilterChange,
+  queryLoading = false,
+}) {
+  const { create, update, batchUpdateStatus } = useApartmentMutations();
   const [userList, setUserList] = React.useState([]);
   const [isUserListOpen, setUserListOpen] = React.useState(false);
   const [sorting, setSorting] = React.useState([]);
@@ -197,7 +111,6 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
   const [error, setError] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
   const [isVisible, setIsVisible] = React.useState(true);
-  const [isLoading, setIsLoading] = React.useState(true);
   const rowsPerPage = 5;
   const [idEdit, setIdEdit] = React.useState(0);
   const [mode, setMode] = React.useState('');
@@ -234,162 +147,72 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
     setCurrentPage(1);
   };
 
-  const handleExport = async () => {
-    setIsLoading(true);
+  const handleSubmit = async (formData) => {
+    setError('');
     try {
-      const response = await api.get('/export/apartments', {
-        responseType: 'blob',
-      });
-
-      const blob = response.data;
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'apartments.xlsx';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-
-      toast({
-        title: 'Export Successful!',
-        description: 'The apartment data has been exported to an Excel file.',
-        status: 'success',
-        duration: 2000,
-        isClosable: true,
-      });
-    } catch (error) {
-      console.error('Error exporting apartments:', error);
-      toast({
-        title: 'Export Failed!',
-        description: 'An error occurred while exporting the apartment data.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const submitUserData = async (
-    url,
-    method,
-    formData,
-    expectedResponse,
-    successTitle,
-  ) => {
-    setError([]);
-    console.log(
-      `${method === 'POST' ? 'Saving' : 'Editing'} user:`,
-      JSON.stringify(formData),
-    );
-
-    try {
-      const response = await api.request({
-        url,
-        method,
-        data: { ...formData, id: idEdit },
-      });
-
-      const rawData = response.data;
-
-      if (rawData === expectedResponse) {
+      if (mode === 'create') {
+        await create.mutateAsync(formData);
         toast({
-          title: successTitle,
+          title: 'Creation Successful!',
+          status: 'success',
+          duration: 2000,
+          isClosable: true,
+        });
+        onClose();
+      } else if (mode === 'edit') {
+        await update.mutateAsync({ ...formData, id: idEdit });
+        toast({
+          title: 'Updating Successful!',
           status: 'success',
           duration: 2000,
           isClosable: true,
         });
 
-        if (mode === 'edit') {
-          const updatedApartment = {
-            id: idEdit,
-            ...formData,
-            billIds: [],
-            residentIds: [],
-            parkingRentals: []
-          };
-          setData((prevData) =>
-            prevData.map((item) =>
-              item.id === idEdit ? updatedApartment : item,
-            ),
-          );
-          setOriginalData((prevData) =>
-            prevData.map((item) =>
-              item.id === idEdit ? updatedApartment : item,
-            ),
-          );
-        }
-
-        refreshData();
+        const updatedApartment = {
+          id: idEdit,
+          ...formData,
+          billIds: [],
+          residentIds: [],
+          parkingRentals: [],
+        };
+        setData((prevData) =>
+          prevData.map((item) =>
+            item.id === idEdit ? updatedApartment : item,
+          ),
+        );
+        setOriginalData((prevData) =>
+          prevData.map((item) =>
+            item.id === idEdit ? updatedApartment : item,
+          ),
+        );
         onClose();
-        return;
       }
     } catch (err) {
       console.error('API Error:', err);
-      const responseData = err.response?.data;
-
-      let errorMessages = ['Registration failed'];
-      if (responseData && typeof responseData === 'object') {
-        errorMessages = Object.values(responseData);
-      } else if (typeof responseData === 'string' && responseData) {
-        errorMessages = [responseData];
-      } else if (err.message) {
-        errorMessages = [err.message];
-      }
-      setError(errorMessages);
+      setError(getApiErrorMessage(err));
     }
-  };
-
-  const handleSubmit = async (formData) => {
-    setIsLoading(true);
-    if (mode === 'create') {
-      await submitUserData(
-        `/admin/apartment-list/add-apartment`,
-        'POST',
-        formData,
-        'Apartment created successfully',
-        'Creation Successful!',
-      );
-    } else if (mode === 'edit') {
-      console.log("formdata = ", formData);
-      await submitUserData(
-        `/admin/apartment-list/edit-apartment`,
-        'POST',
-        formData,
-        'Apartment updated successfully',
-        'Updating Successful!',
-      );
-    }
-    setIsLoading(false);
   };
 
   const handleView = async (id) => {
-    setIsLoading(true);
     try {
-      const response = await api.get(`/admin/apartment-list/residents/${id}`);
-      setUserList(response.data);
+      const data = await apartmentsApi.viewResidents(id);
+      setUserList(data);
       setUserListOpen(true);
     } catch (error) {
       console.error('Error fetching residents:', error);
       toast({
         title: 'Failed!',
-        description: 'An error occurred while viewing the residents.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const handleEdit = async (id) => {
-    setIsLoading(true);
     try {
-      const response = await api.get(`/admin/apartment-list/edit-apartment/${id}`);
-      const rawData = response.data;
+      const rawData = await apartmentsApi.editDetail(id);
 
       setNewUser({
         apartmentNumber: rawData.apartmentNumber || '',
@@ -407,13 +230,11 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
       console.error('Error fetching apartment:', error);
       toast({
         title: 'Failed!',
-        description: 'An error occurred while editing the apartment.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -451,57 +272,41 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
       return;
     }
 
-    setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await api.post(
-        `/apartments/batch-update-status`,
-        {
-          ids: selectedRows,
-          status: selectedStatus,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
+      await batchUpdateStatus.mutateAsync({
+        ids: selectedRows,
+        status: selectedStatus,
+      });
+
+      toast({
+        title: 'Status Updated!',
+        description: `Status for ${selectedRows.length} apartments updated to ${selectedStatus}.`,
+        status: 'success',
+        duration: 2000,
+        isClosable: true,
+      });
+
+      setData((prevData) =>
+        prevData.map((item) =>
+          selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+        ),
       );
-
-      if (response.status === 200) {
-        toast({
-          title: 'Status Updated!',
-          description: `Status for ${selectedRows.length} apartments updated to ${selectedStatus}.`,
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-
-        setData((prevData) =>
-          prevData.map((item) =>
-            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-          ),
-        );
-        setOriginalData((prevData) =>
-          prevData.map((item) =>
-            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-          ),
-        );
-        setSelectedRows([]);
-        onStatusModalClose();
-        refreshData();
-      }
+      setOriginalData((prevData) =>
+        prevData.map((item) =>
+          selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+        ),
+      );
+      setSelectedRows([]);
+      onStatusModalClose();
     } catch (error) {
       console.error('Error updating status:', error);
       toast({
         title: 'Update Failed!',
-        description: 'An error occurred while updating the status.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -536,19 +341,13 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
   };
 
   React.useEffect(() => {
-    setIsLoading(true);
     if (Array.isArray(tableData)) {
       setOriginalData(tableData);
       setData(tableData);
-      setIsLoading(false);
     } else {
       console.warn('tableData is not an array, skipping update');
-      setIsLoading(false);
     }
   }, [tableData]);
-
-  const toggleStatusHandler = (id, accessor) =>
-    toggleStatus(id, accessor, setOriginalData, setData);
 
   const columns = React.useMemo(
     () =>
@@ -556,7 +355,6 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
         columnsConfig,
         textColor,
         setData,
-        toggleStatusHandler,
         toast,
         handleEdit,
         handleView,
@@ -637,7 +435,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData, onF
 
       {isVisible && (
         <>
-          {isLoading || !tableData || tableData.length === 0 ? (
+          {queryLoading ? (
             <Flex 
               justify="center" 
               align="center" 

@@ -3,11 +3,19 @@ import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
 import { Icon, IconButton, Spinner, Flex, Text, Button, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import ConfirmModal from 'components/modals/ConfirmModal';
-import api from 'services/apiConfig';
+import { getApiErrorMessage } from 'services/apiConfig';
 
 const columnHelper = createColumnHelper();
 
-const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
+const ActionsCell = ({
+  row,
+  setData,
+  toast,
+  handleEdit,
+  handleView,
+  removeBill,
+  confirmPayment,
+}) => {
   const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
   const [verifyStatus, setVerifyStatus] = useState('idle'); // For verify button
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -15,7 +23,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const handleDelete = async () => {
     try {
       setStatus('loading');
-      await api.delete(`/admin/bills/${row.id}`);
+      await removeBill.mutateAsync(row.id);
 
       setStatus('success');
       setTimeout(() => {
@@ -34,7 +42,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
       setStatus('idle');
       toast({
         title: 'Deletion failed!',
-        description: 'An error occurred while deleting the user.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -45,7 +53,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const handleVerify = async () => {
     try {
       setVerifyStatus('loading');
-      await api.post(`/admin/bills/${row.id}/confirm-payment`);
+      await confirmPayment.mutateAsync(row.id);
 
       setVerifyStatus('success');
       setData((prevData) =>
@@ -66,7 +74,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
       setVerifyStatus('idle');
       toast({
         title: 'Confirmation failed!',
-        description: 'An error occurred while confirming the payment.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -152,7 +160,14 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   );
 };
 
-const columnsBillIcon = ({ setData, toast, handleEdit, handleView }) => {
+const columnsBillIcon = ({
+  setData,
+  toast,
+  handleEdit,
+  handleView,
+  removeBill,
+  confirmPayment,
+}) => {
   return [
     columnHelper.display({
       id: 'actions',
@@ -168,6 +183,8 @@ const columnsBillIcon = ({ setData, toast, handleEdit, handleView }) => {
           toast={toast}
           handleEdit={handleEdit}
           handleView={handleView}
+          removeBill={removeBill}
+          confirmPayment={confirmPayment}
         />
       ),
     }),

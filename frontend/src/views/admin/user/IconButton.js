@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
 import { Icon, IconButton, Spinner, Flex, Text } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import api from 'services/apiConfig';
+import { getApiErrorMessage } from 'services/apiConfig';
 
 const columnHelper = createColumnHelper();
 
-const ActionsCell = ({ row, setData, toast, handleEdit, handleView, tableData }) => {
+const ActionsCell = ({ row, setData, toast, handleEdit, handleView, removeUser }) => {
   const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
   const isAdmin = row.name === 'admin';
 
@@ -24,7 +24,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView, tableData })
 
     try {
       setStatus('loading'); // Hiện icon loading
-      await api.post(`/admin/users/delete/${row.id}`);
+      await removeUser.mutateAsync(row.id);
 
       setStatus('success'); // Chuyển icon thành check-circle
 
@@ -44,7 +44,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView, tableData })
       setStatus('idle'); // Trả lại icon Delete nếu lỗi
       toast({
         title: 'Deletion failed!',
-        description: 'An error occurred while deleting the user.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -89,7 +89,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView, tableData })
   );
 };
 
-const columnsIcon = ({ setData, toast, handleEdit, handleView, tableData }) => {
+const columnsIcon = ({ setData, toast, handleEdit, handleView, removeUser }) => {
   return [
     columnHelper.display({
       id: 'actions',
@@ -105,7 +105,7 @@ const columnsIcon = ({ setData, toast, handleEdit, handleView, tableData }) => {
           toast={toast}
           handleEdit={handleEdit}
           handleView={handleView}
-          tableData={tableData}
+          removeUser={removeUser}
         />
       ),
     }),
