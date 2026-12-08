@@ -42,8 +42,38 @@ Ghi một biến đổi cập nhật luôn `resident.status` trong **cùng trans
 | `MOVE_OUT` | `MOVED_OUT` |
 | `DEATH` | `DECEASED` |
 
+### `temp_residence` · `temp_absence`
+
+Mỗi bản ghi là **một lần** đăng ký tạm trú / tạm vắng của một nhân khẩu, không phải một loại
+nhân khẩu. Một người có thể tạm trú, tạm vắng nhiều lần, nên quan hệ với `resident` là 1–N:
+bảng có `id` riêng, `resident_id` chỉ là khóa ngoại (không dùng `resident_id` làm khóa chính,
+vì như vậy mỗi người chỉ có một bản ghi và phải ghi đè lịch sử).
+
+`temp_residence`:
+
+| Cột | Kiểu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | BIGINT | PK | |
+| `resident_id` | BIGINT | FK → `resident.id`, NOT NULL | Người đăng ký tạm trú |
+| `from_date` | DATE | NOT NULL | Ngày bắt đầu |
+| `to_date` | DATE | NOT NULL, `>= from_date` | Ngày kết thúc |
+| `reason` | VARCHAR(255) | NULL | Lý do tạm trú |
+
+`temp_absence`:
+
+| Cột | Kiểu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | BIGINT | PK | |
+| `resident_id` | BIGINT | FK → `resident.id`, NOT NULL | Người đăng ký tạm vắng |
+| `from_date` | DATE | NOT NULL | Ngày bắt đầu |
+| `to_date` | DATE | NOT NULL, `>= from_date` | Ngày kết thúc |
+| `destination` | VARCHAR(255) | NULL | Nơi đến |
+| `reason` | VARCHAR(255) | NULL | Lý do tạm vắng |
+
+Các khoảng tạm trú (hoặc tạm vắng) của **cùng một người** không được chồng lên nhau; service
+kiểm tra khi thêm, vi phạm trả `409 CONFLICT`.
+
 > TODO (Sơn): bổ sung từ điển dữ liệu các bảng còn lại theo mẫu ở [identity.md](identity.md#dữ-liệu).
-> `temp_residence`, `temp_absence`: chờ chốt khóa chính (`id` riêng hay dùng `resident_id`) với Lượng.
 
 ## Quy tắc nghiệp vụ
 
