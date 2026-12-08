@@ -87,7 +87,6 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 
 ```json
 {
-  "status": 400,
   "code": "VALIDATION_ERROR",
   "message": "Dữ liệu không hợp lệ",
   "errors": [
@@ -97,6 +96,8 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 }
 ```
 
+- Mã lỗi HTTP nằm ở status code của response (FE đọc `error.response.status`), **không** lặp lại
+  trong body.
 - `message`: câu tiếng Việt, FE hiển thị thẳng cho người dùng được.
 - `code`: mã ổn định để FE xử lý theo logic (không so sánh theo `message`).
 - `errors`: chỉ có khi lỗi validate theo từng trường; các lỗi khác để `[]`.
