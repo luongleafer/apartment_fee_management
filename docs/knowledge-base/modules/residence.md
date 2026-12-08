@@ -1,0 +1,73 @@
+# Module residence
+
+> Trạng thái: Nháp · Phụ trách: Sơn · Package: `com.bluemoon.residence`
+
+## Trách nhiệm
+
+- Căn hộ (chỉ căn hộ để ở và penthouse — không quản lý kiot,
+  [ADR 0004](../decisions/0004-households-only-exclude-kiosks.md)).
+- Hộ gia đình: căn hộ đang ở, chủ hộ, ngày chuyển đến/đi.
+- Nhân khẩu và biến đổi nhân khẩu (chuyển đến, chuyển đi, sinh, mất).
+- Tạm trú, tạm vắng.
+- Xuất thông tin dân cư cho cơ quan chức năng.
+- (v2) Phương tiện của hộ.
+- Cung cấp dữ liệu hộ cho `billing` qua `HouseholdQueryService`
+  ([02-architecture.md](../02-architecture.md#điểm-nối-giữa-residence-và-billing)).
+
+## Dữ liệu
+
+Bảng: `apartment`, `household`, `resident`, `residence_change`, `temp_residence`,
+`temp_absence`, `vehicle` (v2). Sơ đồ: [03-erd.md](../03-erd.md).
+
+> TODO (Sơn): bổ sung từ điển dữ liệu từng bảng theo mẫu ở [identity.md](identity.md#dữ-liệu).
+
+## Quy tắc nghiệp vụ
+
+1. Một căn hộ có tối đa **một** hộ `ACTIVE` tại một thời điểm.
+2. `apartment.status` suy ra từ hộ: có hộ `ACTIVE` → `OCCUPIED`, không có → `VACANT`.
+   Không cho sửa tay.
+3. Mỗi hộ có đúng một chủ hộ, và chủ hộ phải là nhân khẩu của hộ đó.
+4. Biến đổi nhân khẩu, tạm trú, tạm vắng chỉ **thêm bản ghi lịch sử**, không ghi đè.
+5. Hộ chuyển đi: đặt `move_out_date`, `status = MOVED_OUT`; từ đợt thu sau không sinh công nợ
+   (chờ chốt — [00-overview.md](../00-overview.md#các-điểm-cần-chốt), mục 4).
+6. Không xóa căn hộ hoặc hộ đã có lịch sử (công nợ, nhân khẩu).
+
+## API (nháp)
+
+Quy ước chung: [04-api-conventions.md](../04-api-conventions.md). Path tính từ `/api`.
+Role: ghi = ADMIN, STAFF; đọc = tất cả.
+
+| Method | Path | Trạng thái | Thay cho API cũ |
+|---|---|---|---|
+| GET | `/apartments` | 🟡 planned | `GET /api/apartments/list`, `GET /api/apartments/filter`, `GET /api/admin/apartment-list` |
+| GET | `/apartments/{id}` | 🟡 planned | `GET /api/admin/apartment-list/edit-apartment/{id}` |
+| POST | `/apartments` | 🟡 planned | `POST /api/admin/apartment-list/add-apartment` |
+| PUT | `/apartments/{id}` | 🟡 planned | `POST /api/admin/apartment-list/edit-apartment` |
+| DELETE | `/apartments/{id}` | 🟡 planned | `DELETE /api/admin/apartment-list/delete/{id}` |
+| GET | `/apartments/floors` | 🟡 planned | `GET /api/apartments/floors` |
+| GET | `/apartments/export` | 🟡 planned | `GET /api/export/apartments` (chưa từng có ở backend) |
+| — | — | — | `POST /api/apartments/batch-update-status` — **bỏ** (trạng thái tự suy ra) |
+| GET | `/households` | 🟡 planned | `GET /api/admin/apartment-list/residents/{apartmentId}` |
+| GET | `/households/{id}` | 🟡 planned | — |
+| POST | `/households` | 🟡 planned | — |
+| PUT | `/households/{id}` | 🟡 planned | — |
+| POST | `/households/{id}/move-out` | 🟡 planned | — |
+| GET | `/residents` | 🟡 planned | `GET /api/residents/filter`, `GET /api/residents/admin/filter` |
+| GET | `/residents/{id}` | 🟡 planned | — |
+| POST | `/households/{id}/residents` | 🟡 planned | — |
+| PUT | `/residents/{id}` | 🟡 planned | — |
+| GET | `/residents/{id}/changes` | 🟡 planned | — |
+| POST | `/residents/{id}/changes` | 🟡 planned | — |
+| GET | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
+| POST | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
+| GET | `/residents/export` | 🟡 planned | `GET /api/export/users` (chưa từng có ở backend) |
+| GET | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
+| POST | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
+| PUT | `/vehicles/{id}` (v2) | 🟡 planned | — |
+
+> TODO (Sơn): thêm ví dụ request/response cho từng endpoint khi chốt.
+
+## Việc cần chốt
+
+- Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?).
+- Mẫu xuất thông tin cho cơ quan chức năng gồm những cột nào.
