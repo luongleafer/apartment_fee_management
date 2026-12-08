@@ -85,9 +85,7 @@ export const getApiErrorMessage = (error) => {
         return [value];
       }
       if (Array.isArray(value)) {
-        return value.filter(
-          (item) => typeof item === 'string' && item.trim(),
-        );
+        return value.filter((item) => typeof item === 'string' && item.trim());
       }
       return [];
     });
