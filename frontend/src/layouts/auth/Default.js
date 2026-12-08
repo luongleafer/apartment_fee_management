@@ -3,7 +3,6 @@ import { Box, Flex } from "@chakra-ui/react";
 import PropTypes from "prop-types";
 import React from "react";
 import Footer from "components/footer/Footer";
-import FixedPlugin from "components/fixedPlugin/FixedPlugin";
 
 function AuthIllustration(props) {
   const { children, illustrationBackground } = props;
@@ -46,7 +45,6 @@ function AuthIllustration(props) {
         </Box>
         <Footer variant="auth" />
       </Flex>
-      <FixedPlugin />
     </Flex>
   );
 }

@@ -15,7 +15,6 @@ import AdminNavbarLinks from 'components/navbar/NavbarLinksAdmin';
 
 export default function Navbar(props) {
   const [scrolled, setScrolled] = useState(false);
-  const isRtl = document.documentElement.dir === 'rtl';
 
   useEffect(() => {
     window.addEventListener('scroll', changeNavbar);
@@ -73,7 +72,7 @@ export default function Navbar(props) {
       mx='auto'
       mt={secondaryMargin}
       pb='8px'
-      {...(isRtl ? { left: sidePosition } : { right: sidePosition })}
+      right={sidePosition}
       px={{
         sm: paddingX,
         md: '10px',

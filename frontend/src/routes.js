@@ -24,7 +24,7 @@ export const adminRoutes = [
   {
     name: 'Admin Main Dashboard',
     layout: '/admin',
-    path: '/data-tables',
+    path: '/dashboard',
     icon: (
       <Icon
         as={MdLocationCity}

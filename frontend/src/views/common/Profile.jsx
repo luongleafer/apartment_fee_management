@@ -4,7 +4,7 @@ import Banner from "components/profile/Banner";
 import General from "components/profile/General";
 import ApartmentList from "components/profile/ApartmentList";
 import banner from "assets/img/auth/banner.png";
-import avatar from "assets/img/avatars/avatarSimmmple.png";
+import avatar from "assets/img/avatars/avatar-default.png";
 import api from "services/apiConfig";
 
 export default function Profile({ job }) {

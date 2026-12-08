@@ -1,26 +1,4 @@
 /* eslint-disable */
-/*!
-  _   _  ___  ____  ___ ________  _   _   _   _ ___
- | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _|
- | |_| | | | | |_) || |  / / | | |  \| | | | | || |
- |  _  | |_| |  _ < | | / /| |_| | |\  | | |_| || |
- |_| |_|\___/|_| \_\___/____\___/|_| \_|  \___/|___|
-
-=========================================================
-* Horizon UI - v1.1.0
-=========================================================
-
-* Product Page: http://www.horizon-ui.com/
-* Copyright 2023 Horizon UI (http://www.horizon-ui.com/)
-
-* Designed and Coded by Simmmple
-
-=========================================================
-
-* The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-*/
-
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom'; // Add this import
@@ -83,7 +61,7 @@ function SignIn() {
         // 🔹 Navigate based on user role
         setTimeout(() => {
           if (tokenPayload.role === 'ROLE_ADMIN') {
-            navigate('/admin/data-tables');
+            navigate('/admin/dashboard');
           } else if (tokenPayload.role === 'ROLE_USER') {
             navigate('/user/profile');
           }
@@ -106,11 +84,6 @@ function SignIn() {
 
     const requestBody = { name, password };
 
-    console.log(
-      'Sending JSON to backend:',
-      JSON.stringify(requestBody, null, 2),
-    );
-
     try {
       const response = await api.post('/auth/login', requestBody);
 
@@ -132,7 +105,6 @@ function SignIn() {
 
       try {
         const tokenPayload = jwtDecode(data.token);
-        console.log('Decoded Token:', tokenPayload);
         // 🔹 Hiển thị thông báo thành công
         toast({
           title: 'Login succesful!',
@@ -143,7 +115,7 @@ function SignIn() {
         });
         setTimeout(() => {
           if (tokenPayload.role === 'ROLE_ADMIN') {
-            navigate('/admin/data-tables');
+            navigate('/admin/dashboard');
           } else if (tokenPayload.role === 'ROLE_USER') {
             navigate('/user/profile');
           } else {
@@ -205,7 +177,7 @@ function SignIn() {
               label="Username"
               isRequired
               type="email"
-              placeholder="mail@simmmple.com"
+              placeholder="Username"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
