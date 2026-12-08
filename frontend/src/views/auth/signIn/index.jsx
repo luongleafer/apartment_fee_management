@@ -23,7 +23,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@chakra-ui/react';
-import { NavLink } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom'; // Add this import
 import { jwtDecode } from 'jwt-decode';
 import { WarningIcon } from '@chakra-ui/icons'; // Import icon from Chakra UI
@@ -63,8 +62,6 @@ function SignIn() {
   const toast = useToast(); // 🔹 Hook to display notifications
   const textColor = useColorModeValue('navy.700', 'white');
   const textColorSecondary = 'gray.400';
-  const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
-  const textColorBrand = useColorModeValue('brand.500', 'white');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -249,16 +246,6 @@ function SignIn() {
                   Keep me logged in
                 </FormLabel>
               </FormControl>
-              <NavLink to="/auth/forgot-password">
-                <Text
-                  color={textColorBrand}
-                  fontSize="sm"
-                  w="124px"
-                  fontWeight="500"
-                >
-                  Forgot password?
-                </Text>
-              </NavLink>
             </Flex>
             <Button
               fontSize="sm"
@@ -271,27 +258,6 @@ function SignIn() {
             >
               Sign In
             </Button>
-          <Flex
-            flexDirection="column"
-            justifyContent="center"
-            alignItems="start"
-            maxW="100%"
-            mt="0px"
-          >
-            <Text color={textColorDetails} fontWeight="400" fontSize="14px">
-              Not registered yet?
-              <NavLink to="/auth/sign-up">
-                <Text
-                  color={textColorBrand}
-                  as="span"
-                  ms="5px"
-                  fontWeight="500"
-                >
-                  Create an Account
-                </Text>
-              </NavLink>
-            </Text>
-          </Flex>
           {error && (
             <Text color="red.500" mt="10px" fontSize="md" fontWeight="bold">
               <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}

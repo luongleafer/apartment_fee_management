@@ -16,10 +16,6 @@ import Bill from "views/admin/bill";
 import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
-import SignUpCentered from 'views/auth/signUp';
-import VerifySignUpCentered from 'views/auth/verify';
-import ForgotSignUpCentered from 'views/auth/forgotPassword';
-import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
 import HomePage from 'views/common/HomePage';
@@ -103,26 +99,6 @@ export const authRoutes = [
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,
     component: <SignInCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/sign-up',
-    component: <SignUpCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/verify',
-    component: <VerifySignUpCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/forgot-password',
-    component: <ForgotSignUpCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/verify-forgot-password',
-    component: <VerifyForgotSignUpCentered />,
   },
 ];
 
