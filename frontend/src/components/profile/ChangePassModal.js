@@ -36,7 +36,6 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
           label="Old Password"
           labelColor={textColor}
           showRequired
-          isRequired
           type="password"
           name="oldPassword"
           value={formData.oldPassword}
@@ -46,7 +45,6 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
           label="New Password"
           labelColor={textColor}
           showRequired
-          isRequired
           type="password"
           name="newPassword"
           value={formData.newPassword}

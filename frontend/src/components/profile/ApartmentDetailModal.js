@@ -40,7 +40,6 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
             label="Apartment Number"
             labelColor={textColor}
             showRequired
-            isRequired
             type="text"
             name="apartmentNumber"
             value={formData.apartmentNumber}
@@ -52,7 +51,6 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
             label="Room Number"
             labelColor={textColor}
             showRequired
-            isRequired
             name="roomNumber"
             value={formData.roomNumber}
             onChange={handleChange}
@@ -65,7 +63,6 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
             label="Floor"
             labelColor={textColor}
             showRequired
-            isRequired
             name="floor"
             value={formData.floor}
             onChange={handleChange}
@@ -76,7 +73,6 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
             label="Area (m²)"
             labelColor={textColor}
             showRequired
-            isRequired
             name="area"
             value={formData.area}
             onChange={handleChange}
@@ -87,7 +83,6 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
             label="Date Created"
             labelColor={textColor}
             showRequired
-            isRequired
             name="dateCreated"
             value={formData.dateCreated}
             onChange={handleChange}

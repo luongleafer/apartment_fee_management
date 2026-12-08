@@ -36,7 +36,11 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
       isOpen={isOpen}
       onClose={onClose}
       title={
-        mode === 'create' ? 'Create Bill' : mode === 'edit' ? 'Edit Bill' : 'Bill Details'
+        mode === 'create'
+          ? 'Create Bill'
+          : mode === 'edit'
+            ? 'Edit Bill'
+            : 'Bill Details'
       }
       footer={
         <>
@@ -56,7 +60,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Apartment Number"
               labelColor={textColor}
               showRequired
-              isRequired
               type="text"
               name="apartmentNumber"
               value={formData.apartmentNumber}
@@ -70,7 +73,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Bill Type"
               labelColor={textColor}
               showRequired
-              isRequired
               name="billType"
               value={formData.billType}
               onChange={handleChange}
@@ -84,7 +86,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Bill Type"
               labelColor={textColor}
               showRequired
-              isRequired
               name="billType"
               value={formData.billType}
               onChange={handleChange}
@@ -97,7 +98,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Due Date (YYYY-MM-DD)"
               labelColor={textColor}
               showRequired
-              isRequired
               name="dueDate"
               value={formData.dueDate}
               onChange={handleChange}
@@ -111,7 +111,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
             label="Description"
             labelColor={textColor}
             showRequired
-            isRequired
             name="description"
             value={formData.description}
             onChange={handleChange}
@@ -122,7 +121,6 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
             label="Amount (VND)"
             labelColor={textColor}
             showRequired
-            isRequired
             name="amount"
             value={formData.amount}
             onChange={handleChange}

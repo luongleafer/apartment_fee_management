@@ -16,7 +16,14 @@ const emptyForm = (mode) => ({
   ...(mode === 'view' ? { residents: '' } : {}),
 });
 
-const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
+const AppartmentModal = ({
+  isOpen,
+  onClose,
+  mode,
+  userData,
+  onSubmit,
+  error,
+}) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [formData, setFormData] = useState(emptyForm(mode));
 
@@ -63,7 +70,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                 label="Apartment Number"
                 labelColor={textColor}
                 showRequired
-                isRequired
                 type="text"
                 name="apartmentNumber"
                 value={formData.apartmentNumber}
@@ -74,7 +80,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                 label="Room Number"
                 labelColor={textColor}
                 showRequired
-                isRequired
                 name="roomNumber"
                 value={formData.roomNumber}
                 onChange={handleChange}
@@ -87,7 +92,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
               label="Type"
               labelColor={textColor}
               showRequired
-              isRequired
               name="type"
               value={formData.type}
               onChange={handleChange}
@@ -113,7 +117,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
             label="Floor"
             labelColor={textColor}
             showRequired
-            isRequired
             name="floor"
             value={formData.floor}
             onChange={handleChange}
@@ -124,7 +127,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
             label="Area (m²)"
             labelColor={textColor}
             showRequired
-            isRequired
             name="area"
             value={formData.area}
             onChange={handleChange}
@@ -136,7 +138,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
               label="Status"
               labelColor={textColor}
               showRequired
-              isRequired
               name="status"
               value={formData.status}
               onChange={handleChange}

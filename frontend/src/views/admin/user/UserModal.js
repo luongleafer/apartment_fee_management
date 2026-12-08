@@ -112,7 +112,13 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title={mode === 'create' ? 'Create User' : mode === 'edit' ? 'Edit User' : 'User Details'}
+      title={
+        mode === 'create'
+          ? 'Create User'
+          : mode === 'edit'
+            ? 'Edit User'
+            : 'User Details'
+      }
       formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
@@ -145,7 +151,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
                 label="Username"
                 labelColor={textColor}
                 showRequired
-                isRequired
                 type="text"
                 name="name"
                 value={formData.name}
@@ -156,7 +161,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
                 label="Password"
                 labelColor={textColor}
                 showRequired
-                isRequired
                 type="password"
                 name="password"
                 value={formData.password}
@@ -166,7 +170,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
                 label="Email"
                 labelColor={textColor}
                 showRequired
-                isRequired
                 type="email"
                 name="email"
                 value={formData.email}
@@ -177,7 +180,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
                 label="Phone"
                 labelColor={textColor}
                 showRequired
-                isRequired
                 type="tel"
                 name="phone"
                 value={formData.phone}
@@ -192,7 +194,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Phone"
               labelColor={textColor}
               showRequired
-              isRequired
               type="tel"
               name="phone"
               value={formData.phone}
@@ -206,7 +207,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Role"
               labelColor={textColor}
               showRequired
-              isRequired
               name="role"
               value={formData.role}
               onChange={handleChange}
@@ -222,7 +222,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               label="Email"
               labelColor={textColor}
               showRequired
-              isRequired
               type="email"
               name="email"
               value={formData.email}
@@ -237,7 +236,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
             label="Full name"
             labelColor={textColor}
             showRequired
-            isRequired
             name="fullName"
             value={formData.fullName}
             onChange={handleChange}
@@ -247,7 +245,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
             label="Age"
             labelColor={textColor}
             showRequired
-            isRequired
             type="number"
             name="age"
             value={formData.age}
@@ -258,7 +255,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
             label="Status"
             labelColor={textColor}
             showRequired
-            isRequired
             name="status"
             value={formData.status}
             onChange={handleChange}
@@ -272,7 +268,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
             label="Apartment Numbers"
             labelColor={textColor}
             showRequired
-            isRequired
             type="text"
             name="apartmentNumbers"
             value={formData.apartmentNumbers}
