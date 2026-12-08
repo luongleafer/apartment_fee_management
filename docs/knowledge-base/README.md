@@ -13,6 +13,7 @@ thống nhất thiết kế trước khi code.
 | [02-architecture.md](02-architecture.md) | Kiến trúc, tổ chức package, quy tắc phụ thuộc, sơ đồ thành phần |
 | [03-erd.md](03-erd.md) | ERD tổng thể + từ điển dữ liệu |
 | [04-api-conventions.md](04-api-conventions.md) | Quy ước API chung: auth, format response/lỗi, mã HTTP, đặt tên |
+| [05-frontend-guide.md](05-frontend-guide.md) | Hướng dẫn cho FE: tìm và theo API contract, xử lý khi contract đổi |
 | [modules/](modules/) | Mỗi module một file: trách nhiệm, entity, API, quy tắc nghiệp vụ, sequence diagram |
 | [decisions/](decisions/) | Các quyết định kiến trúc (ADR) và lý do |
 | [legacy-audit.md](legacy-audit.md) | Đánh giá code template ban đầu |

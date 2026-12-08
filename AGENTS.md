@@ -12,6 +12,8 @@ Stack: Spring Boot 3.4 (Java 17, Maven) · React 18 (Create React App, Chakra UI
   [docs/knowledge-base/02-architecture.md](docs/knowledge-base/02-architecture.md)
   (index: [docs/knowledge-base/README.md](docs/knowledge-base/README.md))
 - Scope source of truth: [docs/problem_statement.md](docs/problem_statement.md)
+- Frontend work against the API contract:
+  [docs/knowledge-base/05-frontend-guide.md](docs/knowledge-base/05-frontend-guide.md)
 
 ## Commands
 
