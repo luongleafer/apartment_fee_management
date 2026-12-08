@@ -1,13 +1,13 @@
 import { Box, Text, VStack, HStack, IconButton, useColorModeValue } from "@chakra-ui/react";
 import { MdPeople, MdInfo, MdReceipt } from "react-icons/md";
 import Card from "components/card/Card.js";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import UserListModal from './UserListModal';
 import BillListModal from './BillListModal';
 import AppartmentModal from "./ApartmentDetailModal";
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-const ApartmentList = () => {
-  const [apartmentNumbers, setApartmentNumbers] = useState([]);
+import api from 'services/apiConfig';
+
+const ApartmentList = ({ apartmentNumbers = [] }) => {
   const [residents, setResidents] = useState([]);
   const [isUserListOpen, setUserListOpen] = useState(false);
 
@@ -23,43 +23,13 @@ const ApartmentList = () => {
         });
   const [isApartmentOpen, setApartmentOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        console.log('Đang fetch');
-        const token = localStorage.getItem("token");
-        const response = await fetch(`${API_BASE_URL}/api/user/home`, {
-          method: "GET",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
-          }
-        });
-        const rawData = await response.json();
-        console.log('rawData = ', rawData);
-        setApartmentNumbers(rawData.resident?.apartmentNumbers || []);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    };
-
-    fetchUserData();
-  }, []);
-
   const handleViewResidents = async (apartmentNumber) => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(`${API_BASE_URL}/api/user/apartment-detail?apartmentNumber=${apartmentNumber}`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        }
+      const response = await api.get('/user/apartment-detail', {
+        params: { apartmentNumber },
       });
-      const data = await response.json();
-      setResidents(data.residents);
-      setUserListOpen(true)
-      console.log(`Residents for ${apartmentNumber}:`, data.residents);
+      setResidents(response.data.residents);
+      setUserListOpen(true);
     } catch (error) {
       console.error("Error fetching residents:", error);
     }
@@ -67,20 +37,11 @@ const ApartmentList = () => {
 
   const handleViewApartment = async (apartmentNumber) => {
     try {
-      console.log("newnew")
-      const token = localStorage.getItem("token");
-      const response = await fetch(`${API_BASE_URL}/api/user/apartment-detail?apartmentNumber=${apartmentNumber}`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        }
+      const response = await api.get('/user/apartment-detail', {
+        params: { apartmentNumber },
       });
-      const data = await response.json();
-      console.log('this' , data.apartment)
-      setDetails(data.apartment);
-      setApartmentOpen(true)
-      console.log(`Residents for ${apartmentNumber}:`, data.apartment);
+      setDetails(response.data.apartment);
+      setApartmentOpen(true);
     } catch (error) {
       console.error("Error fetching residents:", error);
     }
@@ -88,18 +49,11 @@ const ApartmentList = () => {
 
   const handleViewBill = async (apartmentNumber) => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(`${API_BASE_URL}/api/user/apartment-detail?apartmentNumber=${apartmentNumber}`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        }
+      const response = await api.get('/user/apartment-detail', {
+        params: { apartmentNumber },
       });
-      const data = await response.json();
-      setBills(data.bills);
-      setBillsListOpen(true)
-      console.log(`Residents for ${apartmentNumber}:`, data.bills);
+      setBills(response.data.bills);
+      setBillsListOpen(true);
     } catch (error) {
       console.error("Error fetching residents:", error);
     }

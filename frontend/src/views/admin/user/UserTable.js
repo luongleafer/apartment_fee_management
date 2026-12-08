@@ -32,7 +32,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import axios from 'axios';
+import api from 'services/apiConfig';
 // Custom components
 import Card from 'components/card/Card';
 import { IconButton } from '@chakra-ui/react';
@@ -45,7 +45,6 @@ import ActionButton from 'components/buttons/ActionButton';
 import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 const activateAccount = async (globalId, toast) => {
   try {
@@ -55,8 +54,8 @@ const activateAccount = async (globalId, toast) => {
           return;
       }
 
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/activate/${globalId}`,
+      const response = await api.post(
+          `/admin/users/activate/${globalId}`,
           {},
           {
               headers: {
@@ -95,8 +94,8 @@ const deactivateAccount = async (globalId, toast) => {
           return;
       }
 
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/deactivate/${globalId}`,
+      const response = await api.post(
+          `/admin/users/deactivate/${globalId}`,
           {},
           {
               headers: {
@@ -151,8 +150,8 @@ const batchActivateAccounts = async (ids, toast, refreshData, tableData) => {
           return false;
       }
 
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/activate`,
+      const response = await api.post(
+          `/admin/users/batch/activate`,
           { ids: filteredIds },
           {
               headers: {
@@ -210,8 +209,8 @@ const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
           return false;
       }
 
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/delete`,
+      const response = await api.post(
+          `/admin/users/batch/delete`,
           { ids: filteredIds },
           {
               headers: {
@@ -253,8 +252,8 @@ const batchNotifyAccounts = async (ids, message, toast) => {
           return false;
       }
 
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/notify`,
+      const response = await api.post(
+          `/admin/users/batch/notify`,
           { ids, message },
           {
               headers: {
@@ -295,7 +294,7 @@ const exportToExcel = async (toast) => {
           return;
       }
 
-      const response = await axios.get(`${API_BASE_URL}/api/export/users`, {
+      const response = await api.get(`/export/users`, {
           headers: {
               Authorization: `Bearer ${token}`,
           },
@@ -480,7 +479,7 @@ const generateColumns = (
   ];
 };
 
-export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+export default function ColumnTable({ tableData, columnsConfig, refreshData, onFilterChange }) {
   const [sorting, setSorting] = React.useState([]);
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const borderColor = useColorModeValue('gray.200', 'whiteAlpha.100');
@@ -552,11 +551,11 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       }
   }, [tableData]);
 
-  const handleFilterSuccess = (newData) => {
-      setOriginalData(newData);
-      setData(newData);
+  const handleFilterSuccess = (filters) => {
+      if (onFilterChange) {
+          onFilterChange(filters || {});
+      }
       setCurrentPage(1);
-      setIsLoading(false);
   };
 
   const submitUserData = async (
@@ -572,20 +571,12 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           JSON.stringify(formData),
       );
 
-      const token = localStorage.getItem('token');
-
       try {
-          const response = await fetch(url, {
+          const response = await api.request({
+              url,
               method,
-              headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify(formData),
+              data: formData,
           });
-
-          const rawData = await response.text();
-          console.log('Raw response:', rawData);
 
           if (response.status === 200) {
               toast({
@@ -598,40 +589,17 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               onClose();
               return true;
           }
-
-          let data;
-          try {
-              data = JSON.parse(rawData);
-          } catch (jsonError) {
-              data = { message: rawData };
-          }
-
-          if (!response.ok) {
-              const errorMessages =
-                  data && typeof data === 'object'
-                      ? Object.values(data)
-                      : ['Operation failed'];
-              setError(errorMessages);
-              return false;
-          }
           return false;
       } catch (err) {
-          console.error('Fetch Error:', err);
-          let errorMessage = 'Error in server, please try later.';
-          if (
-              err.message.includes('Failed to fetch') ||
-              err.message.includes('NetworkError')
-          ) {
-              errorMessage = 'Error in server, please try later.';
-          } else {
-              errorMessage = err.message;
+          console.error('API Error:', err);
+          const responseData = err.response?.data;
+          let errorMessages = ['Operation failed'];
+          if (responseData && typeof responseData === 'object') {
+              errorMessages = Object.values(responseData);
+          } else if (err.message) {
+              errorMessages = [err.message];
           }
-
-          if (errorMessage.includes(' | ')) {
-              setError(errorMessage.split(' | '));
-          } else {
-              setError([errorMessage]);
-          }
+          setError(errorMessages);
           return false;
       }
   };
@@ -649,7 +617,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       console.log('form = ', formattedData);
       if (mode === 'create') {
           return await submitUserData(
-              `${API_BASE_URL}/api/admin/users/add`,
+              `/admin/users/add`,
               'POST',
               formattedData,
               'User created successfully',
@@ -667,7 +635,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               return false;
           }
           return await submitUserData(
-              `${API_BASE_URL}/api/admin/users/edit/${idEdit}`,
+              `/admin/users/edit/${idEdit}`,
               'POST',
               formattedData,
               'User updated successfully',
@@ -679,20 +647,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
   const handleView = async (id) => {
       try {
-          const token = localStorage.getItem('token');
-          const response = await fetch(
-              `${API_BASE_URL}/api/admin/users/resident-info/${id}`,
-              {
-                  method: 'GET',
-                  headers: {
-                      Authorization: `Bearer ${token}`,
-                      'Content-Type': 'application/json',
-                  },
-              },
-          );
-          const rawData = await response.text();
-          console.log('rawData from view = ', rawData);
-          let data = JSON.parse(rawData);
+          const response = await api.get(`/admin/users/resident-info/${id}`);
+          const data = response.data;
           setNewUser({ ...data, status: data.status });
           setMode('view');
           onOpen();
@@ -710,20 +666,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
   const handleEdit = async (id) => {
       try {
-          const token = localStorage.getItem('token');
-          const response = await fetch(
-              `${API_BASE_URL}/api/admin/users/edit/${id}`,
-              {
-                  method: 'GET',
-                  headers: {
-                      Authorization: `Bearer ${token}`,
-                      'Content-Type': 'application/json',
-                  },
-              },
-          );
-          const rawData = await response.json();
-          console.log('rawData = ', rawData);
-          let data = rawData.resident;
+          const response = await api.get(`/admin/users/edit/${id}`);
+          let data = response.data.resident;
           if (data.name === 'admin') {
               toast({
                   title: 'Action blocked!',

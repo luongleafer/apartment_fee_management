@@ -26,6 +26,7 @@ import { useToast } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom'; // Add this import
 import { jwtDecode } from 'jwt-decode';
 import { WarningIcon } from '@chakra-ui/icons'; // Import icon from Chakra UI
+import api from 'services/apiConfig';
 // Chakra imports
 import {
   Box,
@@ -54,7 +55,6 @@ const isTokenExpired = (token) => {
   }
 };
 
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 function SignIn() {
   // Chakra color mode
@@ -112,29 +112,16 @@ function SignIn() {
     );
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody),
-      });
+      const response = await api.post('/auth/login', requestBody);
 
-      // Get raw text from server
-      const rawData = await response.text();
-      console.log('Raw response:', rawData);
-
-      // Check if server response is JSON
-      let data;
-      try {
-        data = JSON.parse(rawData);
-      } catch (jsonError) {
-        // If error when parsing JSON, server may return just a token string
-        data = { token: rawData };
-      }
-
-      console.log('Parsed Data:', data);
-
-      if (!response.ok) {
-        throw new Error(data.message || 'You provided wrong information!');
+      // Server có thể trả về JSON hoặc plain-text token
+      let data = response.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch (jsonError) {
+          data = { token: data };
+        }
       }
 
       if (!data.token) {
@@ -168,8 +155,9 @@ function SignIn() {
         console.error('Decode Error:', decodeError);
       }
     } catch (err) {
-      setError(`Error: ${err.message}`);
-      console.error('Fetch Error:', err);
+      const message = err.response?.data?.message || err.message;
+      setError(`Error: ${message}`);
+      console.error('Login Error:', err);
     }
   };
 

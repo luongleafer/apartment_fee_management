@@ -26,7 +26,7 @@ import {
     getSortedRowModel,
     useReactTable,
   } from '@tanstack/react-table';
-  import axios from 'axios';
+  import api from 'services/apiConfig';
   // Custom components
   import Card from 'components/card/Card';
   import { IconButton } from '@chakra-ui/react';
@@ -40,7 +40,6 @@ import ActionButton from 'components/buttons/ActionButton';
 import ConfirmModal from 'components/modals/ConfirmModal';
   
   const columnHelper = createColumnHelper();
-  const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
   
   const activateAccount = async (globalId, toast) => {
     try {
@@ -49,8 +48,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         console.log('Authentication failed: No token found!');
       }
   
-      const response = await axios.post(
-        `${API_BASE_URL}/admin/activate/${globalId}`,
+      const response = await api.post(
+        `/admin/activate/${globalId}`,
         {},
         {
           headers: {
@@ -183,7 +182,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     ];
   };
   
-  export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+  export default function ColumnTable({ tableData, columnsConfig, refreshData, onFilterChange }) {
     const [userList, setUserList] = React.useState([]);
     const [isUserListOpen, setUserListOpen] = React.useState(false);
     const [sorting, setSorting] = React.useState([]);
@@ -228,33 +227,21 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       };
     };
   
-    const handleFilterSuccess = (newData) => {
-      setOriginalData(newData);
-      setData(newData);
+    const handleFilterSuccess = (filters) => {
+      if (onFilterChange) {
+        onFilterChange(filters || {});
+      }
       setCurrentPage(1);
-      setIsLoading(false);
     };
   
     const handleExport = async () => {
       setIsLoading(true);
       try {
-        const token = localStorage.getItem('token');
-        if (!token) {
-          throw new Error('Authentication failed: No token found!');
-        }
-  
-        const response = await fetch(`${API_BASE_URL}/api/admin/export/bills`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+        const response = await api.get('/admin/export/bills', {
+          responseType: 'blob',
         });
   
-        if (!response.ok) {
-          throw new Error('Failed to export bills');
-        }
-  
-        const blob = await response.blob();
+        const blob = response.data;
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -298,20 +285,14 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         JSON.stringify(formData),
       );
   
-      const token = localStorage.getItem('token');
-  
       try {
-        const response = await fetch(url, {
+        const response = await api.request({
+          url,
           method,
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(formData),
+          data: formData,
         });
   
-        const rawData = await response.text();
-        console.log('Raw response:', rawData);
+        const rawData = response.data;
   
         if (rawData === expectedResponse) {
           toast({
@@ -323,43 +304,20 @@ import ConfirmModal from 'components/modals/ConfirmModal';
   
           refreshData();
           onClose();
-          return;
-        }
-  
-        let data;
-        try {
-          data = JSON.parse(rawData);
-        } catch (jsonError) {
-          data = { message: rawData };
-        }
-  
-        if (!response.ok) {
-          const errorMessages =
-            data && typeof data === 'object'
-              ? Object.values(data)
-              : ['Bill operation failed'];
-          setError(errorMessages);
-          return;
         }
       } catch (err) {
-        console.error('Fetch Error:', err);
-  
-        let errorMessage = 'Error in server, please try later.';
-  
-        if (
-          err.message.includes('Failed to fetch') ||
-          err.message.includes('NetworkError')
-        ) {
-          errorMessage = 'Error in server, please try later.';
-        } else {
-          errorMessage = err.message;
+        console.error('API Error:', err);
+        const responseData = err.response?.data;
+
+        let errorMessages = ['Bill operation failed'];
+        if (responseData && typeof responseData === 'object') {
+          errorMessages = Object.values(responseData);
+        } else if (typeof responseData === 'string' && responseData) {
+          errorMessages = [responseData];
+        } else if (err.message) {
+          errorMessages = [err.message];
         }
-  
-        if (errorMessage.includes(' | ')) {
-          setError(errorMessage.split(' | '));
-        } else {
-          setError([errorMessage]);
-        }
+        setError(errorMessages);
       }
     };
   
@@ -367,7 +325,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       setIsLoading(true);
       if (mode === 'create') {
         await submitUserData(
-          `${API_BASE_URL}/api/admin/bills`,
+          `/admin/bills`,
           'POST',
           formData,
           'Bill added successfully',
@@ -375,7 +333,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         );
       } else if (mode === 'edit') {
         await submitUserData(
-          `${API_BASE_URL}/api/admin/bills/edit/${idEdit}`,
+          `/admin/bills/edit/${idEdit}`,
           'PUT',
           formData,
           'Bill updated successfully',
@@ -388,21 +346,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     const handleView = async (id) => {
       setIsLoading(true);
       try {
-        const token = localStorage.getItem('token');
-        const response = await fetch(
-          `${API_BASE_URL}/api/admin/bills/${id}`,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-        const rawData = await response.text();
-        console.log('rawData = ', rawData);
-        let data = JSON.parse(rawData);
-        setNewUser(data);
+        const response = await api.get(`/admin/bills/${id}`);
+        setNewUser(response.data);
         setMode('view');
         onOpen();
       } catch (error) {
@@ -422,20 +367,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     const handleEdit = async (id) => {
       setIsLoading(true);
       try {
-        const token = localStorage.getItem('token');
-        const response = await fetch(
-          `${API_BASE_URL}/api/admin/bills/${id}`,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-        const rawData = await response.json();
-        console.log('rawData = ', rawData);
-        setNewUser(rawData);
+        const response = await api.get(`/admin/bills/${id}`);
+        setNewUser(response.data);
         setMode('edit');
         setIdEdit(id);
         onOpen();
@@ -492,8 +425,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       setIsLoading(true);
       try {
         const token = localStorage.getItem('token');
-        const response = await axios.post(
-          `${API_BASE_URL}/api/bills/batch-update-status`,
+        const response = await api.post(
+          `/bills/batch-update-status`,
           {
             ids: selectedRows,
             status: selectedStatus,

@@ -3,9 +3,9 @@ import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
 import { Icon, IconButton, Spinner, Flex, Text, Button, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import ConfirmModal from 'components/modals/ConfirmModal';
+import api from 'services/apiConfig';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
@@ -15,19 +15,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const handleDelete = async () => {
     try {
       setStatus('loading');
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-        return;
-      }
-
-      await fetch(`${API_BASE_URL}/api/admin/bills/${row.id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      await api.delete(`/admin/bills/${row.id}`);
 
       setStatus('success');
       setTimeout(() => {
@@ -57,23 +45,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const handleVerify = async () => {
     try {
       setVerifyStatus('loading');
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/api/admin/bills/${row.id}/confirm-payment`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to confirm payment');
-      }
+      await api.post(`/admin/bills/${row.id}/confirm-payment`);
 
       setVerifyStatus('success');
       setData((prevData) =>

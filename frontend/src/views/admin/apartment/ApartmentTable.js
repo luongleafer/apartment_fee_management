@@ -26,7 +26,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import axios from 'axios';
+import api from 'services/apiConfig';
 import ApartmentFilterModal from './FilterModal';
 import Card from 'components/card/Card';
 import { IconButton } from '@chakra-ui/react';
@@ -39,7 +39,6 @@ import ActionButton from 'components/buttons/ActionButton';
 import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 // Simple cache object for API responses
 const cache = {};
@@ -52,8 +51,8 @@ const activateAccount = async (globalId, toast) => {
       return;
     }
 
-    const response = await axios.post(
-      `${API_BASE_URL}/admin/activate/${globalId}`,
+    const response = await api.post(
+      `/admin/activate/${globalId}`,
       {},
       {
         headers: {
@@ -186,7 +185,7 @@ const generateColumns = (
   ];
 };
 
-export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+export default function ColumnTable({ tableData, columnsConfig, refreshData, onFilterChange }) {
   const [userList, setUserList] = React.useState([]);
   const [isUserListOpen, setUserListOpen] = React.useState(false);
   const [sorting, setSorting] = React.useState([]);
@@ -228,33 +227,21 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
     };
   };
 
-  const handleFilterSuccess = (newData) => {
-    setOriginalData(newData);
-    setData(newData);
+  const handleFilterSuccess = (filters) => {
+    if (onFilterChange) {
+      onFilterChange(filters || {});
+    }
     setCurrentPage(1);
-    setIsLoading(false);
   };
 
   const handleExport = async () => {
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        throw new Error('Authentication failed: No token found!');
-      }
-
-      const response = await fetch(`${API_BASE_URL}/api/export/apartments`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+      const response = await api.get('/export/apartments', {
+        responseType: 'blob',
       });
 
-      if (!response.ok) {
-        throw new Error('Failed to export apartments');
-      }
-
-      const blob = await response.blob();
+      const blob = response.data;
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -298,20 +285,14 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       JSON.stringify(formData),
     );
 
-    const token = localStorage.getItem('token');
-
     try {
-      const response = await fetch(url, {
+      const response = await api.request({
+        url,
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ...formData, id: idEdit }),
+        data: { ...formData, id: idEdit },
       });
 
-      const rawData = await response.text();
-      console.log('Raw response:', rawData);
+      const rawData = response.data;
 
       if (rawData === expectedResponse) {
         toast({
@@ -345,41 +326,19 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
         onClose();
         return;
       }
-
-      let data;
-      try {
-        data = JSON.parse(rawData);
-      } catch (jsonError) {
-        data = { message: rawData };
-      }
-
-      if (!response.ok) {
-        const errorMessages =
-          data && typeof data === 'object'
-            ? Object.values(data)
-            : ['Registration failed'];
-        setError(errorMessages);
-        return;
-      }
     } catch (err) {
-      console.error('Fetch Error:', err);
+      console.error('API Error:', err);
+      const responseData = err.response?.data;
 
-      let errorMessage = 'Error in server, please try later.';
-
-      if (
-        err.message.includes('Failed to fetch') ||
-        err.message.includes('NetworkError')
-      ) {
-        errorMessage = 'Error in server, please try later.';
-      } else {
-        errorMessage = err.message;
+      let errorMessages = ['Registration failed'];
+      if (responseData && typeof responseData === 'object') {
+        errorMessages = Object.values(responseData);
+      } else if (typeof responseData === 'string' && responseData) {
+        errorMessages = [responseData];
+      } else if (err.message) {
+        errorMessages = [err.message];
       }
-
-      if (errorMessage.includes(' | ')) {
-        setError(errorMessage.split(' | '));
-      } else {
-        setError([errorMessage]);
-      }
+      setError(errorMessages);
     }
   };
 
@@ -387,7 +346,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
     setIsLoading(true);
     if (mode === 'create') {
       await submitUserData(
-        `${API_BASE_URL}/api/admin/apartment-list/add-apartment`,
+        `/admin/apartment-list/add-apartment`,
         'POST',
         formData,
         'Apartment created successfully',
@@ -396,7 +355,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
     } else if (mode === 'edit') {
       console.log("formdata = ", formData);
       await submitUserData(
-        `${API_BASE_URL}/api/admin/apartment-list/edit-apartment`,
+        `/admin/apartment-list/edit-apartment`,
         'POST',
         formData,
         'Apartment updated successfully',
@@ -409,21 +368,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   const handleView = async (id) => {
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(
-        `${API_BASE_URL}/api/admin/apartment-list/residents/${id}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-      const rawData = await response.text();
-      console.log('rawData = ', rawData);
-      let data = JSON.parse(rawData);
-      setUserList(data);
+      const response = await api.get(`/admin/apartment-list/residents/${id}`);
+      setUserList(response.data);
       setUserListOpen(true);
     } catch (error) {
       console.error('Error fetching residents:', error);
@@ -442,19 +388,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   const handleEdit = async (id) => {
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(
-        `${API_BASE_URL}/api/admin/apartment-list/edit-apartment/${id}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-      const rawData = await response.json();
-      console.log('rawData when edit = ', rawData);
+      const response = await api.get(`/admin/apartment-list/edit-apartment/${id}`);
+      const rawData = response.data;
 
       setNewUser({
         apartmentNumber: rawData.apartmentNumber || '',
@@ -519,8 +454,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
     setIsLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.post(
-        `${API_BASE_URL}/api/apartments/batch-update-status`,
+      const response = await api.post(
+        `/apartments/batch-update-status`,
         {
           ids: selectedRows,
           status: selectedStatus,

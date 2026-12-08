@@ -8,12 +8,10 @@ import {
   Radio,
   Text,
   Spinner,
-  useToast,
   useColorModeValue,
 } from '@chakra-ui/react';
 import * as React from 'react';
 import { MdCheckCircle } from 'react-icons/md';
-import api from 'services/apiConfig';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
 import ActionButton from 'components/buttons/ActionButton';
@@ -46,17 +44,12 @@ export default function FilterModal({
   onClose,
   onFilterSuccess,
   title,
-  endpoint,
   fields,
   filterLogicColumn = 0,
   errorColumn = 1,
   pipeFields = [],
   valueMap = {},
-  noResultsTitle = 'No results',
-  noResultsDescription = 'No records match the provided filters.',
-  logLabel = 'Error fetching filtered data:',
 }) {
-  const toast = useToast();
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const brandStars = useColorModeValue('brand.500', 'brand.400');
   const [filters, setFilters] = React.useState(() => buildInitialFilters(fields));
@@ -64,51 +57,33 @@ export default function FilterModal({
   const [filterSuccess, setFilterSuccess] = React.useState(false);
   const [error, setError] = React.useState([]);
 
-  const fetchFilteredData = async () => {
-    setIsFiltering(true);
-    setFilterSuccess(false);
+  // Modal chỉ tạo filter params và gửi lên parent; parent/Query chịu trách nhiệm gọi API.
+  const applyFilters = () => {
     setError([]);
-    try {
-      const filterParams = Object.entries(filters).reduce((acc, [key, value]) => {
-        if (value === '' || value === null || value === 'None') {
-          return acc;
-        }
 
-        if (pipeFields.includes(key)) {
-          acc[key] = value.replace(/,/g, '|');
-        } else if (valueMap[key]) {
-          acc[key] = valueMap[key](value);
-        } else {
-          acc[key] = value;
-        }
+    const filterParams = Object.entries(filters).reduce((acc, [key, value]) => {
+      if (value === '' || value === null || value === 'None') {
         return acc;
-      }, {});
-
-      const response = await api.get(endpoint, { params: filterParams });
-
-      const newData = response.data.data || response.data;
-      if (newData.length === 0) {
-        toast({
-          title: noResultsTitle,
-          description: noResultsDescription,
-          status: 'info',
-          duration: 5000,
-          isClosable: true,
-        });
       }
 
-      setFilterSuccess(true);
-      setTimeout(() => {
-        setIsFiltering(false);
-        setFilterSuccess(false);
-        onFilterSuccess(newData);
-        onClose();
-      }, 1000);
-    } catch (err) {
-      console.error(logLabel, err);
-      setError([err.message || 'An error occurred while applying filters.']);
+      if (pipeFields.includes(key)) {
+        acc[key] = value.replace(/,/g, '|');
+      } else if (valueMap[key]) {
+        acc[key] = valueMap[key](value);
+      } else {
+        acc[key] = value;
+      }
+      return acc;
+    }, {});
+
+    setIsFiltering(true);
+    setFilterSuccess(true);
+    setTimeout(() => {
       setIsFiltering(false);
-    }
+      setFilterSuccess(false);
+      onFilterSuccess(filterParams);
+      onClose();
+    }, 300);
   };
 
   const handleFilterChange = (e) => {
@@ -122,7 +97,7 @@ export default function FilterModal({
 
   const handleFilterSubmit = (e) => {
     e.preventDefault();
-    fetchFilteredData();
+    applyFilters();
   };
 
   const handleResetFilters = () => {

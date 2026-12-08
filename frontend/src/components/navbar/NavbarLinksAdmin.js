@@ -28,7 +28,8 @@ import { IoMdMoon, IoMdSunny } from 'react-icons/io';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@chakra-ui/react';
 import routes from 'routes';
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+import api from 'services/apiConfig';
+import queryClient from 'queryClient';
 
 export default function HeaderLinks(props) {
   const { secondary } = props;
@@ -61,16 +62,8 @@ export default function HeaderLinks(props) {
   // Fetch notifications
   const fetchNotifications = useCallback(async () => {
     try {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-
-      const response = await fetch(`${API_BASE_URL}/api/notifications/check`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await response.json();
+      const response = await api.get('/notifications/check');
+      const data = response.data;
 
       // Check for new notifications
       const newUnread = data.unreadNotifications.filter(
@@ -107,15 +100,7 @@ export default function HeaderLinks(props) {
   const handleMarkAllRead = async () => {
     setMarkAllStatus('processing');
     try {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-
-      await fetch(`${API_BASE_URL}/api/notifications/mark-as-read`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      await api.post('/notifications/mark-as-read');
 
       // Update UI: Move all unread to read
       setNotifications((prev) => ({
@@ -157,17 +142,7 @@ export default function HeaderLinks(props) {
     setDeletingIds((prev) => ({ ...prev, [id]: 'deleting' }));
 
     try {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-
-      const response = await fetch(`${API_BASE_URL}/api/notifications/delete/${id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) throw new Error('Failed to delete notification');
+      await api.delete(`/notifications/delete/${id}`);
 
       // Show checkmark briefly before removing
       setDeletingIds((prev) => ({ ...prev, [id]: 'success' }));
@@ -225,14 +200,7 @@ export default function HeaderLinks(props) {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/notifications/mark-as-read/${id}`, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-  
-      if (!response.ok) throw new Error('Failed to mark notification as read');
+      await api.put(`/notifications/mark-as-read/${id}`);
   
       // Update UI
       setNotifications((prev) => {
@@ -293,6 +261,7 @@ export default function HeaderLinks(props) {
       });
       setTimeout(() => {
         localStorage.clear();
+        queryClient.clear();
         navigate('/auth/sign-in');
       }, 2000);
     } catch (error) {

@@ -24,8 +24,8 @@ import {
     getSortedRowModel,
     useReactTable,
   } from '@tanstack/react-table';
-  import axios from 'axios';
   import { MdCheckCircle, MdCancel, MdHourglassEmpty, MdAutorenew } from 'react-icons/md';
+  import api from 'services/apiConfig';
   // Custom components
   import Card from 'components/card/Card';
   import PaymentModal from './PaymentModal';
@@ -33,7 +33,6 @@ import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
   
   const columnHelper = createColumnHelper();
-  const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
   
   export default function BillPaymentTable({ tableData, columnsConfig, refreshData }) {
     const [sorting, setSorting] = React.useState([]);
@@ -60,21 +59,7 @@ import BaseModal from 'components/modals/BaseModal';
     const handleSubmit = async (formData) => {
       setError([]);
       try {
-        const token = localStorage.getItem('token');
-        if (!token) {
-          throw new Error('Authentication failed: No token found!');
-        }
-  
-        const response = await axios.post(
-          `${API_BASE_URL}/api/payments/process`,
-          formData,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
+        const response = await api.post('/payments/process', formData);
   
         if (response.status === 200) {
           toast({

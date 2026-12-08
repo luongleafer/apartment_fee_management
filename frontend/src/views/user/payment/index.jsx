@@ -1,10 +1,8 @@
 import { Box, SimpleGrid, Select, Text, Flex } from "@chakra-ui/react";
 import ColumnsTable from "./ColumnsTable";
 import { useEffect, useState, useCallback } from "react";
-import axios from "axios";
 import { columnsBillDataColumns } from "./columnsData";
-
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+import api from "services/apiConfig";
 
 export default function Settings() {
   const [apartments, setApartments] = useState([]);
@@ -14,17 +12,7 @@ export default function Settings() {
 
   const fetchApartments = useCallback(async () => {
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        throw new Error("Authentication failed: No token found!");
-      }
-
-      const response = await axios.get(`${API_BASE_URL}/api/user/home`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
+      const response = await api.get('/user/home');
       const apartmentList = response.data.resident?.apartmentNumbers || [];
       setApartments(apartmentList);
       if (apartmentList.length > 0) {
@@ -42,19 +30,9 @@ export default function Settings() {
     if (!selectedApartment) return;
 
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        throw new Error("Authentication failed: No token found!");
-      }
-
-      const response = await axios.get(
-        `${API_BASE_URL}/api/user/apartment-detail?apartmentNumber=${selectedApartment}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await api.get('/user/apartment-detail', {
+        params: { apartmentNumber: selectedApartment },
+      });
 
       const apartmentDetails = response.data || {};
       const bills = apartmentDetails.bills || [];

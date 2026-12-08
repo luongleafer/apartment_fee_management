@@ -14,11 +14,9 @@ import {
   Image,
 } from '@chakra-ui/react';
 import { CheckIcon } from '@chakra-ui/icons';
-import axios from 'axios';
+import api from 'services/apiConfig';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
-
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080';
 
 const NotificationModal = ({ isOpen, onClose }) => {
   const [message, setMessage] = useState('');
@@ -46,7 +44,7 @@ const NotificationModal = ({ isOpen, onClose }) => {
         throw new Error('No token found');
       }
   
-      const res = await axios.get(`${API_BASE_URL}/api/admin/users`, {
+      const res = await api.get(`/admin/users`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -137,8 +135,8 @@ const NotificationModal = ({ isOpen, onClose }) => {
         message: message
       };
 
-      const response = await axios.post(
-        `${API_BASE_URL}/api/admin/send-noti`,
+      const response = await api.post(
+        `/admin/send-noti`,
         payload,
         {
           headers: {

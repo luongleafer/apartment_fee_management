@@ -3,113 +3,44 @@ import { SimpleGrid, Text, useColorModeValue, useDisclosure } from "@chakra-ui/r
 // Custom components
 import Card from "components/card/Card.js";
 import React from "react";
-import {useEffect, useState} from "react";
 import { useToast } from '@chakra-ui/react';
 import Information from "components/profile/Information";
 import ChangePassModal from "./ChangePassModal";
 import ActionButton from 'components/buttons/ActionButton';
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+import api from 'services/apiConfig';
+
 // Assets
-export default function GeneralInformation(props) {
-  const { ...rest } = props;
+export default function GeneralInformation({ user = {}, ...rest }) {
   const toast = useToast(); // 🔹 Hook để hiển thị thông báo
   const [error, setError] = React.useState('');
   const { isOpen, onOpen, onClose } = useDisclosure(); // Điều khiển modal
   // Chakra Color Mode
 
-  const [user, setUser] = useState({});
-
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        console.log('Đang fetch');
-        const token = localStorage.getItem("token");
-        const response = await fetch(`${API_BASE_URL}/api/user/home`, {
-          method: "GET",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
-          }
-        });
-        const rawData = await response.json();
-        console.log('rawData = ', rawData);
-        setUser(rawData.resident);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    };
-
-    fetchUserData();
-  }, []);
-
   const handleSubmit = async (formData) => {
     try {
-          // Lấy token từ local storage
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setError(["No authentication token found"]);
-      return;
-    }
-      // Gửi yêu cầu GET để lấy userId
-      const responseGet = await fetch(`${API_BASE_URL}/api/user/change-password`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        }
+      // Lấy userId hiện tại rồi gửi yêu cầu đổi mật khẩu
+      const responseGet = await api.get('/user/change-password');
+      const updatedFormData = { ...formData, userId: responseGet.data.userId };
+
+      await api.post('/user/change-password', updatedFormData);
+
+      onClose();
+
+      toast({
+        title: 'Changing Password Successful!',
+        status: 'success',
+        duration: 4000,
+        isClosable: true,
       });
-      
-      if (!responseGet.ok) {
-        throw new Error("Failed to fetch userId");
-      }
-      
-      const dataGet = await responseGet.json();
-      
-      // Thêm userId vào formData
-      const updatedFormData = { ...formData, userId: dataGet.userId };
-      console.log("updatedFormData = ", updatedFormData)
-      
-      try {
-        const responsePost = await fetch(`${API_BASE_URL}/api/user/change-password`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(updatedFormData)
-        });
-      
-        // Đọc response body một lần
-        const responseData = await responsePost.json();
-        console.log("Response Data:", responseData);
-      
-        // Kiểm tra nếu request không thành công
-        if (!responsePost.ok) {
-          setError(responseData.error || "Có lỗi xảy ra!");
-          return;
-        }
-        onClose();
-      
-        // Xử lý khi đổi mật khẩu thành công
-        console.log("Password changed successfully:", responseData.message);
-        toast({
-          title: 'Changing Password Successful!',
-          status: 'success',
-          duration: 4000,
-          isClosable: true,
-      });
-      } catch (error) {
-        console.error("Lỗi khi gọi API:", error);
-        setError("Lỗi kết nối đến server!");
-      }
     } catch (error) {
-      console.error("Error in handleSubmit:", error);
-      setError(["An unexpected error occurred"]);
+      console.error('Lỗi khi gọi API:', error);
+      setError(
+        error.response?.data?.error ||
+          error.response?.data?.message ||
+          'Lỗi kết nối đến server!',
+      );
     }
   };
-  
-
-
 
   const textColorPrimary = useColorModeValue("secondaryGray.900", "white");
   const textColorSecondary = "gray.400";

@@ -2,28 +2,16 @@ import { useState } from 'react';
 import { MdEdit, MdVisibility } from 'react-icons/md';
 import { Icon, IconButton, Flex, Text } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
+import api from 'services/apiConfig';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
 
   const handleDelete = async () => {
     try {
       setStatus('loading'); // Hiện icon loading
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-        return;
-      }
-
-      await fetch(`${API_BASE_URL}/api/admin/apartment-list/delete/${row.id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      await api.delete(`/admin/apartment-list/delete/${row.id}`);
 
       setStatus('success'); // Chuyển icon thành check-circle
 
