@@ -68,4 +68,9 @@ Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trậ
 Phần tử có `obligationId` là trả công nợ; phần tử có `periodId` + `feeTypeId` (không có
 `obligationId`) là đóng góp tự nguyện. `201` + danh sách payment đã tạo.
 
+### `GET /payments/{id}/receipt` · `GET /periods/{id}/notices`
+
+Trả **JSON** (dữ liệu để in), không trả PDF: FE dựng màn in và in từ trình duyệt
+([00-overview.md](../00-overview.md#các-điểm-cần-chốt), mục 2).
+
 > TODO (Lượng): chốt ví dụ request/response các endpoint còn lại.

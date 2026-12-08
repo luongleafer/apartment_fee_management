@@ -68,7 +68,7 @@ và nhân khẩu là dữ liệu do Ban quản trị quản lý (xem
 
 | # | Câu hỏi | Đề xuất | Trạng thái |
 |---|---|---|---|
-| 1 | Vai trò trong Ban quản trị | 3 vai trò `ADMIN` / `ACCOUNTANT` / `STAFF` | Chờ chốt |
-| 2 | Phiếu thu, thông báo thu tiền in ở đâu | FE in từ trình duyệt, không sinh PDF ở backend | Chờ chốt |
+| 1 | Vai trò trong Ban quản trị | 3 vai trò `ADMIN` / `ACCOUNTANT` / `STAFF`, ma trận ở [identity.md](modules/identity.md#ma-trận-phân-quyền) | FE đồng ý; chờ Lượng xác nhận phần fee/billing |
+| 2 | Phiếu thu, thông báo thu tiền in ở đâu | FE in từ trình duyệt, không sinh PDF ở backend. BE trả JSON; file Excel vẫn do BE xuất | **Đã chốt** |
 | 3 | Đơn giá thay đổi giữa kỳ | Áp dụng từ đợt thu sau; công nợ đã sinh giữ nguyên (snapshot) | Chờ chốt |
 | 4 | Hộ chuyển đi giữa tháng | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ | Chờ chốt |

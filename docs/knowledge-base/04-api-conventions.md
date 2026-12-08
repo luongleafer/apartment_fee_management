@@ -39,7 +39,9 @@ request/response; tài liệu này giữ quy tắc chung.
   [ma trận phân quyền](modules/identity.md#ma-trận-phân-quyền)).
 - Tìm kiếm, lọc bằng query param: `GET /households?keyword=1203&status=ACTIVE`.
 - Xuất file: `GET /<tài-nguyên>/export?format=xlsx&...` — trả file, có header
-  `Content-Disposition: attachment; filename="..."`.
+  `Content-Disposition: attachment; filename="..."`. File Excel do **backend** sinh.
+- In ấn (phiếu thu, thông báo thu tiền): backend **không** sinh PDF, chỉ trả JSON; FE dựng màn
+  in và in từ trình duyệt.
 
 ## Xác thực
 
@@ -56,12 +58,19 @@ request/response; tài liệu này giữ quy tắc chung.
 
 - Backend kiểm tra lại trạng thái và vai trò hiện tại của tài khoản trong CSDL ở mỗi request,
   nên khóa tài khoản hoặc đổi quyền có hiệu lực ngay.
+- FE lấy vai trò từ `user` trong response đăng nhập, và gọi `GET /me` khi tải lại trang.
+  **Không** decode JWT để quyết định menu/route: `role` trong token có thể đã cũ.
+- Đăng nhập trả `user.mustChangePassword = true` → FE chuyển ngay sang màn đổi mật khẩu.
 - **Phân biệt 401 và 403** — FE dựa vào đây để xử lý:
 
   | Mã | Khi nào | FE làm gì |
   |---|---|---|
   | `401` | Thiếu token, token sai, token hết hạn, tài khoản bị khóa | Xóa token, chuyển về trang đăng nhập |
-  | `403` | Đã đăng nhập nhưng vai trò không đủ quyền | Báo "Bạn không có quyền thực hiện thao tác này" |
+  | `403` + `code = PASSWORD_CHANGE_REQUIRED` | Tài khoản chưa đổi mật khẩu lần đầu / sau khi được đặt lại | Chuyển sang màn đổi mật khẩu |
+  | `403` (code khác) | Đã đăng nhập nhưng vai trò không đủ quyền | Báo "Bạn không có quyền thực hiện thao tác này" |
+
+  Ngoại lệ: `401` của chính `POST /auth/login` (`BAD_CREDENTIALS`, `ACCOUNT_LOCKED`) là lỗi
+  đăng nhập — FE hiển thị `message` trên form, **không** chuyển trang.
 
 ## Response thành công
 
@@ -115,6 +124,7 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 | 401 | `ACCOUNT_LOCKED` | Tài khoản bị khóa |
 | 401 | `BAD_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu |
 | 403 | `FORBIDDEN` | Không đủ quyền |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | Phải đổi mật khẩu trước khi dùng chức năng khác |
 | 404 | `NOT_FOUND` | Không tìm thấy tài nguyên |
 | 409 | `CONFLICT` | Trùng dữ liệu (username, mã căn hộ...) hoặc sai trạng thái (phát hành đợt đã phát hành...) |
 | 422 | `BUSINESS_RULE_VIOLATION` | Vi phạm quy tắc nghiệp vụ (nộp vượt số còn nợ, tự khóa chính mình...) |

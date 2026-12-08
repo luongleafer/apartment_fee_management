@@ -19,7 +19,31 @@
 Bảng: `apartment`, `household`, `resident`, `residence_change`, `temp_residence`,
 `temp_absence`, `vehicle` (v2). Sơ đồ: [03-erd.md](../03-erd.md).
 
-> TODO (Sơn): bổ sung từ điển dữ liệu từng bảng theo mẫu ở [identity.md](identity.md#dữ-liệu).
+### `residence_change`
+
+Lịch sử **biến đổi nhân khẩu** (UC07): mỗi sự kiện chuyển đến, chuyển đi, sinh, mất là một bản
+ghi. `resident` chỉ giữ trạng thái **hiện tại**; bảng này giữ **chuyện gì đã xảy ra, khi nào, ai
+ghi nhận**, để xuất cho cơ quan chức năng.
+
+| Cột | Kiểu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | BIGINT | PK | |
+| `resident_id` | BIGINT | FK → `resident.id`, NOT NULL | Nhân khẩu có biến đổi |
+| `type` | VARCHAR(20) | NOT NULL | `MOVE_IN` \| `MOVE_OUT` \| `BIRTH` \| `DEATH` |
+| `change_date` | DATE | NOT NULL | Ngày xảy ra biến đổi (không phải ngày nhập liệu) |
+| `note` | VARCHAR(255) | NULL | Vd chuyển đến từ đâu, chuyển đi đâu |
+| `recorded_by` | BIGINT | FK → `user_account.id`, NOT NULL | Lấy từ tài khoản đang đăng nhập |
+
+Ghi một biến đổi cập nhật luôn `resident.status` trong **cùng transaction**:
+
+| `type` | `resident.status` sau khi ghi |
+|---|---|
+| `MOVE_IN`, `BIRTH` | `PERMANENT` (nhân khẩu mới được tạo cùng lúc) |
+| `MOVE_OUT` | `MOVED_OUT` |
+| `DEATH` | `DECEASED` |
+
+> TODO (Sơn): bổ sung từ điển dữ liệu các bảng còn lại theo mẫu ở [identity.md](identity.md#dữ-liệu).
+> `temp_residence`, `temp_absence`: chờ chốt khóa chính (`id` riêng hay dùng `resident_id`) với Lượng.
 
 ## Quy tắc nghiệp vụ
 
@@ -35,7 +59,8 @@ Bảng: `apartment`, `household`, `resident`, `residence_change`, `temp_residenc
 ## API (nháp)
 
 Quy ước chung: [04-api-conventions.md](../04-api-conventions.md). Path tính từ `/api`.
-Role: ghi = ADMIN, STAFF; đọc = tất cả.
+Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` và `GET /residents/export`
+(xuất cho cơ quan chức năng): ADMIN, STAFF.
 
 | Method | Path | Trạng thái | Thay cho API cũ |
 |---|---|---|---|
