@@ -141,6 +141,7 @@ erDiagram
         bigint fee_type_id FK
         bigint amount
         varchar method "CASH | TRANSFER"
+        varchar note "ghi chú khi thu, có thể null"
         datetime paid_at
         bigint collected_by FK
         varchar status "VALID | CANCELLED"
