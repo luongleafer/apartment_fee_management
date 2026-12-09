@@ -2,6 +2,7 @@ package com.bluemoon.identity.security;
 
 import com.bluemoon.identity.entity.UserAccount;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -65,14 +66,22 @@ public class JwtService {
             return Optional.empty();
         }
         try {
-            Claims claims = Jwts.parser()
+            Jws<Claims> jws = Jwts.parser()
                     .verifyWith(signingKey)
                     .clock(() -> Date.from(clock.instant()))
                     .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
-            Number uid = claims.get("uid", Number.class);
-            return uid != null ? Optional.of(uid.longValue()) : Optional.empty();
+                    .parseSignedClaims(token);
+            if (!"HS256".equals(jws.getHeader().getAlgorithm())) {
+                return Optional.empty();
+            }
+            Object rawUid = jws.getPayload().get("uid");
+            if (rawUid instanceof Integer i) {
+                return i > 0 ? Optional.of(i.longValue()) : Optional.empty();
+            }
+            if (rawUid instanceof Long l) {
+                return l > 0L ? Optional.of(l) : Optional.empty();
+            }
+            return Optional.empty();
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }
