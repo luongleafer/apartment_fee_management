@@ -40,10 +40,8 @@ Frontend (run in `frontend/`):
 Local config: copy `backend/bluemoon/src/main/resources/application-local.properties.example`
 to `application-local.properties` (git-ignored) and fill in the DB password and JWT secret.
 
-> Until `refactor/be-foundation` is merged: `mvnw` is not executable (use `sh ./mvnw`),
-> `./mvnw test` needs a running local MySQL, the `local` profile does not exist yet,
-> and `npm ci` fails because `package-lock.json` is not committed (use `npm install`).
-> Remove this note once those are fixed.
+> Note: `npm ci` fails because `frontend/package-lock.json` is not committed yet (use `npm install`).
+> Remove this note once `package-lock.json` is committed.
 
 ## Definition of done
 
