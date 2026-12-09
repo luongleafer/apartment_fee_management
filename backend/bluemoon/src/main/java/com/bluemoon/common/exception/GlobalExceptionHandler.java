@@ -6,17 +6,28 @@ import jakarta.validation.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.ErrorResponseException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Clock;
@@ -95,8 +106,26 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy tài nguyên", List.of());
     }
 
+    @ExceptionHandler({
+            ErrorResponseException.class,
+            HttpRequestMethodNotSupportedException.class,
+            HttpMediaTypeNotSupportedException.class,
+            HttpMediaTypeNotAcceptableException.class,
+            ServletRequestBindingException.class,
+            MissingServletRequestPartException.class,
+            NoHandlerFoundException.class,
+            AsyncRequestTimeoutException.class,
+            MaxUploadSizeExceededException.class
+    })
+    public ResponseEntity<ApiError> handleErrorResponse(Exception ex) {
+        return respondErrorResponse((ErrorResponse) ex, ex);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        if (ex instanceof ErrorResponse errorResponse) {
+            return respondErrorResponse(errorResponse, ex);
+        }
         log.error("Unhandled exception", ex);
         return build(
                 HttpStatus.INTERNAL_SERVER_ERROR,
@@ -106,7 +135,13 @@ public class GlobalExceptionHandler {
         );
     }
 
-    private ResponseEntity<ApiError> build(HttpStatus status, String code, String message, List<FieldErrorItem> errors) {
+    private ResponseEntity<ApiError> respondErrorResponse(ErrorResponse errorResponse, Exception ex) {
+        HttpStatusCode status = errorResponse.getStatusCode();
+        log.warn("Framework error ({}): {}", status.value(), ex.getMessage());
+        return build(status, "VALIDATION_ERROR", "Dữ liệu không hợp lệ", List.of());
+    }
+
+    private ResponseEntity<ApiError> build(HttpStatusCode status, String code, String message, List<FieldErrorItem> errors) {
         ApiError body = new ApiError(
                 code,
                 message,
