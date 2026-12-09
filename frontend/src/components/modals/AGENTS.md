@@ -1,0 +1,55 @@
+# src/components/modals/ — modal primitives
+
+Parent rules: [../AGENTS.md](../AGENTS.md).
+
+Compose these instead of building Chakra `Modal` markup in pages.
+
+## `BaseModal.js`
+
+Shared shell.
+
+- Props: `isOpen`, `onClose`, `title`, `size` (default `5xl`), `footer`,
+  `formProps`, `showCloseButton`, `isCloseButtonDisabled`, `children`.
+- If `footer` is provided, it renders a `ModalFooter`; if `formProps` is
+  provided, body + footer are wrapped in `<form {...formProps}>`.
+- Used by every form/detail modal.
+
+## `ConfirmModal.js`
+
+Generic confirmation dialog built on `BaseModal`.
+
+- Props: `title`, `message` (fallback body), `children` (custom body such as a
+  status `Select`), `confirmLabel`, `cancelLabel`, `onConfirm`, `isConfirming`,
+  `confirmProps`, `cancelProps`.
+- Used for batch activate/delete/notify, status updates, and payment
+  verification.
+
+## `FilterModal.js`
+
+Config-driven filter form shared by the user/apartment/bill screens.
+
+- Field config: `{ name, label, column: 0|1, type?, placeholder?, options?,
+  defaultValue? }`. With `options` it renders `FormSelect`, otherwise
+  `FormInput`.
+- `pipeFields` — comma-separated input values converted to pipe-separated
+  (`a,b` → `a|b`).
+- `valueMap` — optional per-field transform before sending.
+- `filterLogicColumn`/`errorColumn` place the AND/OR control and error block.
+- On submit it drops empty/`None` values, shows a 300 ms fake progress state,
+  then calls `onFilterSuccess(filterParams)` and closes. **It does not call the
+  API**; the parent page/query does. The `endpoint`/`noResults*`/`logLabel`
+  props passed by callers are currently ignored.
+
+## `PaginatedTableModal.js`
+
+Read-only paginated table modal used by profile list modals.
+
+- Column config: `{ key, label, sortable?, sortValue?, render? }`.
+- Client-side sort, 5 rows per page by default, Previous/Next/page buttons,
+  `emptyText` fallback. No data fetching.
+
+## Rules
+
+- Keep form state and submit handlers in the caller.
+- Surface errors with `FormErrors` inside the modal body.
+- Add new shells here only if they are genuinely reusable.
