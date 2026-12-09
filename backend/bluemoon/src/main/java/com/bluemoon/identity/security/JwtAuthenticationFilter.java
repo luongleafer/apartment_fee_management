@@ -1,0 +1,117 @@
+package com.bluemoon.identity.security;
+
+import com.bluemoon.common.exception.ApiErrorWriter;
+import com.bluemoon.common.security.CurrentUser;
+import com.bluemoon.identity.entity.AccountStatus;
+import com.bluemoon.identity.entity.UserAccount;
+import com.bluemoon.identity.repository.UserAccountRepository;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    private final JwtService jwtService;
+    private final UserAccountRepository userAccountRepository;
+    private final ApiErrorWriter apiErrorWriter;
+
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserAccountRepository userAccountRepository,
+            ApiErrorWriter apiErrorWriter
+    ) {
+        this.jwtService = jwtService;
+        this.userAccountRepository = userAccountRepository;
+        this.apiErrorWriter = apiErrorWriter;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "POST".equalsIgnoreCase(request.getMethod())
+                && "/api/auth/login".equals(requestPath(request));
+    }
+
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain
+    ) throws ServletException, IOException {
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        String token = authHeader.substring(BEARER_PREFIX.length()).trim();
+        Optional<Long> userIdOpt = jwtService.parseUserId(token);
+        if (userIdOpt.isEmpty()) {
+            apiErrorWriter.write(
+                    response,
+                    HttpStatus.UNAUTHORIZED,
+                    "UNAUTHORIZED",
+                    "Phiên đăng nhập không hợp lệ hoặc đã hết hạn"
+            );
+            return;
+        }
+
+        Optional<UserAccount> accountOpt = userAccountRepository.findById(userIdOpt.get());
+        if (accountOpt.isEmpty()) {
+            apiErrorWriter.write(
+                    response,
+                    HttpStatus.UNAUTHORIZED,
+                    "UNAUTHORIZED",
+                    "Phiên đăng nhập không hợp lệ hoặc đã hết hạn"
+            );
+            return;
+        }
+
+        UserAccount account = accountOpt.get();
+        if (account.getStatus() == AccountStatus.LOCKED) {
+            apiErrorWriter.write(
+                    response,
+                    HttpStatus.UNAUTHORIZED,
+                    "ACCOUNT_LOCKED",
+                    "Tài khoản đã bị khóa"
+            );
+            return;
+        }
+
+        CurrentUser principal = new CurrentUser(
+                account.getId(),
+                account.getUsername(),
+                account.getRole().name(),
+                account.isMustChangePassword()
+        );
+        List<SimpleGrantedAuthority> authorities = List.of(
+                new SimpleGrantedAuthority("ROLE_" + account.getRole().name())
+        );
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(principal, null, authorities);
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        filterChain.doFilter(request, response);
+    }
+
+    private static String requestPath(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
+            return uri.substring(contextPath.length());
+        }
+        return uri;
+    }
+}

@@ -2,6 +2,8 @@ package com.bluemoon.support;
 
 import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.NotFoundException;
+import com.bluemoon.common.security.CurrentUser;
+import com.bluemoon.common.security.SecurityUtils;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -43,5 +45,17 @@ public class TestProbeController {
     @PreAuthorize("permitAll()")
     public ProbeBody validate(@Valid @RequestBody ProbeBody body) {
         return body;
+    }
+
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public CurrentUser me() {
+        return SecurityUtils.currentUser();
+    }
+
+    @GetMapping("/admin-only")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String adminOnly() {
+        return "ok";
     }
 }
