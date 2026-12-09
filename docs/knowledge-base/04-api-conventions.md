@@ -132,7 +132,7 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 
 Module có thể thêm `code` riêng (vd `PERIOD_ALREADY_PUBLISHED`), ghi trong file module.
 
-Các lỗi tầng framework Spring MVC (như `405`, `415`, `406`, `503`) giữ nguyên HTTP status code gốc và ánh xạ về cùng dạng body lỗi: `404` → `NOT_FOUND`, các lỗi `4xx` khác → `VALIDATION_ERROR`, `5xx` → `INTERNAL_ERROR`.
+Các lỗi tầng framework Spring MVC, firewall bảo mật và lỗi servlet (như `400`, `405`, `415`, `406`, `503`) giữ nguyên HTTP status code gốc và ánh xạ về cùng dạng body lỗi (kể cả khi header `Accept` không phải `application/json`): `404` → `NOT_FOUND`, các lỗi `4xx` khác → `VALIDATION_ERROR`, `5xx` → `INTERNAL_ERROR`.
 
 ## Trạng thái endpoint
 

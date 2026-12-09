@@ -1,5 +1,6 @@
 package com.bluemoon.common.exception;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
@@ -30,6 +31,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -42,9 +44,11 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final Clock clock;
+    private final ApiErrorWriter apiErrorWriter;
 
-    public GlobalExceptionHandler(Clock clock) {
+    public GlobalExceptionHandler(Clock clock, ApiErrorWriter apiErrorWriter) {
         this.clock = clock;
+        this.apiErrorWriter = apiErrorWriter;
     }
 
     @ExceptionHandler(ApiException.class)
@@ -106,11 +110,19 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy tài nguyên", List.of());
     }
 
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public void handleNotAcceptable(
+            HttpMediaTypeNotAcceptableException ex,
+            HttpServletResponse response
+    ) throws IOException {
+        log.warn("Framework error (406): {}", ex.getMessage());
+        apiErrorWriter.write(response, HttpStatus.NOT_ACCEPTABLE, "VALIDATION_ERROR", "Dữ liệu không hợp lệ");
+    }
+
     @ExceptionHandler({
             ErrorResponseException.class,
             HttpRequestMethodNotSupportedException.class,
             HttpMediaTypeNotSupportedException.class,
-            HttpMediaTypeNotAcceptableException.class,
             ServletRequestBindingException.class,
             MissingServletRequestPartException.class,
             NoHandlerFoundException.class,
