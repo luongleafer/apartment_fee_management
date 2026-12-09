@@ -41,8 +41,7 @@ Local config: copy `backend/bluemoon/src/main/resources/application-local.proper
 to `application-local.properties` (git-ignored) and fill in the DB password, JWT secret,
 and initial admin password (`app.admin.init-password`, required when the DB has no ADMIN).
 
-> Note: `npm ci` fails because `frontend/package-lock.json` is not committed yet (use `npm install`).
-> Remove this note once `package-lock.json` is committed.
+> Note: `npm ci` currently fails because `frontend/package-lock.json` is out of sync with `package.json` (missing `yaml@2.9.1`); use `npm install` meanwhile, and remove this note once the lock file is fixed.
 
 ## Definition of done
 
