@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
@@ -134,7 +136,8 @@ class AuthControllerTest {
                         .content("{\"username\":\"\",\"password\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("username", "password")));
+                .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("username", "password")))
+                .andExpect(jsonPath("$.errors[*].message", everyItem(is("Không được để trống"))));
     }
 
     @Test

@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -149,25 +150,36 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> respondErrorResponse(ErrorResponse errorResponse, Exception ex) {
         HttpStatusCode status = errorResponse.getStatusCode();
+        HttpHeaders headers = errorResponse.getHeaders();
         if (status.is5xxServerError()) {
             log.error("Framework server error ({})", status.value(), ex);
-            return build(status, "INTERNAL_ERROR", "Đã có lỗi xảy ra, vui lòng thử lại sau", List.of());
+            return build(status, headers, "INTERNAL_ERROR", "Đã có lỗi xảy ra, vui lòng thử lại sau", List.of());
         }
         log.warn("Framework error ({}): {}", status.value(), ex.getMessage());
         if (status.value() == HttpStatus.NOT_FOUND.value()) {
-            return build(status, "NOT_FOUND", "Không tìm thấy tài nguyên", List.of());
+            return build(status, headers, "NOT_FOUND", "Không tìm thấy tài nguyên", List.of());
         }
-        return build(status, "VALIDATION_ERROR", "Dữ liệu không hợp lệ", List.of());
+        return build(status, headers, "VALIDATION_ERROR", "Dữ liệu không hợp lệ", List.of());
     }
 
     private ResponseEntity<ApiError> build(HttpStatusCode status, String code, String message, List<FieldErrorItem> errors) {
+        return build(status, HttpHeaders.EMPTY, code, message, errors);
+    }
+
+    private ResponseEntity<ApiError> build(
+            HttpStatusCode status,
+            HttpHeaders headers,
+            String code,
+            String message,
+            List<FieldErrorItem> errors
+    ) {
         ApiError body = new ApiError(
                 code,
                 message,
                 errors,
                 LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
         );
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).headers(headers).body(body);
     }
 
     private FieldErrorItem toFieldErrorItem(FieldError error) {
