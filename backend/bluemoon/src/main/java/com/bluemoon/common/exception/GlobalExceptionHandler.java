@@ -137,7 +137,14 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> respondErrorResponse(ErrorResponse errorResponse, Exception ex) {
         HttpStatusCode status = errorResponse.getStatusCode();
+        if (status.is5xxServerError()) {
+            log.error("Framework server error ({})", status.value(), ex);
+            return build(status, "INTERNAL_ERROR", "Đã có lỗi xảy ra, vui lòng thử lại sau", List.of());
+        }
         log.warn("Framework error ({}): {}", status.value(), ex.getMessage());
+        if (status.value() == HttpStatus.NOT_FOUND.value()) {
+            return build(status, "NOT_FOUND", "Không tìm thấy tài nguyên", List.of());
+        }
         return build(status, "VALIDATION_ERROR", "Dữ liệu không hợp lệ", List.of());
     }
 

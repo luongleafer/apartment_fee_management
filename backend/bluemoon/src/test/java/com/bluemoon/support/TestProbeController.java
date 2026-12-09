@@ -8,7 +8,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -57,5 +59,17 @@ public class TestProbeController {
     @PreAuthorize("hasRole('ADMIN')")
     public String adminOnly() {
         return "ok";
+    }
+
+    @GetMapping("/service-unavailable")
+    @PreAuthorize("permitAll()")
+    public void serviceUnavailable() {
+        throw new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @GetMapping("/framework-not-found")
+    @PreAuthorize("permitAll()")
+    public void frameworkNotFound() {
+        throw new ErrorResponseException(HttpStatus.NOT_FOUND);
     }
 }

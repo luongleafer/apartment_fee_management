@@ -127,4 +127,24 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors", hasSize(0)))
                 .andExpect(jsonPath("$.status").doesNotExist());
     }
+
+    @Test
+    void serviceUnavailableErrorResponseReturns503InternalError() throws Exception {
+        mockMvc.perform(get("/api/test/service-unavailable"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.message").value("Đã có lỗi xảy ra, vui lòng thử lại sau"))
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void notFoundErrorResponseReturns404NotFound() throws Exception {
+        mockMvc.perform(get("/api/test/framework-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy tài nguyên"))
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
 }
