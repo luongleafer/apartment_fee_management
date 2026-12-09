@@ -1,2 +1,4 @@
 # Ignored files put here
 backend/**/target/
+
+.idea/
