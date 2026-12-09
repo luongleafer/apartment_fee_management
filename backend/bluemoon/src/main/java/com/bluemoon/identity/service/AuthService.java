@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -28,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final Clock clock;
+    private final String dummyPasswordHash;
 
     public AuthService(
             UserAccountRepository userAccountRepository,
@@ -39,6 +41,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.clock = clock;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -47,8 +50,11 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", BAD_CREDENTIALS_MESSAGE);
         }
 
-        UserAccount account = userAccountRepository.findByUsername(request.username())
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", BAD_CREDENTIALS_MESSAGE));
+        UserAccount account = userAccountRepository.findByUsername(request.username()).orElse(null);
+        if (account == null) {
+            passwordEncoder.matches(request.password(), dummyPasswordHash);
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", BAD_CREDENTIALS_MESSAGE);
+        }
 
         if (!passwordEncoder.matches(request.password(), account.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", BAD_CREDENTIALS_MESSAGE);
