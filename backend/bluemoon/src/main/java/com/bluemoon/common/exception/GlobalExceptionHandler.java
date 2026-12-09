@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -179,7 +180,10 @@ public class GlobalExceptionHandler {
                 errors,
                 LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
         );
-        return ResponseEntity.status(status).headers(headers).body(body);
+        return ResponseEntity.status(status)
+                .headers(headers)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
     }
 
     private FieldErrorItem toFieldErrorItem(FieldError error) {

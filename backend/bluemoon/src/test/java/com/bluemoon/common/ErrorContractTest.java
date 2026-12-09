@@ -18,6 +18,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -97,19 +99,135 @@ class ErrorContractTest {
         HttpResponse<String> response = sendRawGet("/api/me", token, "text/plain");
 
         assertEquals(406, response.statusCode());
+        assertJsonContentType(response);
         JsonNode json = objectMapper.readTree(response.body());
         assertEquals("VALIDATION_ERROR", json.get("code").asText());
         assertEquals("Dữ liệu không hợp lệ", json.get("message").asText());
         assertFalse(json.has("status"));
     }
 
+    @Test
+    void apiExceptionsUnderTextPlainAcceptReturnRealStatusAndJson() throws Exception {
+        UserAccount staff = testUsers.create("b1_api_ex", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(staff);
+
+        HttpResponse<String> notFound = sendRawGet("/api/test/not-found", token, "text/plain");
+        assertEquals(404, notFound.statusCode());
+        assertJsonContentType(notFound);
+        JsonNode notFoundJson = objectMapper.readTree(notFound.body());
+        assertEquals("NOT_FOUND", notFoundJson.get("code").asText());
+        assertEquals("Không tìm thấy căn hộ", notFoundJson.get("message").asText());
+        assertTrue(notFoundJson.get("errors").isArray() && notFoundJson.get("errors").isEmpty());
+        assertFalse(notFoundJson.has("status"));
+
+        HttpResponse<String> businessRule = sendRawGet("/api/test/business-rule", token, "text/plain");
+        assertEquals(422, businessRule.statusCode());
+        assertJsonContentType(businessRule);
+        JsonNode businessRuleJson = objectMapper.readTree(businessRule.body());
+        assertEquals("OVERPAYMENT", businessRuleJson.get("code").asText());
+        assertEquals("Nộp vượt số còn nợ", businessRuleJson.get("message").asText());
+        assertFalse(businessRuleJson.has("status"));
+
+        HttpResponse<String> unauthorized = sendRawGet("/api/test/bad-credentials", token, "text/plain");
+        assertEquals(401, unauthorized.statusCode());
+        assertJsonContentType(unauthorized);
+        JsonNode unauthorizedJson = objectMapper.readTree(unauthorized.body());
+        assertEquals("BAD_CREDENTIALS", unauthorizedJson.get("code").asText());
+        assertEquals("Sai tên đăng nhập hoặc mật khẩu", unauthorizedJson.get("message").asText());
+        assertFalse(unauthorizedJson.has("status"));
+
+        HttpResponse<String> conflict = sendRawGet("/api/test/conflict-default", token, "text/plain");
+        assertEquals(409, conflict.statusCode());
+        assertJsonContentType(conflict);
+        JsonNode conflictJson = objectMapper.readTree(conflict.body());
+        assertEquals("CONFLICT", conflictJson.get("code").asText());
+        assertEquals("Tên đăng nhập đã tồn tại", conflictJson.get("message").asText());
+        assertFalse(conflictJson.has("status"));
+    }
+
+    @Test
+    void validationErrorUnderTextPlainAcceptPreservesFieldErrorsAndJson() throws Exception {
+        UserAccount staff = testUsers.create("b1_val", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(staff);
+
+        HttpResponse<String> response = sendRawRequest(
+                "POST",
+                "/api/test/validate",
+                token,
+                "text/plain",
+                "{\"name\":\"\",\"qty\":0}"
+        );
+
+        assertEquals(400, response.statusCode());
+        assertJsonContentType(response);
+        JsonNode json = objectMapper.readTree(response.body());
+        assertEquals("VALIDATION_ERROR", json.get("code").asText());
+        assertEquals("Dữ liệu không hợp lệ", json.get("message").asText());
+        assertFalse(json.has("status"));
+        Set<String> fields = new HashSet<>();
+        for (JsonNode item : json.get("errors")) {
+            fields.add(item.get("field").asText());
+        }
+        assertEquals(Set.of("name", "qty"), fields);
+    }
+
+    @Test
+    void framework405And404UnderTextPlainAcceptReturnJsonAndHeaders() throws Exception {
+        UserAccount staff = testUsers.create("b1_fw", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(staff);
+
+        HttpResponse<String> methodNotAllowed = sendRawRequest("DELETE", "/api/me", token, "text/plain", null);
+        assertEquals(405, methodNotAllowed.statusCode());
+        assertJsonContentType(methodNotAllowed);
+        String allow = methodNotAllowed.headers().firstValue("Allow").orElse("");
+        assertTrue(allow.contains("GET"), "Expected Allow header containing GET, got: " + allow);
+        JsonNode mnaJson = objectMapper.readTree(methodNotAllowed.body());
+        assertEquals("VALIDATION_ERROR", mnaJson.get("code").asText());
+        assertEquals("Dữ liệu không hợp lệ", mnaJson.get("message").asText());
+        assertFalse(mnaJson.has("status"));
+
+        HttpResponse<String> missingRoute = sendRawGet("/api/does-not-exist", token, "text/plain");
+        assertEquals(404, missingRoute.statusCode());
+        assertJsonContentType(missingRoute);
+        JsonNode missingJson = objectMapper.readTree(missingRoute.body());
+        assertEquals("NOT_FOUND", missingJson.get("code").asText());
+        assertEquals("Không tìm thấy tài nguyên", missingJson.get("message").asText());
+        assertFalse(missingJson.has("status"));
+    }
+
+    private void assertJsonContentType(HttpResponse<String> response) {
+        String contentType = response.headers().firstValue("Content-Type").orElse("");
+        assertTrue(
+                contentType.toLowerCase().startsWith("application/json"),
+                "Expected application/json Content-Type, got: " + contentType
+        );
+    }
+
     private HttpResponse<String> sendRawGet(String rawPath, String token, String accept) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + port + rawPath))
-                .header("Authorization", "Bearer " + token)
-                .header("Accept", accept)
-                .GET()
-                .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        return sendRawRequest("GET", rawPath, token, accept, null);
+    }
+
+    private HttpResponse<String> sendRawRequest(
+            String method,
+            String rawPath,
+            String token,
+            String accept,
+            String jsonBody
+    ) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + rawPath));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        if (accept != null) {
+            builder.header("Accept", accept);
+        }
+        if (jsonBody != null) {
+            builder.header("Content-Type", "application/json");
+            builder.method(method, HttpRequest.BodyPublishers.ofString(jsonBody));
+        } else {
+            builder.method(method, HttpRequest.BodyPublishers.noBody());
+        }
+        return httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 }

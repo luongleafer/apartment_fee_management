@@ -1,5 +1,6 @@
 package com.bluemoon.support;
 
+import com.bluemoon.common.exception.ApiException;
 import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
@@ -85,6 +86,12 @@ public class TestProbeController {
     @PreAuthorize("permitAll()")
     public void conflictCustom() {
         throw new ConflictException("PERIOD_ALREADY_PUBLISHED", "Đợt thu đã phát hành");
+    }
+
+    @GetMapping("/bad-credentials")
+    @PreAuthorize("permitAll()")
+    public void badCredentials() {
+        throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Sai tên đăng nhập hoặc mật khẩu");
     }
 
     @GetMapping("/param")
