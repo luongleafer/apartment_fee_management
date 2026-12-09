@@ -6,6 +6,7 @@ import com.bluemoon.identity.dto.MeResponse;
 import com.bluemoon.identity.service.AccountService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/me")
+@RequestMapping(value = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)
 public class MeController {
 
     private final AccountService accountService;

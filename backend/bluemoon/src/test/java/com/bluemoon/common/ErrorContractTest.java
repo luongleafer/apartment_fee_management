@@ -23,6 +23,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -193,6 +194,145 @@ class ErrorContractTest {
         assertEquals("NOT_FOUND", missingJson.get("code").asText());
         assertEquals("Không tìm thấy tài nguyên", missingJson.get("message").asText());
         assertFalse(missingJson.has("status"));
+    }
+
+    @Test
+    void identityControllersRejectNonJsonAcceptBeforeRunning() throws Exception {
+        UserAccount user = testUsers.create("b3_login", Role.STAFF, AccountStatus.ACTIVE, true);
+        String token = testUsers.tokenFor(user);
+
+        HttpResponse<String> validLogin = sendRawRequest(
+                "POST",
+                "/api/auth/login",
+                null,
+                "text/plain",
+                "{\"username\":\"b3_login\",\"password\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"
+        );
+        assertEquals(406, validLogin.statusCode());
+        assertJsonContentType(validLogin);
+        JsonNode validLoginJson = objectMapper.readTree(validLogin.body());
+        assertEquals("VALIDATION_ERROR", validLoginJson.get("code").asText());
+        assertEquals("Dữ liệu không hợp lệ", validLoginJson.get("message").asText());
+        assertFalse(validLoginJson.has("status"));
+        assertNull(userAccountRepository.findById(user.getId()).orElseThrow().getLastLoginAt());
+
+        HttpResponse<String> wrongPassword = sendRawRequest(
+                "POST",
+                "/api/auth/login",
+                null,
+                "text/plain",
+                "{\"username\":\"b3_login\",\"password\":\"WrongPass9\"}"
+        );
+        assertEquals(406, wrongPassword.statusCode());
+        assertJsonContentType(wrongPassword);
+        assertEquals("VALIDATION_ERROR", objectMapper.readTree(wrongPassword.body()).get("code").asText());
+
+        HttpResponse<String> blankLogin = sendRawRequest(
+                "POST",
+                "/api/auth/login",
+                null,
+                "text/plain",
+                "{\"username\":\"\",\"password\":\"\"}"
+        );
+        assertEquals(406, blankLogin.statusCode());
+        assertJsonContentType(blankLogin);
+        assertEquals("VALIDATION_ERROR", objectMapper.readTree(blankLogin.body()).get("code").asText());
+
+        HttpResponse<String> changePwValid = sendRawRequest(
+                "PUT",
+                "/api/me/password",
+                token,
+                "text/plain",
+                "{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"BrandNew1\"}"
+        );
+        assertEquals(406, changePwValid.statusCode());
+        assertJsonContentType(changePwValid);
+        assertEquals("VALIDATION_ERROR", objectMapper.readTree(changePwValid.body()).get("code").asText());
+        assertTrue(userAccountRepository.findById(user.getId()).orElseThrow().isMustChangePassword());
+
+        HttpResponse<String> changePwWrong = sendRawRequest(
+                "PUT",
+                "/api/me/password",
+                token,
+                "text/plain",
+                "{\"currentPassword\":\"Wrong123\",\"newPassword\":\"BrandNew1\"}"
+        );
+        assertEquals(406, changePwWrong.statusCode());
+        assertJsonContentType(changePwWrong);
+        assertEquals("VALIDATION_ERROR", objectMapper.readTree(changePwWrong.body()).get("code").asText());
+    }
+
+    @Test
+    void identityControllersStillWorkForNormalAcceptHeaders() throws Exception {
+        UserAccount user = testUsers.create("b3_normal", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(user);
+
+        for (String accept : new String[]{"*/*", "application/json"}) {
+            HttpResponse<String> loginOk = sendRawRequest(
+                    "POST",
+                    "/api/auth/login",
+                    null,
+                    accept,
+                    "{\"username\":\"b3_normal\",\"password\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"
+            );
+            assertEquals(200, loginOk.statusCode());
+            assertJsonContentType(loginOk);
+            assertFalse(objectMapper.readTree(loginOk.body()).get("token").asText().isEmpty());
+        }
+
+        HttpResponse<String> wrongPw = sendRawRequest(
+                "POST",
+                "/api/auth/login",
+                null,
+                "application/json",
+                "{\"username\":\"b3_normal\",\"password\":\"WrongPass9\"}"
+        );
+        assertEquals(401, wrongPw.statusCode());
+        assertEquals("BAD_CREDENTIALS", objectMapper.readTree(wrongPw.body()).get("code").asText());
+
+        HttpResponse<String> blankLogin = sendRawRequest(
+                "POST",
+                "/api/auth/login",
+                null,
+                "application/json",
+                "{\"username\":\"\",\"password\":\"\"}"
+        );
+        assertEquals(400, blankLogin.statusCode());
+        Set<String> fields = new HashSet<>();
+        for (JsonNode item : objectMapper.readTree(blankLogin.body()).get("errors")) {
+            fields.add(item.get("field").asText());
+        }
+        assertEquals(Set.of("username", "password"), fields);
+
+        HttpResponse<String> wrongCurrent = sendRawRequest(
+                "PUT",
+                "/api/me/password",
+                token,
+                "application/json",
+                "{\"currentPassword\":\"Wrong123\",\"newPassword\":\"NewPass123\"}"
+        );
+        assertEquals(422, wrongCurrent.statusCode());
+        assertEquals("WRONG_CURRENT_PASSWORD", objectMapper.readTree(wrongCurrent.body()).get("code").asText());
+
+        HttpResponse<String> changePwWildcard = sendRawRequest(
+                "PUT",
+                "/api/me/password",
+                token,
+                "*/*",
+                "{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"NewPass123\"}"
+        );
+        assertEquals(204, changePwWildcard.statusCode());
+        assertTrue(changePwWildcard.body().isEmpty());
+
+        HttpResponse<String> changePwJson = sendRawRequest(
+                "PUT",
+                "/api/me/password",
+                token,
+                "application/json",
+                "{\"currentPassword\":\"NewPass123\",\"newPassword\":\"NewPass456\"}"
+        );
+        assertEquals(204, changePwJson.statusCode());
+        assertTrue(changePwJson.body().isEmpty());
     }
 
     private void assertJsonContentType(HttpResponse<String> response) {

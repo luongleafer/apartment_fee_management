@@ -134,6 +134,8 @@ Module có thể thêm `code` riêng (vd `PERIOD_ALREADY_PUBLISHED`), ghi trong 
 
 Các lỗi tầng framework Spring MVC, firewall bảo mật và lỗi servlet (như `400`, `405`, `415`, `406`, `503`) giữ nguyên HTTP status code gốc và ánh xạ về cùng dạng body lỗi (kể cả khi header `Accept` không phải `application/json`): `404` → `NOT_FOUND`, các lỗi `4xx` khác → `VALIDATION_ERROR`, `5xx` → `INTERNAL_ERROR`.
 
+Mọi response lỗi luôn trả `Content-Type: application/json` bất kể header `Accept`; các endpoint JSON từ chối `Accept` không tương thích bằng `406` trước khi validate hoặc xử lý nghiệp vụ.
+
 ## Trạng thái endpoint
 
 Bảng endpoint trong file module có cột trạng thái:
