@@ -31,6 +31,7 @@ import {
   AlertDescription,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
+import { formatVnd } from 'utils/formatters';
 import { MdSave, MdRefresh, MdSearch } from 'react-icons/md';
 
 const BatchBillCreation = () => {
@@ -303,9 +304,7 @@ const BatchBillCreation = () => {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'VND' }).format(amount);
-  };
+  const formatCurrency = (amount) => formatVnd(amount);
 
   // Find fee unit price based on selected bill type
   const getFeeUnitPrice = () => {
