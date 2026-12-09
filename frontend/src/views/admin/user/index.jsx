@@ -1,53 +1,12 @@
-import { Box, SimpleGrid, Button, useDisclosure } from "@chakra-ui/react";
+import { Box, SimpleGrid } from "@chakra-ui/react";
+import { useState } from "react";
 import UserTable from "./UserTable";
-import UserFilterModal from "./FilterModal"; // Import modal filter
-import { useEffect, useState, useCallback, useRef } from "react";
-import axios from "axios";
 import { columnsDataColumns } from "./ColumnsData";
-
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+import { useUsersQuery } from "hooks/admin/useAdminUsers";
 
 export default function Settings() {
-  const [tableComplaintData, setTableComplaintData] = useState([]);
-  const pollingIntervalRef = useRef(null);
-  const { isOpen: isFilterOpen, onOpen: onFilterOpen, onClose: onFilterClose } = useDisclosure();
-
-  const fetchComplaintData = useCallback(async () => {
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        console.error("Token not found");
-        return;
-      }
-
-      const response = await axios.get(`${API_BASE_URL}/api/admin/users`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      console.log("response = ", response)
-
-      setTableComplaintData(response.data.data || response.data);
-    } catch (error) {
-      console.error("Error fetching apartments:", error);
-    }
-  }, []);
-
-  const handleFilterSuccess = (newData) => {
-    setTableComplaintData(newData);
-  };
-
-  useEffect(() => {
-    fetchComplaintData();
-
-    pollingIntervalRef.current = setInterval(() => {
-      fetchComplaintData();
-    }, 1000000);
-
-    return () => {
-      clearInterval(pollingIntervalRef.current);
-    };
-  }, [fetchComplaintData]);
+  const [filters, setFilters] = useState({});
+  const { data = [], isLoading } = useUsersQuery(filters);
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
@@ -58,15 +17,11 @@ export default function Settings() {
       >
         <UserTable
           columnsConfig={columnsDataColumns}
-          tableData={tableComplaintData}
-          refreshData={fetchComplaintData}
+          tableData={data}
+          queryLoading={isLoading}
+          onFilterChange={setFilters}
         />
       </SimpleGrid>
-      <UserFilterModal
-        isOpen={isFilterOpen}
-        onClose={onFilterClose}
-        onFilterSuccess={handleFilterSuccess}
-      />
     </Box>
   );
 }

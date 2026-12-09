@@ -1,8 +1,8 @@
 // Chakra imports
 import { Portal, Box, useDisclosure } from '@chakra-ui/react';
-import Footer from 'components/footer/FooterAdmin.js';
+import Footer from 'components/footer/Footer.js';
 // Layout components
-import Navbar from 'components/navbar/NavbarAdmin.js';
+import Navbar from 'components/navbar/Navbar.js';
 import Sidebar from 'components/sidebar/Sidebar.js';
 import { SidebarContext } from 'contexts/SidebarContext';
 import React, { useState } from 'react';
@@ -15,11 +15,8 @@ export default function Dashboard(props) {
   const [fixed] = useState(false);
   const [toggleSidebar, setToggleSidebar] = useState(false);
   // functions for changing the states from components
-  const getRoute = () => {
-    return window.location.pathname !== '/admin/full-screen-maps';
-  };
   const getActiveRoute = (routes) => {
-    let activeRoute = 'Default Brand Text';
+    let activeRoute = 'Dashboard';
     for (let i = 0; i < routes.length; i++) {
       if (routes[i].collapse) {
         let collapseActiveRoute = getActiveRoute(routes[i].items);
@@ -95,10 +92,7 @@ export default function Dashboard(props) {
       return route.collapse ? getRoutes(route.items) : [];
     });
   };
-  document.documentElement.dir = 'ltr';
   const { onOpen } = useDisclosure();
-  document.documentElement.dir = 'ltr';
-  console.log("admin Routes:", adminRoutes);
   return (
     <Box>
       <Box>
@@ -127,7 +121,7 @@ export default function Dashboard(props) {
               <Box>
                 <Navbar
                   onOpen={onOpen}
-                  logoText={'Horizon UI Dashboard PRO'}
+                  logoText={'BlueMoon Dashboard'}
                   brandText={getActiveRoute(adminRoutes)}
                   secondary={getActiveNavbar(adminRoutes)}
                   message={getActiveNavbarText(adminRoutes)}
@@ -137,23 +131,21 @@ export default function Dashboard(props) {
               </Box>
             </Portal>
 
-            {getRoute() ? (
-              <Box
-                mx="auto"
-                p={{ base: '20px', md: '30px' }}
-                pe="20px"
-                minH="100vh"
-                pt="50px"
-              >
-                <Routes>
-                  {getRoutes(adminRoutes)}
-                  <Route
-                    path="/"
-                    element={<Navigate to="/admin/default" replace />}
-                  />
-                </Routes>
-              </Box>
-            ) : null}
+            <Box
+              mx="auto"
+              p={{ base: '20px', md: '30px' }}
+              pe="20px"
+              minH="100vh"
+              pt="50px"
+            >
+              <Routes>
+                {getRoutes(adminRoutes)}
+                <Route
+                  path="/"
+                  element={<Navigate to="/admin/dashboard" replace />}
+                />
+              </Routes>
+            </Box>
             <Box>
               <Footer />
             </Box>

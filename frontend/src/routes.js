@@ -1,47 +1,30 @@
 import React from 'react';
 import { Icon } from '@chakra-ui/react';
 import {
-  MdBarChart,
   MdPerson,
   MdLock,
-  MdOutlineShoppingCart,
-  MdFeedback,
   MdHome,
   MdPayment,
-  MdLocalParking,
-  MdAttachMoney,
   MdReceiptLong,
-  MdWaterDrop,
-  MdElectricalServices,
-  MdLibraryBooks,
-  MdSell,
   MdPeople,
-  MdNotifications,
-  MdExplore,
   MdLocationCity,
 } from 'react-icons/md';
 
 // Admin, user Imports
-import Profile from 'views/admin/profile';
-import UserProfile from 'views/user/profile';
+import Profile from 'views/common/Profile';
 import Bill from "views/admin/bill";
 import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
-import SignUpCentered from 'views/auth/signUp';
-import VerifySignUpCentered from 'views/auth/verify';
-import ForgotSignUpCentered from 'views/auth/forgotPassword';
-import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
-import UserHomePage from 'views/user/homepage';
-import AdminHomePage from 'views/admin/homepage';
+import HomePage from 'views/common/HomePage';
 // Admin routes
 export const adminRoutes = [
   {
     name: 'Admin Main Dashboard',
     layout: '/admin',
-    path: '/data-tables',
+    path: '/dashboard',
     icon: (
       <Icon
         as={MdLocationCity}
@@ -50,7 +33,7 @@ export const adminRoutes = [
         color="inherit"
       />
     ),
-    component: <AdminHomePage />,
+    component: <HomePage />,
     secondary: true,
   },
   {
@@ -58,7 +41,7 @@ export const adminRoutes = [
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile />,
+    component: <Profile job="You are admin" />,
   },
   {
     name: 'Apartment Management',
@@ -90,14 +73,14 @@ export const userRoutes = [
     layout: '/user',
     path: '/profile-user',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <UserProfile />,
+    component: <Profile job="Your are User" />,
   },
   {
     name: 'User Homepage',
     layout: '/user',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <UserHomePage />,
+    component: <HomePage />,
   },
   {
     name: 'Bill Payment Service',
@@ -116,26 +99,6 @@ export const authRoutes = [
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,
     component: <SignInCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/sign-up',
-    component: <SignUpCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/verify',
-    component: <VerifySignUpCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/forgot-password',
-    component: <ForgotSignUpCentered />,
-  },
-  {
-    layout: '/auth',
-    path: '/verify-forgot-password',
-    component: <VerifyForgotSignUpCentered />,
   },
 ];
 

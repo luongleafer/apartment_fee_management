@@ -27,7 +27,6 @@ import { IoMenuOutline } from "react-icons/io5";
 
 function Sidebar(props) {
   const { routes } = props;
-  console.log("Sidebar received routes: ", routes);
 
   let variantChange = "0.2s linear";
   let shadow = useColorModeValue(
@@ -90,7 +89,7 @@ export function SidebarResponsive(props) {
       <Drawer
         isOpen={isOpen}
         onClose={onClose}
-        placement={document.documentElement.dir === "rtl" ? "right" : "left"}
+        placement='left'
         finalFocusRef={btnRef}>
         <DrawerOverlay />
         <DrawerContent w='285px' maxW='285px' bg={sidebarBackgroundColor}>

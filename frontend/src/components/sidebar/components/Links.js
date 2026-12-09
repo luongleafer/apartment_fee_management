@@ -49,8 +49,7 @@ export function SidebarLinks(props) {
       } else if (
         (route.layout === "/admin" ||
         route.layout === "/auth" ||
-        route.layout === "/user" ||
-        route.layout === "/rtl")&&
+        route.layout === "/user")&&
         route.icon // Only display routes that have an icon
       ) {
         return (

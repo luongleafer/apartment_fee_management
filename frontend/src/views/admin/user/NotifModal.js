@@ -1,12 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalFooter,
-  ModalBody,
-  ModalCloseButton,
   Button,
   FormControl,
   FormLabel,
@@ -21,9 +14,9 @@ import {
   Image,
 } from '@chakra-ui/react';
 import { CheckIcon } from '@chakra-ui/icons';
-import axios from 'axios';
-
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080';
+import api from 'services/apiConfig';
+import ActionButton from 'components/buttons/ActionButton';
+import BaseModal from 'components/modals/BaseModal';
 
 const NotificationModal = ({ isOpen, onClose }) => {
   const [message, setMessage] = useState('');
@@ -51,7 +44,7 @@ const NotificationModal = ({ isOpen, onClose }) => {
         throw new Error('No token found');
       }
   
-      const res = await axios.get(`${API_BASE_URL}/api/admin/users`, {
+      const res = await api.get(`/admin/users`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -142,8 +135,8 @@ const NotificationModal = ({ isOpen, onClose }) => {
         message: message
       };
 
-      const response = await axios.post(
-        `${API_BASE_URL}/api/admin/send-noti`,
+      const response = await api.post(
+        `/admin/send-noti`,
         payload,
         {
           headers: {
@@ -188,13 +181,37 @@ const NotificationModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="xl">
-      <ModalOverlay />
-      <ModalContent>
-        <ModalHeader>Send Notification</ModalHeader>
-        <ModalCloseButton isDisabled={isFetching || isSending} />
-        <ModalBody>
-          <FormControl>
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="xl"
+      title="Send Notification"
+      isCloseButtonDisabled={isFetching || isSending}
+      footer={
+        <>
+          <ActionButton
+            onClick={handleSend}
+            isDisabled={isFetching || isSending || isSent}
+            leftIcon={
+              isSending ? <Spinner size="sm" /> : isSent ? <CheckIcon /> : null
+            }
+          >
+            {isSent ? 'Sent' : 'Send'}
+          </ActionButton>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            fontSize="sm"
+            fontWeight="500"
+            size="lg"
+            isDisabled={isFetching || isSending}
+          >
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <FormControl>
             <FormLabel
               display="flex"
               ms="4px"
@@ -288,37 +305,7 @@ const NotificationModal = ({ isOpen, onClose }) => {
               </Box>
             )}
           </FormControl>
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
-            onClick={handleSend}
-            isDisabled={isFetching || isSending || isSent}
-            leftIcon={
-              isSending ? <Spinner size="sm" /> : isSent ? <CheckIcon /> : null
-            }
-          >
-            {isSent ? 'Sent' : 'Send'}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            fontSize="sm"
-            fontWeight="500"
-            size="lg"
-            isDisabled={isFetching || isSending}
-          >
-            Cancel
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+    </BaseModal>
   );
 };
 

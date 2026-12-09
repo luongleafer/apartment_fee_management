@@ -14,25 +14,15 @@ import {
   Button,
   useDisclosure,
   Checkbox,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalFooter,
-  ModalBody,
-  ModalCloseButton,
   Spinner,
 } from '@chakra-ui/react';
 import * as React from 'react';
 import { 
   FiPlus, 
-  FiFilter, 
   FiCheckSquare, 
   FiXSquare, 
   FiUserCheck, 
-  FiTrash2, 
-  FiBell, 
-  FiDownload 
+  FiTrash2 
 } from 'react-icons/fi';
 import { useToast } from '@chakra-ui/react';
 import {
@@ -42,301 +32,21 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import axios from 'axios';
+import { getApiErrorMessage } from 'services/apiConfig';
+import { usersApi } from 'services/adminApi';
+import { useUserMutations } from 'hooks/admin/useAdminUsers';
 // Custom components
 import Card from 'components/card/Card';
-import Menu from 'components/menu/TableMenu';
 import { IconButton } from '@chakra-ui/react';
 import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import UserModal from './UserModal';
 import UserFilterModal from './FilterModal';
 import NotificationModal from './NotifModal';
 import columnsIcon from './IconButton';
+import ActionButton from 'components/buttons/ActionButton';
+import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-
-const activateAccount = async (globalId, toast) => {
-  try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-          console.log('Authentication failed: No token found!');
-          return;
-      }
-
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/activate/${globalId}`,
-          {},
-          {
-              headers: {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json',
-              },
-          },
-      );
-
-      if (response.status === 200) {
-          toast({
-              title: 'Account activated!',
-              description: `Account with ID: ${globalId} has been successfully activated.`,
-              status: 'success',
-              duration: 2000,
-              isClosable: true,
-          });
-      }
-  } catch (error) {
-      console.error('Error activating account:', error);
-      toast({
-          title: 'Activation failed!',
-          description: 'An error occurred while activating the account.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-      });
-  }
-};
-
-const deactivateAccount = async (globalId, toast) => {
-  try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-          console.log('Authentication failed: No token found!');
-          return;
-      }
-
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/deactivate/${globalId}`,
-          {},
-          {
-              headers: {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json',
-              },
-          },
-      );
-
-      if (response.status === 200) {
-          toast({
-              title: 'Account deactivated!',
-              description: `Account with ID: ${globalId} has been successfully deactivated.`,
-              status: 'success',
-              duration: 2000,
-              isClosable: true,
-          });
-      }
-  } catch (error) {
-      console.error('Error deactivating account:', error);
-      toast({
-          title: 'Deactivation failed!',
-          description: 'An error occurred while deactivating the account.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-      });
-  }
-};
-
-const batchActivateAccounts = async (ids, toast, refreshData, tableData) => {
-  try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-          console.log('Authentication failed: No token found!');
-          return false;
-      }
-
-      const filteredIds = ids.filter(id => {
-          const user = tableData.find(user => user.id === id);
-          return user && user.name !== 'admin';
-      });
-
-      if (filteredIds.length === 0) {
-          toast({
-              title: 'No valid users selected!',
-              description: 'Cannot activate admin account.',
-              status: 'warning',
-              duration: 2000,
-              isClosable: true,
-          });
-          return false;
-      }
-
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/activate`,
-          { ids: filteredIds },
-          {
-              headers: {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json',
-              },
-          },
-      );
-
-      if (response.status === 200) {
-          toast({
-              title: 'Accounts activated!',
-              description: `${filteredIds.length} accounts have been successfully activated.`,
-              status: 'success',
-              duration: 2000,
-              isClosable: true,
-          });
-          refreshData();
-          return true;
-      }
-  } catch (error) {
-      console.error('Error batch activating accounts:', error);
-      toast({
-          title: 'Batch activation failed!',
-          description: 'An error occurred while activating the accounts.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-      });
-      return false;
-  }
-};
-
-const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
-  try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-          console.log('Authentication failed: No token found!');
-          return false;
-      }
-
-      const filteredIds = ids.filter(id => {
-          const user = tableData.find(user => user.id === id);
-          return user && user.name !== 'admin';
-      });
-
-      if (filteredIds.length === 0) {
-          toast({
-              title: 'No valid users selected!',
-              description: 'Cannot delete admin account.',
-              status: 'warning',
-              duration: 2000,
-              isClosable: true,
-          });
-          return false;
-      }
-
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/delete`,
-          { ids: filteredIds },
-          {
-              headers: {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json',
-              },
-          },
-      );
-
-      if (response.status === 200) {
-          toast({
-              title: 'Accounts deleted!',
-              description: `${filteredIds.length} accounts have been successfully deleted.`,
-              status: 'success',
-              duration: 2000,
-              isClosable: true,
-          });
-          refreshData();
-          return true;
-      }
-  } catch (error) {
-      console.error('Error batch deleting accounts:', error);
-      toast({
-          title: 'Batch deletion failed!',
-          description: 'An error occurred while deleting the accounts.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-      });
-      return false;
-  }
-};
-
-const batchNotifyAccounts = async (ids, message, toast) => {
-  try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-          console.log('Authentication failed: No token found!');
-          return false;
-      }
-
-      const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/notify`,
-          { ids, message },
-          {
-              headers: {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json',
-              },
-          },
-      );
-
-      if (response.status === 200) {
-          toast({
-              title: 'Notifications sent!',
-              description: `${ids.length} users have been successfully notified.`,
-              status: 'success',
-              duration: 2000,
-              isClosable: true,
-          });
-          return true;
-      }
-  } catch (error) {
-      console.error('Error sending batch notifications:', error);
-      toast({
-          title: 'Batch notification failed!',
-          description: 'An error occurred while sending notifications.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-      });
-      return false;
-  }
-};
-
-const exportToExcel = async (toast) => {
-  try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-          console.log('Authentication failed: No token found!');
-          return;
-      }
-
-      const response = await axios.get(`${API_BASE_URL}/api/export/users`, {
-          headers: {
-              Authorization: `Bearer ${token}`,
-          },
-          responseType: 'blob',
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', 'users.xlsx');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      toast({
-          title: 'Export successful!',
-          description: 'Users have been exported to Excel.',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-      });
-  } catch (error) {
-      console.error('Error exporting to Excel:', error);
-      toast({
-          title: 'Export failed!',
-          description: 'An error occurred while exporting to Excel.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-      });
-  }
-};
 
 const toggleStatus = (id, accessor, setOriginalData, setData, tableData, toast) => {
   const user = tableData.find(user => user.id === id);
@@ -370,6 +80,8 @@ const generateColumns = (
   setData,
   setOriginalData,
   toggleStatus,
+  activate,
+  deactivate,
   toast,
   handleEdit,
   handleView,
@@ -377,6 +89,7 @@ const generateColumns = (
   selectedRows,
   setSelectedRows,
   tableData,
+  removeUser,
 ) => {
   return [
       columnHelper.display({
@@ -446,11 +159,40 @@ const generateColumns = (
                                       });
                                       return;
                                   }
-                                  if (cellValue) {
-                                      deactivateAccount(row.id, toast);
-                                  } else {
-                                      activateAccount(row.id, toast);
-                                  }
+                                  const mutation = cellValue ? deactivate : activate;
+                                  mutation.mutate(row.id, {
+                                      onSuccess: () =>
+                                          toast({
+                                              title: cellValue
+                                                  ? 'Account deactivated!'
+                                                  : 'Account activated!',
+                                              description: `Account with ID: ${row.id} has been successfully ${
+                                                  cellValue ? 'deactivated' : 'activated'
+                                              }.`,
+                                              status: 'success',
+                                              duration: 2000,
+                                              isClosable: true,
+                                          }),
+                                      onError: (error) => {
+                                          toggleStatus(
+                                              row.id,
+                                              accessor,
+                                              setOriginalData,
+                                              setData,
+                                              tableData,
+                                              toast,
+                                          );
+                                          toast({
+                                              title: cellValue
+                                                  ? 'Deactivation failed!'
+                                                  : 'Activation failed!',
+                                              description: getApiErrorMessage(error),
+                                              status: 'error',
+                                              duration: 2000,
+                                              isClosable: true,
+                                          });
+                                      },
+                                  });
                                   toggleStatus(row.id, accessor, setOriginalData, setData, tableData, toast);
                               }}
                           >
@@ -485,11 +227,25 @@ const generateColumns = (
               },
           }),
       ),
-      ...columnsIcon({ setData, toast, handleEdit, handleView, formData, tableData }),
+      ...columnsIcon({ setData, toast, handleEdit, handleView, removeUser }),
   ];
 };
 
-export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+export default function ColumnTable({
+    tableData,
+    columnsConfig,
+    onFilterChange,
+    queryLoading = false,
+}) {
+  const {
+      create,
+      update,
+      activate,
+      deactivate,
+      batchActivate,
+      batchDelete,
+      remove: removeUser,
+  } = useUserMutations();
   const [sorting, setSorting] = React.useState([]);
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const borderColor = useColorModeValue('gray.200', 'whiteAlpha.100');
@@ -499,7 +255,6 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   const [error, setError] = React.useState([]);
   const [currentPage, setCurrentPage] = React.useState(1);
   const [isVisible, setIsVisible] = React.useState(true);
-  const [isLoading, setIsLoading] = React.useState(true);
   const rowsPerPage = 5;
   const [idEdit, setIdEdit] = React.useState(0);
   const [mode, setMode] = React.useState('');
@@ -549,103 +304,15 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       };
   };
 
-  React.useEffect(() => {
-      setIsLoading(true);
-      if (Array.isArray(tableData) && tableData.length > 0) {
-          setOriginalData(tableData);
-          setData(tableData);
-          setIsLoading(false);
-      } else {
-          console.warn('tableData is not an array or is empty, showing loading state');
-          setIsLoading(true);
+  const handleFilterSuccess = (filters) => {
+      if (onFilterChange) {
+          onFilterChange(filters || {});
       }
-  }, [tableData]);
-
-  const handleFilterSuccess = (newData) => {
-      setOriginalData(newData);
-      setData(newData);
       setCurrentPage(1);
-      setIsLoading(false);
-  };
-
-  const submitUserData = async (
-      url,
-      method,
-      formData,
-      expectedResponse,
-      successTitle,
-  ) => {
-      setError([]);
-      console.log(
-          `${method === 'POST' ? 'Saving' : 'Editing'} user:`,
-          JSON.stringify(formData),
-      );
-
-      const token = localStorage.getItem('token');
-
-      try {
-          const response = await fetch(url, {
-              method,
-              headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify(formData),
-          });
-
-          const rawData = await response.text();
-          console.log('Raw response:', rawData);
-
-          if (response.status === 200) {
-              toast({
-                  title: successTitle,
-                  status: 'success',
-                  duration: 2000,
-                  isClosable: true,
-              });
-              refreshData();
-              onClose();
-              return true;
-          }
-
-          let data;
-          try {
-              data = JSON.parse(rawData);
-          } catch (jsonError) {
-              data = { message: rawData };
-          }
-
-          if (!response.ok) {
-              const errorMessages =
-                  data && typeof data === 'object'
-                      ? Object.values(data)
-                      : ['Operation failed'];
-              setError(errorMessages);
-              return false;
-          }
-          return false;
-      } catch (err) {
-          console.error('Fetch Error:', err);
-          let errorMessage = 'Error in server, please try later.';
-          if (
-              err.message.includes('Failed to fetch') ||
-              err.message.includes('NetworkError')
-          ) {
-              errorMessage = 'Error in server, please try later.';
-          } else {
-              errorMessage = err.message;
-          }
-
-          if (errorMessage.includes(' | ')) {
-              setError(errorMessage.split(' | '));
-          } else {
-              setError([errorMessage]);
-          }
-          return false;
-      }
   };
 
   const handleSubmit = async (formData) => {
+      setError([]);
       const formattedData = {
           ...formData,
           apartmentNumbers: formData.apartmentNumbers
@@ -655,53 +322,50 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                   .filter((num) => num)
               : null,
       };
-      console.log('form = ', formattedData);
-      if (mode === 'create') {
-          return await submitUserData(
-              `${API_BASE_URL}/api/admin/users/add`,
-              'POST',
-              formattedData,
-              'User created successfully',
-              'Creation Successful!',
-          );
-      } else if (mode === 'edit') {
-          if (formattedData.name === 'admin') {
+
+      try {
+          if (mode === 'create') {
+              await create.mutateAsync(formattedData);
               toast({
-                  title: 'Action blocked!',
-                  description: 'Cannot edit admin account.',
-                  status: 'warning',
+                  title: 'Creation Successful!',
+                  status: 'success',
                   duration: 2000,
                   isClosable: true,
               });
-              return false;
+              onClose();
+              return true;
+          } else if (mode === 'edit') {
+              if (formattedData.name === 'admin') {
+                  toast({
+                      title: 'Action blocked!',
+                      description: 'Cannot edit admin account.',
+                      status: 'warning',
+                      duration: 2000,
+                      isClosable: true,
+                  });
+                  return false;
+              }
+              await update.mutateAsync({ id: idEdit, payload: formattedData });
+              toast({
+                  title: 'Updating Successful!',
+                  status: 'success',
+                  duration: 2000,
+                  isClosable: true,
+              });
+              onClose();
+              return true;
           }
-          return await submitUserData(
-              `${API_BASE_URL}/api/admin/users/edit/${idEdit}`,
-              'POST',
-              formattedData,
-              'User updated successfully',
-              'Updating Successful!',
-          );
+          return false;
+      } catch (err) {
+          console.error('API Error:', err);
+          setError(getApiErrorMessage(err));
+          return false;
       }
-      return false;
   };
 
   const handleView = async (id) => {
       try {
-          const token = localStorage.getItem('token');
-          const response = await fetch(
-              `${API_BASE_URL}/api/admin/users/resident-info/${id}`,
-              {
-                  method: 'GET',
-                  headers: {
-                      Authorization: `Bearer ${token}`,
-                      'Content-Type': 'application/json',
-                  },
-              },
-          );
-          const rawData = await response.text();
-          console.log('rawData from view = ', rawData);
-          let data = JSON.parse(rawData);
+          const data = await usersApi.view(id);
           setNewUser({ ...data, status: data.status });
           setMode('view');
           onOpen();
@@ -709,7 +373,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           console.error('Error viewing user:', error);
           toast({
               title: 'Failed!',
-              description: 'An error occurred while viewing the user.',
+              description: getApiErrorMessage(error),
               status: 'error',
               duration: 2000,
               isClosable: true,
@@ -719,20 +383,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
   const handleEdit = async (id) => {
       try {
-          const token = localStorage.getItem('token');
-          const response = await fetch(
-              `${API_BASE_URL}/api/admin/users/edit/${id}`,
-              {
-                  method: 'GET',
-                  headers: {
-                      Authorization: `Bearer ${token}`,
-                      'Content-Type': 'application/json',
-                  },
-              },
-          );
-          const rawData = await response.json();
-          console.log('rawData = ', rawData);
-          let data = rawData.resident;
+          const data = await usersApi.editDetail(id);
           if (data.name === 'admin') {
               toast({
                   title: 'Action blocked!',
@@ -751,7 +402,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           console.error('Error editing user:', error);
           toast({
               title: 'Failed!',
-              description: 'An error occurred while editing the user.',
+              description: getApiErrorMessage(error),
               status: 'error',
               duration: 2000,
               isClosable: true,
@@ -769,14 +420,11 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   );
 
   React.useEffect(() => {
-      setIsLoading(true);
       if (Array.isArray(tableData)) {
           setOriginalData(tableData);
           setData(tableData);
-          setIsLoading(false);
       } else {
           console.warn('tableData is not an array, skipping update');
-          setIsLoading(false);
       }
   }, [tableData]);
 
@@ -818,10 +466,42 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   };
 
   const confirmBatchActivate = async () => {
-      const success = await batchActivateAccounts(selectedRows, toast, refreshData, tableData);
-      if (success) {
+      const ids = selectedRows.filter((id) => {
+          const user = tableData.find((item) => item.id === id);
+          return user && user.name !== 'admin';
+      });
+
+      if (ids.length === 0) {
+          toast({
+              title: 'No valid users selected!',
+              description: 'Cannot activate admin account.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return;
+      }
+
+      try {
+          await batchActivate.mutateAsync(ids);
+          toast({
+              title: 'Accounts activated!',
+              description: `${ids.length} accounts have been successfully activated.`,
+              status: 'success',
+              duration: 2000,
+              isClosable: true,
+          });
           setSelectedRows([]);
           onActivateModalClose();
+      } catch (error) {
+          console.error('Error batch activating accounts:', error);
+          toast({
+              title: 'Batch activation failed!',
+              description: getApiErrorMessage(error),
+              status: 'error',
+              duration: 2000,
+              isClosable: true,
+          });
       }
   };
 
@@ -840,10 +520,42 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   };
 
   const confirmBatchDelete = async () => {
-      const success = await batchDeleteAccounts(selectedRows, toast, refreshData, tableData);
-      if (success) {
+      const ids = selectedRows.filter((id) => {
+          const user = tableData.find((item) => item.id === id);
+          return user && user.name !== 'admin';
+      });
+
+      if (ids.length === 0) {
+          toast({
+              title: 'No valid users selected!',
+              description: 'Cannot delete admin account.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return;
+      }
+
+      try {
+          await batchDelete.mutateAsync(ids);
+          toast({
+              title: 'Accounts deleted!',
+              description: `${ids.length} accounts have been successfully deleted.`,
+              status: 'success',
+              duration: 2000,
+              isClosable: true,
+          });
           setSelectedRows([]);
           onDeleteModalClose();
+      } catch (error) {
+          console.error('Error batch deleting accounts:', error);
+          toast({
+              title: 'Batch deletion failed!',
+              description: getApiErrorMessage(error),
+              status: 'error',
+              duration: 2000,
+              isClosable: true,
+          });
       }
   };
 
@@ -875,6 +587,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       setData,
       setOriginalData,
       toggleStatusHandler,
+      activate,
+      deactivate,
       toast,
       handleEdit,
       handleView,
@@ -882,6 +596,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       selectedRows,
       setSelectedRows,
       tableData,
+      removeUser,
   );
 
   const filteredData = React.useMemo(() => {
@@ -929,16 +644,9 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
           <Flex px="25px" mb="12px" justifyContent="space-between" align="center">
               <Flex align="center" gap="8px" flexWrap="wrap">
-                  <Button
-                      leftIcon={<FiPlus />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={() => {
+                  <ActionButton
+                    leftIcon={<FiPlus />}
+                    onClick={() => {
                           onOpen();
                           setMode('create');
                           setNewUser({
@@ -955,46 +663,25 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                       }}
                   >
                       New Account
-                  </Button>
-                  <Button
-                      leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={handleToggleSelectAll}
+                  </ActionButton>
+                  <ActionButton
+                    leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
+                    onClick={handleToggleSelectAll}
                   >
                       {isAllSelected ? 'Deselect All' : 'Select All'}
-                  </Button>
-                  <Button
-                      leftIcon={<FiUserCheck />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={handleBatchActivate}
+                  </ActionButton>
+                  <ActionButton
+                    leftIcon={<FiUserCheck />}
+                    onClick={handleBatchActivate}
                   >
                       Activate
-                  </Button>
-                  <Button
-                      leftIcon={<FiTrash2 />}
-                      variant="darkBrand"
-                      color="white"
-                      fontSize="sm"
-                      fontWeight="500"
-                      borderRadius="10px"
-                      px="15px"
-                      py="5px"
-                      onClick={handleBatchDelete}
+                  </ActionButton>
+                  <ActionButton
+                    leftIcon={<FiTrash2 />}
+                    onClick={handleBatchDelete}
                   >
                       Delete
-                  </Button>
+                  </ActionButton>
               </Flex>
               <Box w={{ base: '100%', md: '300px' }}>
                   <Input
@@ -1010,7 +697,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
           {isVisible && (
               <>
-                  {isLoading || !tableData || tableData.length === 0 ? (
+                  {queryLoading ? (
                       <Flex justify="center" align="center" py="20px">
                           <Spinner
                               thickness="4px"
@@ -1123,74 +810,32 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               onFilterSuccess={handleFilterSuccess}
           />
 
-          <Modal isOpen={isActivateModalOpen} onClose={onActivateModalClose}>
-              <ModalOverlay />
-              <ModalContent>
-                  <ModalHeader>Confirm Activation</ModalHeader>
-                  <ModalCloseButton />
-                  <ModalBody>
-                      Are you sure you want to activate {selectedRows.length} users?
-                  </ModalBody>
-                  <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onActivateModalClose}>
-                          Cancel
-                      </Button>
-                      <Button
-                          bg="gray.700"
-                          color="white"
-                          onClick={confirmBatchActivate}
-                      >
-                          Activate
-                      </Button>
-                  </ModalFooter>
-              </ModalContent>
-          </Modal>
+          <ConfirmModal
+              isOpen={isActivateModalOpen}
+              onClose={onActivateModalClose}
+              title="Confirm Activation"
+              message={`Are you sure you want to activate ${selectedRows.length} users?`}
+              confirmLabel="Activate"
+              onConfirm={confirmBatchActivate}
+          />
 
-          <Modal isOpen={isDeleteModalOpen} onClose={onDeleteModalClose}>
-              <ModalOverlay />
-              <ModalContent>
-                  <ModalHeader>Confirm Deletion</ModalHeader>
-                  <ModalCloseButton />
-                  <ModalBody>
-                      Are you sure you want to delete {selectedRows.length} users?
-                  </ModalBody>
-                  <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onDeleteModalClose}>
-                          Cancel
-                      </Button>
-                      <Button
-                          bg="gray.700"
-                          color="white"
-                          onClick={confirmBatchDelete}
-                      >
-                          Delete
-                      </Button>
-                  </ModalFooter>
-              </ModalContent>
-          </Modal>
+          <ConfirmModal
+              isOpen={isDeleteModalOpen}
+              onClose={onDeleteModalClose}
+              title="Confirm Deletion"
+              message={`Are you sure you want to delete ${selectedRows.length} users?`}
+              confirmLabel="Delete"
+              onConfirm={confirmBatchDelete}
+          />
 
-          <Modal isOpen={isNotifyModalOpen} onClose={onNotifyModalClose}>
-              <ModalOverlay />
-              <ModalContent>
-                  <ModalHeader>Confirm Notification</ModalHeader>
-                  <ModalCloseButton />
-                  <ModalBody>
-                      Are you sure you want to send notifications to {selectedRows.length} users?
-                  </ModalBody>
-                  <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onNotifyModalClose}>
-                          Cancel
-                      </Button>
-                      <Button
-                          bg="gray.700"
-                          color="white"
-                          onClick={handleConfirmNotify}
-                      >
-                          Notify
-                      </Button>
-                  </ModalFooter>
-              </ModalContent>
-          </Modal>
+          <ConfirmModal
+              isOpen={isNotifyModalOpen}
+              onClose={onNotifyModalClose}
+              title="Confirm Notification"
+              message={`Are you sure you want to send notifications to ${selectedRows.length} users?`}
+              confirmLabel="Notify"
+              onConfirm={handleConfirmNotify}
+          />
 
           <NotificationModal
               isOpen={isNotificationModalOpen}

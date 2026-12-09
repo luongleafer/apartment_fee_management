@@ -7,7 +7,6 @@ import {
   Text,
   Th,
   Thead,
-  Icon,
   Tr,
   Input,
   useColorModeValue,
@@ -15,13 +14,6 @@ import {
   useDisclosure,
   Spinner,
   Checkbox,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalFooter,
-  ModalBody,
-  ModalCloseButton,
   Select,
 } from '@chakra-ui/react';
 import * as React from 'react';
@@ -33,82 +25,24 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import axios from 'axios';
+import { getApiErrorMessage } from 'services/apiConfig';
+import { apartmentsApi } from 'services/adminApi';
+import { useApartmentMutations } from 'hooks/admin/useAdminApartments';
 import ApartmentFilterModal from './FilterModal';
 import Card from 'components/card/Card';
-import Menu from 'components/menu/TableMenu';
-import { IconButton } from '@chakra-ui/react';
-import { MdCancel, MdCheckCircle } from 'react-icons/md';
 import AppartmentModal from './ApartmentModal';
-import columnsDataIcon from '../dataTables/components/AppartmentIconButton';
-import UserListModal from '../dataTables/components/UserListModal';
-import { FiPlus, FiFilter, FiCheckSquare, FiXSquare, FiDownload, FiEdit } from 'react-icons/fi';
+import columnsDataIcon from './AppartmentIconButton';
+import UserListModal from 'components/profile/UserListModal';
+import { FiCheckSquare, FiXSquare, FiEdit } from 'react-icons/fi';
+import ActionButton from 'components/buttons/ActionButton';
+import ConfirmModal from 'components/modals/ConfirmModal';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-
-// Simple cache object for API responses
-const cache = {};
-
-const activateAccount = async (globalId, toast) => {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.log('Authentication failed: No token found!');
-      return;
-    }
-
-    const response = await axios.post(
-      `${API_BASE_URL}/admin/activate/${globalId}`,
-      {},
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      },
-    );
-
-    if (response.status === 200) {
-      toast({
-        title: 'Account activated!',
-        description: `Account with ID: ${globalId} has been successfully activated.`,
-        status: 'success',
-        duration: 2000,
-        isClosable: true,
-      });
-    }
-  } catch (error) {
-    console.error('Error activating account:', error);
-    toast({
-      title: 'Activation failed!',
-      description: 'An error occurred while activating the account.',
-      status: 'error',
-      duration: 2000,
-      isClosable: true,
-    });
-  }
-};
-
-const toggleStatus = (id, accessor, setOriginalData, setData) => {
-  setOriginalData((prevData) =>
-    prevData.map((item) =>
-      item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-    ),
-  );
-
-  setData((prevData) =>
-    prevData.map((item) =>
-      item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-    ),
-  );
-};
 
 const generateColumns = (
   columnsConfig,
   textColor,
   setData,
-  toggleStatus,
   toast,
   handleEdit,
   handleView,
@@ -145,40 +79,7 @@ const generateColumns = (
           </Text>
         ),
         cell: (info) => {
-          const row = info.row.original;
           const cellValue = info.getValue();
-
-          if (typeof cellValue === 'boolean') {
-            return (
-              <Flex
-                align="center"
-                cursor="pointer"
-                onClick={() => {
-                  toggleStatus(row.id, accessor);
-                  activateAccount(row.id, toast);
-                }}
-              >
-                <IconButton
-                  aria-label={cellValue ? 'Activated' : 'Unactivated'}
-                  icon={
-                    <Icon
-                      w="24px"
-                      h="24px"
-                      me="5px"
-                      color={cellValue ? 'green.500' : 'red.500'}
-                      as={cellValue ? MdCheckCircle : MdCancel}
-                    />
-                  }
-                  size="sm"
-                  variant="ghost"
-                  mr="8px"
-                />
-                <Text color={textColor} fontSize="sm" fontWeight="700">
-                  {cellValue ? 'Activated' : 'Unactivated'}
-                </Text>
-              </Flex>
-            );
-          }
 
           return (
             <Text color={textColor} fontSize="sm" fontWeight="700">
@@ -188,11 +89,17 @@ const generateColumns = (
         },
       }),
     ),
-    ...columnsDataIcon({ setData, toast, handleEdit, handleView }),
+    ...columnsDataIcon({ handleEdit, handleView }),
   ];
 };
 
-export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+export default function ColumnTable({
+  tableData,
+  columnsConfig,
+  onFilterChange,
+  queryLoading = false,
+}) {
+  const { create, update, batchUpdateStatus } = useApartmentMutations();
   const [userList, setUserList] = React.useState([]);
   const [isUserListOpen, setUserListOpen] = React.useState(false);
   const [sorting, setSorting] = React.useState([]);
@@ -204,7 +111,6 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   const [error, setError] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
   const [isVisible, setIsVisible] = React.useState(true);
-  const [isLoading, setIsLoading] = React.useState(true);
   const rowsPerPage = 5;
   const [idEdit, setIdEdit] = React.useState(0);
   const [mode, setMode] = React.useState('');
@@ -234,233 +140,79 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
     };
   };
 
-  const handleFilterSuccess = (newData) => {
-    setOriginalData(newData);
-    setData(newData);
-    setCurrentPage(1);
-    setIsLoading(false);
-  };
-
-  const handleExport = async () => {
-    setIsLoading(true);
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        throw new Error('Authentication failed: No token found!');
-      }
-
-      const response = await fetch(`${API_BASE_URL}/api/export/apartments`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to export apartments');
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'apartments.xlsx';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-
-      toast({
-        title: 'Export Successful!',
-        description: 'The apartment data has been exported to an Excel file.',
-        status: 'success',
-        duration: 2000,
-        isClosable: true,
-      });
-    } catch (error) {
-      console.error('Error exporting apartments:', error);
-      toast({
-        title: 'Export Failed!',
-        description: 'An error occurred while exporting the apartment data.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
-    } finally {
-      setIsLoading(false);
+  const handleFilterSuccess = (filters) => {
+    if (onFilterChange) {
+      onFilterChange(filters || {});
     }
+    setCurrentPage(1);
   };
 
-  const submitUserData = async (
-    url,
-    method,
-    formData,
-    expectedResponse,
-    successTitle,
-  ) => {
-    setError([]);
-    console.log(
-      `${method === 'POST' ? 'Saving' : 'Editing'} user:`,
-      JSON.stringify(formData),
-    );
-
-    const token = localStorage.getItem('token');
-
+  const handleSubmit = async (formData) => {
+    setError('');
     try {
-      const response = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ...formData, id: idEdit }),
-      });
-
-      const rawData = await response.text();
-      console.log('Raw response:', rawData);
-
-      if (rawData === expectedResponse) {
+      if (mode === 'create') {
+        await create.mutateAsync(formData);
         toast({
-          title: successTitle,
+          title: 'Creation Successful!',
+          status: 'success',
+          duration: 2000,
+          isClosable: true,
+        });
+        onClose();
+      } else if (mode === 'edit') {
+        await update.mutateAsync({ ...formData, id: idEdit });
+        toast({
+          title: 'Updating Successful!',
           status: 'success',
           duration: 2000,
           isClosable: true,
         });
 
-        if (mode === 'edit') {
-          const updatedApartment = {
-            id: idEdit,
-            ...formData,
-            billIds: [],
-            residentIds: [],
-            parkingRentals: []
-          };
-          setData((prevData) =>
-            prevData.map((item) =>
-              item.id === idEdit ? updatedApartment : item,
-            ),
-          );
-          setOriginalData((prevData) =>
-            prevData.map((item) =>
-              item.id === idEdit ? updatedApartment : item,
-            ),
-          );
-        }
-
-        refreshData();
+        const updatedApartment = {
+          id: idEdit,
+          ...formData,
+          billIds: [],
+          residentIds: [],
+          parkingRentals: [],
+        };
+        setData((prevData) =>
+          prevData.map((item) =>
+            item.id === idEdit ? updatedApartment : item,
+          ),
+        );
+        setOriginalData((prevData) =>
+          prevData.map((item) =>
+            item.id === idEdit ? updatedApartment : item,
+          ),
+        );
         onClose();
-        return;
-      }
-
-      let data;
-      try {
-        data = JSON.parse(rawData);
-      } catch (jsonError) {
-        data = { message: rawData };
-      }
-
-      if (!response.ok) {
-        const errorMessages =
-          data && typeof data === 'object'
-            ? Object.values(data)
-            : ['Registration failed'];
-        setError(errorMessages);
-        return;
       }
     } catch (err) {
-      console.error('Fetch Error:', err);
-
-      let errorMessage = 'Error in server, please try later.';
-
-      if (
-        err.message.includes('Failed to fetch') ||
-        err.message.includes('NetworkError')
-      ) {
-        errorMessage = 'Error in server, please try later.';
-      } else {
-        errorMessage = err.message;
-      }
-
-      if (errorMessage.includes(' | ')) {
-        setError(errorMessage.split(' | '));
-      } else {
-        setError([errorMessage]);
-      }
+      console.error('API Error:', err);
+      setError(getApiErrorMessage(err));
     }
-  };
-
-  const handleSubmit = async (formData) => {
-    setIsLoading(true);
-    if (mode === 'create') {
-      await submitUserData(
-        `${API_BASE_URL}/api/admin/apartment-list/add-apartment`,
-        'POST',
-        formData,
-        'Apartment created successfully',
-        'Creation Successful!',
-      );
-    } else if (mode === 'edit') {
-      console.log("formdata = ", formData);
-      await submitUserData(
-        `${API_BASE_URL}/api/admin/apartment-list/edit-apartment`,
-        'POST',
-        formData,
-        'Apartment updated successfully',
-        'Updating Successful!',
-      );
-    }
-    setIsLoading(false);
   };
 
   const handleView = async (id) => {
-    setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(
-        `${API_BASE_URL}/api/admin/apartment-list/residents/${id}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-      const rawData = await response.text();
-      console.log('rawData = ', rawData);
-      let data = JSON.parse(rawData);
+      const data = await apartmentsApi.viewResidents(id);
       setUserList(data);
       setUserListOpen(true);
     } catch (error) {
       console.error('Error fetching residents:', error);
       toast({
         title: 'Failed!',
-        description: 'An error occurred while viewing the residents.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const handleEdit = async (id) => {
-    setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(
-        `${API_BASE_URL}/api/admin/apartment-list/edit-apartment/${id}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-      const rawData = await response.json();
-      console.log('rawData when edit = ', rawData);
+      const rawData = await apartmentsApi.editDetail(id);
 
       setNewUser({
         apartmentNumber: rawData.apartmentNumber || '',
@@ -478,13 +230,11 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       console.error('Error fetching apartment:', error);
       toast({
         title: 'Failed!',
-        description: 'An error occurred while editing the apartment.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -522,57 +272,41 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       return;
     }
 
-    setIsLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.post(
-        `${API_BASE_URL}/api/apartments/batch-update-status`,
-        {
-          ids: selectedRows,
-          status: selectedStatus,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
+      await batchUpdateStatus.mutateAsync({
+        ids: selectedRows,
+        status: selectedStatus,
+      });
+
+      toast({
+        title: 'Status Updated!',
+        description: `Status for ${selectedRows.length} apartments updated to ${selectedStatus}.`,
+        status: 'success',
+        duration: 2000,
+        isClosable: true,
+      });
+
+      setData((prevData) =>
+        prevData.map((item) =>
+          selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+        ),
       );
-
-      if (response.status === 200) {
-        toast({
-          title: 'Status Updated!',
-          description: `Status for ${selectedRows.length} apartments updated to ${selectedStatus}.`,
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-
-        setData((prevData) =>
-          prevData.map((item) =>
-            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-          ),
-        );
-        setOriginalData((prevData) =>
-          prevData.map((item) =>
-            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-          ),
-        );
-        setSelectedRows([]);
-        onStatusModalClose();
-        refreshData();
-      }
+      setOriginalData((prevData) =>
+        prevData.map((item) =>
+          selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+        ),
+      );
+      setSelectedRows([]);
+      onStatusModalClose();
     } catch (error) {
       console.error('Error updating status:', error);
       toast({
         title: 'Update Failed!',
-        description: 'An error occurred while updating the status.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -607,19 +341,13 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   };
 
   React.useEffect(() => {
-    setIsLoading(true);
     if (Array.isArray(tableData)) {
       setOriginalData(tableData);
       setData(tableData);
-      setIsLoading(false);
     } else {
       console.warn('tableData is not an array, skipping update');
-      setIsLoading(false);
     }
   }, [tableData]);
-
-  const toggleStatusHandler = (id, accessor) =>
-    toggleStatus(id, accessor, setOriginalData, setData);
 
   const columns = React.useMemo(
     () =>
@@ -627,7 +355,6 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
         columnsConfig,
         textColor,
         setData,
-        toggleStatusHandler,
         toast,
         handleEdit,
         handleView,
@@ -681,32 +408,18 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       </Flex>
       <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
         <Flex align="center" gap="8px" flexWrap="wrap">
-          <Button
+          <ActionButton
             leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             onClick={handleToggleSelectAll}
           >
             {isAllSelected ? 'Deselect All' : 'Select All'}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             leftIcon={<FiEdit />}
-            variant="darkBrand"
-            color="white"
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
             onClick={handleSetStatus}
           >
             Set Status
-          </Button>
+          </ActionButton>
         </Flex>
         <Box w={{ base: '100%', md: '300px' }}>
           <Input
@@ -722,7 +435,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
       {isVisible && (
         <>
-          {isLoading || !tableData || tableData.length === 0 ? (
+          {queryLoading ? (
             <Flex 
               justify="center" 
               align="center" 
@@ -849,45 +562,26 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
         onFilterSuccess={handleFilterSuccess}
       />
 
-      <Modal isOpen={isStatusModalOpen} onClose={onStatusModalClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Setup Apartment Status</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Text mb={4}>
-              You are setting up status for {selectedRows.length} apartment(s).
-            </Text>
-            <Select
-              placeholder="Select status"
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-            >
-              <option value="OCCUPIED">OCCUPIED</option>
-              <option value="VACANT">VACANT</option>
-              <option value="RENT">RENT</option>
-            </Select>
-          </ModalBody>
-          <ModalFooter>
-            <Button 
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
-              mr={3}
-              onClick={handleStatusSubmit}
-            >
-              Submit
-            </Button>
-            <Button variant="ghost" onClick={onStatusModalClose}>
-              Cancel
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <ConfirmModal
+        isOpen={isStatusModalOpen}
+        onClose={onStatusModalClose}
+        title="Setup Apartment Status"
+        confirmLabel="Submit"
+        onConfirm={handleStatusSubmit}
+      >
+        <Text mb={4}>
+          You are setting up status for {selectedRows.length} apartment(s).
+        </Text>
+        <Select
+          placeholder="Select status"
+          value={selectedStatus}
+          onChange={(e) => setSelectedStatus(e.target.value)}
+        >
+          <option value="OCCUPIED">OCCUPIED</option>
+          <option value="VACANT">VACANT</option>
+          <option value="RENT">RENT</option>
+        </Select>
+      </ConfirmModal>
     </Card>
   );
 }

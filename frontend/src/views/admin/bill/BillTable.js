@@ -7,7 +7,6 @@ import {
     Text,
     Th,
     Thead,
-    Icon,
     Tr,
     Input,
     useColorModeValue,
@@ -15,13 +14,6 @@ import {
     useDisclosure,
     Spinner,
     Checkbox,
-    Modal,
-    ModalOverlay,
-    ModalContent,
-    ModalHeader,
-    ModalFooter,
-    ModalBody,
-    ModalCloseButton,
     Select,
   } from '@chakra-ui/react';
   import * as React from 'react';
@@ -33,84 +25,32 @@ import {
     getSortedRowModel,
     useReactTable,
   } from '@tanstack/react-table';
-  import axios from 'axios';
+  import { getApiErrorMessage } from 'services/apiConfig';
+  import { billsApi } from 'services/adminApi';
+  import { useBillMutations } from 'hooks/admin/useAdminBills';
   // Custom components
   import Card from 'components/card/Card';
-  import Menu from 'components/menu/TableMenu';
-  import { IconButton } from '@chakra-ui/react';
-  import { MdCancel, MdCheckCircle } from 'react-icons/md';
-  import { FiPlus, FiFilter, FiDownload, FiCheckSquare, FiXSquare, FiEdit } from 'react-icons/fi';
+  import { FiPlus, FiCheckSquare, FiXSquare } from 'react-icons/fi';
   import BillModal from './BillModal';
   import BillFilterModal from './FilterModal'; // Assumed to exist, similar to ApartmentFilterModal
   import columnsBillIcon from './IconButton';
-  import UserListModal from './UserListModal';
+  import UserListModal from 'components/profile/UserListModal';
+import ActionButton from 'components/buttons/ActionButton';
+import ConfirmModal from 'components/modals/ConfirmModal';
   
   const columnHelper = createColumnHelper();
-  const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-  
-  const activateAccount = async (globalId, toast) => {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-      }
-  
-      const response = await axios.post(
-        `${API_BASE_URL}/admin/activate/${globalId}`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-  
-      if (response.status === 200) {
-        toast({
-          title: 'Account activated!',
-          description: `Account with ID: ${globalId} has been successfully activated.`,
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-      }
-    } catch (error) {
-      console.error('Error activating account:', error);
-      toast({
-        title: 'Activation failed!',
-        description: 'An error occurred while activating the account.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
-    }
-  };
-  
-  const toggleStatus = (id, accessor, setOriginalData, setData) => {
-    setOriginalData((prevData) =>
-      prevData.map((item) =>
-        item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-      ),
-    );
-  
-    setData((prevData) =>
-      prevData.map((item) =>
-        item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
-      ),
-    );
-  };
   
   const generateColumns = (
     columnsConfig,
     textColor,
     setData,
-    toggleStatus,
     toast,
     handleEdit,
     handleView,
     selectedRows,
     setSelectedRows,
+    removeBill,
+    confirmPayment,
   ) => {
     return [
       {
@@ -142,41 +82,8 @@ import {
             </Text>
           ),
           cell: (info) => {
-            const row = info.row.original;
             const cellValue = info.getValue();
-  
-            if (typeof cellValue === 'boolean') {
-              return (
-                <Flex
-                  align="center"
-                  cursor="pointer"
-                  onClick={() => {
-                    toggleStatus(row.id, accessor);
-                    activateAccount(row.id, toast);
-                  }}
-                >
-                  <IconButton
-                    aria-label={cellValue ? 'Activated' : 'Unactivated'}
-                    icon={
-                      <Icon
-                        w="24px"
-                        h="24px"
-                        me="5px"
-                        color={cellValue ? 'green.500' : 'red.500'}
-                        as={cellValue ? MdCheckCircle : MdCancel}
-                      />
-                    }
-                    size="sm"
-                    variant="ghost"
-                    mr="8px"
-                  />
-                  <Text color={textColor} fontSize="sm" fontWeight="700">
-                    {cellValue ? 'Activated' : 'Unactivated'}
-                  </Text>
-                </Flex>
-              );
-            }
-  
+
             return (
               <Text color={textColor} fontSize="sm" fontWeight="700">
                 {cellValue}
@@ -185,11 +92,30 @@ import {
           },
         }),
       ),
-      ...columnsBillIcon({ setData, toast, handleEdit, handleView }),
+      ...columnsBillIcon({
+        setData,
+        toast,
+        handleEdit,
+        handleView,
+        removeBill,
+        confirmPayment,
+      }),
     ];
   };
   
-  export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+  export default function ColumnTable({
+    tableData,
+    columnsConfig,
+    onFilterChange,
+    queryLoading = false,
+  }) {
+    const {
+      create,
+      update,
+      remove: removeBill,
+      confirmPayment,
+      batchUpdateStatus,
+    } = useBillMutations();
     const [userList, setUserList] = React.useState([]);
     const [isUserListOpen, setUserListOpen] = React.useState(false);
     const [sorting, setSorting] = React.useState([]);
@@ -201,7 +127,6 @@ import {
     const [error, setError] = React.useState('');
     const [currentPage, setCurrentPage] = React.useState(1);
     const [isVisible, setIsVisible] = React.useState(true);
-    const [isLoading, setIsLoading] = React.useState(true);
     const rowsPerPage = 5;
     const [idEdit, setIdEdit] = React.useState(0);
     const [mode, setMode] = React.useState('');
@@ -234,180 +159,44 @@ import {
       };
     };
   
-    const handleFilterSuccess = (newData) => {
-      setOriginalData(newData);
-      setData(newData);
-      setCurrentPage(1);
-      setIsLoading(false);
-    };
-  
-    const handleExport = async () => {
-      setIsLoading(true);
-      try {
-        const token = localStorage.getItem('token');
-        if (!token) {
-          throw new Error('Authentication failed: No token found!');
-        }
-  
-        const response = await fetch(`${API_BASE_URL}/api/admin/export/bills`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-  
-        if (!response.ok) {
-          throw new Error('Failed to export bills');
-        }
-  
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'bills.xlsx';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-  
-        toast({
-          title: 'Export Successful!',
-          description: 'The bill data has been exported to an Excel file.',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-      } catch (error) {
-        console.error('Error exporting bills:', error);
-        toast({
-          title: 'Export Failed!',
-          description: 'An error occurred while exporting the bill data.',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-        });
-      } finally {
-        setIsLoading(false);
+    const handleFilterSuccess = (filters) => {
+      if (onFilterChange) {
+        onFilterChange(filters || {});
       }
+      setCurrentPage(1);
     };
   
-    const submitUserData = async (
-      url,
-      method,
-      formData,
-      expectedResponse,
-      successTitle,
-    ) => {
-      setError([]);
-      console.log(
-        `${method === 'POST' ? 'Saving' : 'Editing'} bill:`,
-        JSON.stringify(formData),
-      );
-  
-      const token = localStorage.getItem('token');
-  
+    const handleSubmit = async (formData) => {
+      setError('');
       try {
-        const response = await fetch(url, {
-          method,
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(formData),
-        });
-  
-        const rawData = await response.text();
-        console.log('Raw response:', rawData);
-  
-        if (rawData === expectedResponse) {
+        if (mode === 'create') {
+          await create.mutateAsync(formData);
           toast({
-            title: successTitle,
+            title: 'Creation Successful!',
             status: 'success',
             duration: 2000,
             isClosable: true,
           });
-  
-          refreshData();
           onClose();
-          return;
-        }
-  
-        let data;
-        try {
-          data = JSON.parse(rawData);
-        } catch (jsonError) {
-          data = { message: rawData };
-        }
-  
-        if (!response.ok) {
-          const errorMessages =
-            data && typeof data === 'object'
-              ? Object.values(data)
-              : ['Bill operation failed'];
-          setError(errorMessages);
-          return;
+        } else if (mode === 'edit') {
+          await update.mutateAsync({ id: idEdit, payload: formData });
+          toast({
+            title: 'Updating Successful!',
+            status: 'success',
+            duration: 2000,
+            isClosable: true,
+          });
+          onClose();
         }
       } catch (err) {
-        console.error('Fetch Error:', err);
-  
-        let errorMessage = 'Error in server, please try later.';
-  
-        if (
-          err.message.includes('Failed to fetch') ||
-          err.message.includes('NetworkError')
-        ) {
-          errorMessage = 'Error in server, please try later.';
-        } else {
-          errorMessage = err.message;
-        }
-  
-        if (errorMessage.includes(' | ')) {
-          setError(errorMessage.split(' | '));
-        } else {
-          setError([errorMessage]);
-        }
+        console.error('API Error:', err);
+        setError(getApiErrorMessage(err));
       }
     };
-  
-    const handleSubmit = async (formData) => {
-      setIsLoading(true);
-      if (mode === 'create') {
-        await submitUserData(
-          `${API_BASE_URL}/api/admin/bills`,
-          'POST',
-          formData,
-          'Bill added successfully',
-          'Creation Successful!',
-        );
-      } else if (mode === 'edit') {
-        await submitUserData(
-          `${API_BASE_URL}/api/admin/bills/edit/${idEdit}`,
-          'PUT',
-          formData,
-          'Bill updated successfully',
-          'Updating Successful!',
-        );
-      }
-      setIsLoading(false);
-    };
-  
+
     const handleView = async (id) => {
-      setIsLoading(true);
       try {
-        const token = localStorage.getItem('token');
-        const response = await fetch(
-          `${API_BASE_URL}/api/admin/bills/${id}`,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-        const rawData = await response.text();
-        console.log('rawData = ', rawData);
-        let data = JSON.parse(rawData);
+        const data = await billsApi.view(id);
         setNewUser(data);
         setMode('view');
         onOpen();
@@ -415,33 +204,18 @@ import {
         console.error('Error viewing bill:', error);
         toast({
           title: 'Failed!',
-          description: 'An error occurred while viewing the bill.',
+          description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
           isClosable: true,
         });
-      } finally {
-        setIsLoading(false);
       }
     };
-  
+
     const handleEdit = async (id) => {
-      setIsLoading(true);
       try {
-        const token = localStorage.getItem('token');
-        const response = await fetch(
-          `${API_BASE_URL}/api/admin/bills/${id}`,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-        const rawData = await response.json();
-        console.log('rawData = ', rawData);
-        setNewUser(rawData);
+        const data = await billsApi.view(id);
+        setNewUser(data);
         setMode('edit');
         setIdEdit(id);
         onOpen();
@@ -449,13 +223,11 @@ import {
         console.error('Error editing bill:', error);
         toast({
           title: 'Failed!',
-          description: 'An error occurred while editing the bill.',
+          description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
           isClosable: true,
         });
-      } finally {
-        setIsLoading(false);
       }
     };
   
@@ -494,58 +266,42 @@ import {
         });
         return;
       }
-  
-      setIsLoading(true);
+
       try {
-        const token = localStorage.getItem('token');
-        const response = await axios.post(
-          `${API_BASE_URL}/api/bills/batch-update-status`,
-          {
-            ids: selectedRows,
-            status: selectedStatus,
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
+        await batchUpdateStatus.mutateAsync({
+          ids: selectedRows,
+          status: selectedStatus,
+        });
+
+        toast({
+          title: 'Status Updated!',
+          description: `Status for ${selectedRows.length} bills updated to ${selectedStatus}.`,
+          status: 'success',
+          duration: 2000,
+          isClosable: true,
+        });
+
+        setData((prevData) =>
+          prevData.map((item) =>
+            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+          ),
         );
-  
-        if (response.status === 200) {
-          toast({
-            title: 'Status Updated!',
-            description: `Status for ${selectedRows.length} bills updated to ${selectedStatus}.`,
-            status: 'success',
-            duration: 2000,
-            isClosable: true,
-          });
-  
-          setData((prevData) =>
-            prevData.map((item) =>
-              selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-            ),
-          );
-          setOriginalData((prevData) =>
-            prevData.map((item) =>
-              selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-            ),
-          );
-          setSelectedRows([]);
-          onStatusModalClose();
-          refreshData();
-        }
+        setOriginalData((prevData) =>
+          prevData.map((item) =>
+            selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
+          ),
+        );
+        setSelectedRows([]);
+        onStatusModalClose();
       } catch (error) {
         console.error('Error updating status:', error);
         toast({
           title: 'Update Failed!',
-          description: 'An error occurred while updating the status.',
+          description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
           isClosable: true,
         });
-      } finally {
-        setIsLoading(false);
       }
     };
   
@@ -559,19 +315,13 @@ import {
     );
   
     React.useEffect(() => {
-      setIsLoading(true);
       if (Array.isArray(tableData)) {
         setOriginalData(tableData);
         setData(tableData);
-        setIsLoading(false);
       } else {
         console.warn('tableData is not an array, skipping update');
-        setIsLoading(false);
       }
     }, [tableData]);
-  
-    const toggleStatusHandler = (id, accessor) =>
-      toggleStatus(id, accessor, setOriginalData, setData);
   
     const columns = React.useMemo(
       () =>
@@ -579,14 +329,15 @@ import {
           columnsConfig,
           textColor,
           setData,
-          toggleStatusHandler,
           toast,
           handleEdit,
           handleView,
           selectedRows,
           setSelectedRows,
+          removeBill,
+          confirmPayment,
         ),
-      [columnsConfig, textColor, selectedRows],
+      [columnsConfig, textColor, selectedRows, removeBill, confirmPayment],
     );
   
     const table = useReactTable({
@@ -633,15 +384,8 @@ import {
         </Flex>
         <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
           <Flex align="center" gap="8px" flexWrap="wrap">
-            <Button
+            <ActionButton
               leftIcon={<FiPlus />}
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
               onClick={() => {
                 onOpen();
                 setMode('create');
@@ -659,20 +403,13 @@ import {
               }}
             >
               New Bill
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-              variant="darkBrand"
-              color="white"
-              fontSize="sm"
-              fontWeight="500"
-              borderRadius="10px"
-              px="15px"
-              py="5px"
               onClick={handleToggleSelectAll}
             >
               {isAllSelected ? 'Deselect All' : 'Select All'}
-            </Button>
+            </ActionButton>
           </Flex>
           <Box w={{ base: '100%', md: '300px' }}>
             <Input
@@ -688,7 +425,7 @@ import {
   
         {isVisible && (
           <>
-            {isLoading || !tableData || tableData.length === 0 ? (
+            {queryLoading ? (
               <Flex
                 justify="center"
                 align="center"
@@ -814,45 +551,26 @@ import {
           onClose={onFilterClose}
           onFilterSuccess={handleFilterSuccess}
         />
-        <Modal isOpen={isStatusModalOpen} onClose={onStatusModalClose}>
-          <ModalOverlay />
-          <ModalContent>
-            <ModalHeader>Setup Bill Status</ModalHeader>
-            <ModalCloseButton />
-            <ModalBody>
-              <Text mb={4}>
-                You are setting up status for {selectedRows.length} bill(s).
-              </Text>
-              <Select
-                placeholder="Select status"
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-              >
-                <option value="PAID">PAID</option>
-                <option value="UNPAID">UNPAID</option>
-                <option value="PENDING">PENDING</option>
-              </Select>
-            </ModalBody>
-            <ModalFooter>
-              <Button
-                variant="darkBrand"
-                color="white"
-                fontSize="sm"
-                fontWeight="500"
-                borderRadius="10px"
-                px="15px"
-                py="5px"
-                mr={3}
-                onClick={handleStatusSubmit}
-              >
-                Submit
-              </Button>
-              <Button variant="ghost" onClick={onStatusModalClose}>
-                Cancel
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
+        <ConfirmModal
+          isOpen={isStatusModalOpen}
+          onClose={onStatusModalClose}
+          title="Setup Bill Status"
+          confirmLabel="Submit"
+          onConfirm={handleStatusSubmit}
+        >
+          <Text mb={4}>
+            You are setting up status for {selectedRows.length} bill(s).
+          </Text>
+          <Select
+            placeholder="Select status"
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value)}
+          >
+            <option value="PAID">PAID</option>
+            <option value="UNPAID">UNPAID</option>
+            <option value="PENDING">PENDING</option>
+          </Select>
+        </ConfirmModal>
       </Card>
     );
   }

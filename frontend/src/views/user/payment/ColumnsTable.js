@@ -13,19 +13,10 @@ import {
     Button,
     useDisclosure,
     Icon,
-    Modal,
-    ModalOverlay,
-    ModalContent,
-    ModalHeader,
-    ModalBody,
-    ModalFooter,
-    ModalCloseButton,
     Link,
   } from '@chakra-ui/react';
   import * as React from 'react';
   import { useToast } from '@chakra-ui/react';
-  import { HStack } from '@chakra-ui/react';
-  import { WarningIcon } from '@chakra-ui/icons';
   import {
     createColumnHelper,
     flexRender,
@@ -33,15 +24,15 @@ import {
     getSortedRowModel,
     useReactTable,
   } from '@tanstack/react-table';
-  import axios from 'axios';
   import { MdCheckCircle, MdCancel, MdHourglassEmpty, MdAutorenew } from 'react-icons/md';
+  import api from 'services/apiConfig';
   // Custom components
   import Card from 'components/card/Card';
-  import Menu from 'components/menu/TableMenu';
   import PaymentModal from './PaymentModal';
+import ActionButton from 'components/buttons/ActionButton';
+import BaseModal from 'components/modals/BaseModal';
   
   const columnHelper = createColumnHelper();
-  const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
   
   export default function BillPaymentTable({ tableData, columnsConfig, refreshData }) {
     const [sorting, setSorting] = React.useState([]);
@@ -68,21 +59,7 @@ import {
     const handleSubmit = async (formData) => {
       setError([]);
       try {
-        const token = localStorage.getItem('token');
-        if (!token) {
-          throw new Error('Authentication failed: No token found!');
-        }
-  
-        const response = await axios.post(
-          `${API_BASE_URL}/api/payments/process`,
-          formData,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
+        const response = await api.post('/payments/process', formData);
   
         if (response.status === 200) {
           toast({
@@ -417,30 +394,17 @@ import {
             id={selectedBillId}
             />
   
-        <Modal isOpen={contentDisclosure.isOpen} onClose={contentDisclosure.onClose} size="2xl">
-          <ModalOverlay />
-          <ModalContent>
-            <ModalHeader>Full Bill Details</ModalHeader>
-            <ModalCloseButton />
-            <ModalBody>
-              <Text>{selectedContent}</Text>
-            </ModalBody>
-            <ModalFooter>
-              <Button
-                variant="darkBrand"
-                color="white"
-                fontSize="sm"
-                fontWeight="500"
-                borderRadius="10px"
-                px="15px"
-                py="5px"
-                onClick={contentDisclosure.onClose}
-              >
-                Close
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
+        <BaseModal
+          isOpen={contentDisclosure.isOpen}
+          onClose={contentDisclosure.onClose}
+          title="Full Bill Details"
+          size="2xl"
+          footer={
+            <ActionButton onClick={contentDisclosure.onClose}>Close</ActionButton>
+          }
+        >
+          <Text>{selectedContent}</Text>
+        </BaseModal>
       </Card>
     );
   }

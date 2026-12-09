@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
-import { Icon, IconButton, Spinner, Flex, Text, Button, Modal, ModalOverlay, ModalContent, ModalHeader, ModalFooter, ModalBody, ModalCloseButton, useDisclosure } from '@chakra-ui/react';
+import { Icon, IconButton, Spinner, Flex, Text, Button, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
+import ConfirmModal from 'components/modals/ConfirmModal';
+import { getApiErrorMessage } from 'services/apiConfig';
 
 const columnHelper = createColumnHelper();
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
-const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
+const ActionsCell = ({
+  row,
+  setData,
+  toast,
+  handleEdit,
+  handleView,
+  removeBill,
+  confirmPayment,
+}) => {
   const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
   const [verifyStatus, setVerifyStatus] = useState('idle'); // For verify button
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -14,19 +23,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const handleDelete = async () => {
     try {
       setStatus('loading');
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-        return;
-      }
-
-      await fetch(`${API_BASE_URL}/api/admin/bills/${row.id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      await removeBill.mutateAsync(row.id);
 
       setStatus('success');
       setTimeout(() => {
@@ -45,7 +42,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
       setStatus('idle');
       toast({
         title: 'Deletion failed!',
-        description: 'An error occurred while deleting the user.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -56,23 +53,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const handleVerify = async () => {
     try {
       setVerifyStatus('loading');
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/api/admin/bills/${row.id}/confirm-payment`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to confirm payment');
-      }
+      await confirmPayment.mutateAsync(row.id);
 
       setVerifyStatus('success');
       setData((prevData) =>
@@ -93,7 +74,7 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
       setVerifyStatus('idle');
       toast({
         title: 'Confirmation failed!',
-        description: 'An error occurred while confirming the payment.',
+        description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -162,29 +143,31 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
         )}
       </Flex>
 
-      <Modal isOpen={isOpen} onClose={onClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Confirm Payment</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Text>Do you want to confirm payment for this bill?</Text>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" onClick={onClose} mr={3}>
-              Cancel
-            </Button>
-            <Button colorScheme="green" onClick={handleVerify} isLoading={verifyStatus === 'loading'}>
-              Confirm
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <ConfirmModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Confirm Payment"
+        message="Do you want to confirm payment for this bill?"
+        confirmLabel="Confirm"
+        onConfirm={handleVerify}
+        confirmProps={{
+          variant: 'solid',
+          colorScheme: 'green',
+          isLoading: verifyStatus === 'loading',
+        }}
+      />
     </>
   );
 };
 
-const columnsBillIcon = ({ setData, toast, handleEdit, handleView }) => {
+const columnsBillIcon = ({
+  setData,
+  toast,
+  handleEdit,
+  handleView,
+  removeBill,
+  confirmPayment,
+}) => {
   return [
     columnHelper.display({
       id: 'actions',
@@ -200,6 +183,8 @@ const columnsBillIcon = ({ setData, toast, handleEdit, handleView }) => {
           toast={toast}
           handleEdit={handleEdit}
           handleView={handleView}
+          removeBill={removeBill}
+          confirmPayment={confirmPayment}
         />
       ),
     }),
