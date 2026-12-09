@@ -14,6 +14,8 @@ Stack: Spring Boot 3.4 (Java 17, Maven) · React 18 (Create React App, Chakra UI
 - Scope source of truth: [docs/problem_statement.md](docs/problem_statement.md)
 - Frontend work against the API contract:
   [docs/knowledge-base/05-frontend-guide.md](docs/knowledge-base/05-frontend-guide.md)
+- Local MySQL setup, migrations, seed data, shared DB and data security:
+  [docs/knowledge-base/06-database.md](docs/knowledge-base/06-database.md)
 
 ## Commands
 
