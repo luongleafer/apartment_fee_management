@@ -14,6 +14,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import java.lang.reflect.Method;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -26,8 +27,12 @@ class PreAuthorizeCoverageTest {
 
     @Test
     void everyBluemoonEndpointExceptLoginHasPreAuthorize() {
-        List<String> violations = handlerMapping.getHandlerMethods().values().stream()
+        List<HandlerMethod> bluemoonHandlers = handlerMapping.getHandlerMethods().values().stream()
                 .filter(this::isBluemoonHandler)
+                .toList();
+        assertFalse(bluemoonHandlers.isEmpty(), "Expected at least one com.bluemoon handler to be scanned");
+
+        List<String> violations = bluemoonHandlers.stream()
                 .filter(hm -> !isAllowedPublicLogin(hm))
                 .filter(hm -> !hasPreAuthorize(hm))
                 .map(hm -> hm.getBeanType().getName() + "#" + hm.getMethod().getName())

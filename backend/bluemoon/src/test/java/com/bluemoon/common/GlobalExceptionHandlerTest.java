@@ -150,4 +150,38 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors", hasSize(0)))
                 .andExpect(jsonPath("$.status").doesNotExist());
     }
+
+    @Test
+    void conflictExceptionReturns409WithDefaultAndCustomCodes() throws Exception {
+        mockMvc.perform(get("/api/test/conflict-default"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Tên đăng nhập đã tồn tại"))
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(get("/api/test/conflict-custom"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PERIOD_ALREADY_PUBLISHED"))
+                .andExpect(jsonPath("$.message").value("Đợt thu đã phát hành"))
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void typeMismatchAndMissingRequestParamReturn400ValidationError() throws Exception {
+        mockMvc.perform(get("/api/test/param").param("count", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"))
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(get("/api/test/param"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"))
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
 }

@@ -1,6 +1,7 @@
 package com.bluemoon.support;
 
 import com.bluemoon.common.exception.BusinessRuleException;
+import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.security.CurrentUser;
 import com.bluemoon.common.security.SecurityUtils;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -71,5 +73,23 @@ public class TestProbeController {
     @PreAuthorize("permitAll()")
     public void frameworkNotFound() {
         throw new ErrorResponseException(HttpStatus.NOT_FOUND);
+    }
+
+    @GetMapping("/conflict-default")
+    @PreAuthorize("permitAll()")
+    public void conflictDefault() {
+        throw new ConflictException("Tên đăng nhập đã tồn tại");
+    }
+
+    @GetMapping("/conflict-custom")
+    @PreAuthorize("permitAll()")
+    public void conflictCustom() {
+        throw new ConflictException("PERIOD_ALREADY_PUBLISHED", "Đợt thu đã phát hành");
+    }
+
+    @GetMapping("/param")
+    @PreAuthorize("permitAll()")
+    public int param(@RequestParam int count) {
+        return count;
     }
 }
