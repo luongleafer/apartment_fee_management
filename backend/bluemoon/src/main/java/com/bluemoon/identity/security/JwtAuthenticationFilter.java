@@ -9,6 +9,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,6 +25,7 @@ import java.util.Optional;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
@@ -41,7 +45,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return "POST".equalsIgnoreCase(request.getMethod())
-                && "/api/auth/login".equals(requestPath(request));
+                && "/api/auth/login".equals(RequestPaths.pathWithinApplication(request));
     }
 
     @Override
@@ -68,7 +72,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        Optional<UserAccount> accountOpt = userAccountRepository.findById(userIdOpt.get());
+        Optional<UserAccount> accountOpt;
+        try {
+            accountOpt = userAccountRepository.findById(userIdOpt.get());
+        } catch (DataAccessException ex) {
+            // Must not escape the chain: a database outage has to reach the client as 500, never as 401,
+            // which the frontend treats as "logged out".
+            log.error("Account lookup failed while authenticating a request", ex);
+            apiErrorWriter.write(
+                    response,
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "INTERNAL_ERROR",
+                    "Đã có lỗi xảy ra, vui lòng thử lại sau"
+            );
+            return;
+        }
         if (accountOpt.isEmpty()) {
             apiErrorWriter.write(
                     response,
@@ -104,14 +122,5 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
         filterChain.doFilter(request, response);
-    }
-
-    private static String requestPath(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-            return uri.substring(contextPath.length());
-        }
-        return uri;
     }
 }

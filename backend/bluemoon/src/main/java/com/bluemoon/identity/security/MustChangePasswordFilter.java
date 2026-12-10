@@ -44,7 +44,7 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
     }
 
     private static boolean isAllowed(HttpServletRequest request) {
-        String path = requestPath(request);
+        String path = RequestPaths.pathWithinApplication(request);
         String method = request.getMethod();
         if (path.equals("/api/auth") || path.startsWith("/api/auth/")) {
             return true;
@@ -53,14 +53,5 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
             return true;
         }
         return "PUT".equalsIgnoreCase(method) && "/api/me/password".equals(path);
-    }
-
-    private static String requestPath(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-            return uri.substring(contextPath.length());
-        }
-        return uri;
     }
 }

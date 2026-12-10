@@ -21,17 +21,22 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Date;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -255,6 +260,97 @@ class SecurityPipelineTest {
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void tokenSignedWithDifferentKeyReturns401() throws Exception {
+        UserAccount user = testUsers.create("staff1", Role.STAFF, AccountStatus.ACTIVE, false);
+        SecretKey otherKey = Jwts.SIG.HS256.key().build();
+        String token = Jwts.builder()
+                .subject("staff1")
+                .claim("uid", user.getId())
+                .issuedAt(Date.from(clock.instant()))
+                .expiration(Date.from(clock.instant().plus(Duration.ofHours(1))))
+                .signWith(otherKey)
+                .compact();
+
+        expectInvalidSession(token);
+    }
+
+    @Test
+    void tokenWithTamperedPayloadReturns401() throws Exception {
+        UserAccount user = testUsers.create("staff1", Role.STAFF, AccountStatus.ACTIVE, false);
+        UserAccount other = testUsers.create("staff2", Role.ADMIN, AccountStatus.ACTIVE, false);
+        String[] parts = testUsers.tokenFor(user).split("\\.");
+        String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+        String forged = payload.replace("\"uid\":" + user.getId(), "\"uid\":" + other.getId());
+        assertNotEquals(payload, forged);
+        String forgedPayload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(forged.getBytes(StandardCharsets.UTF_8));
+
+        expectInvalidSession(parts[0] + "." + forgedPayload + "." + parts[2]);
+    }
+
+    @Test
+    void unsignedTokenReturns401() throws Exception {
+        UserAccount user = testUsers.create("staff1", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = Jwts.builder()
+                .subject("staff1")
+                .claim("uid", user.getId())
+                .issuedAt(Date.from(clock.instant()))
+                .expiration(Date.from(clock.instant().plus(Duration.ofHours(1))))
+                .compact();
+
+        expectInvalidSession(token);
+    }
+
+    @Test
+    void deletedUserReturns401() throws Exception {
+        UserAccount user = testUsers.create("staff1", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(user);
+        userAccountRepository.deleteAll();
+
+        expectInvalidSession(token);
+    }
+
+    @Test
+    void mustChangePasswordAllowlistIsExactPathAndMethod() throws Exception {
+        UserAccount user = testUsers.create("fresh", Role.STAFF, AccountStatus.ACTIVE, true);
+        String token = "Bearer " + testUsers.tokenFor(user);
+
+        // Allowlisted requests pass the filter: the controller answers (200, and 400 for the missing body)
+        // instead of 403 PASSWORD_CHANGE_REQUIRED from the filter.
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("fresh"));
+        mockMvc.perform(put("/api/me/password").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(get("/api/auth/anything").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        // Same paths with another method, and look-alike paths, stay blocked.
+        mockMvc.perform(put("/api/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+        mockMvc.perform(get("/api/me/password").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+        mockMvc.perform(get("/api/me/other").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+        mockMvc.perform(get("/api/authx/login").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    }
+
+    private void expectInvalidSession(String token) throws Exception {
+        mockMvc.perform(get("/api/test/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Phiên đăng nhập không hợp lệ hoặc đã hết hạn"))
                 .andExpect(jsonPath("$.status").doesNotExist());
     }
 }
