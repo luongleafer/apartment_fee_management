@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * {@code POST /api/auth/login}: the only endpoint without {@code @PreAuthorize}.
+ * {@code JwtAuthenticationFilter} skips this path, so a stale token sent by the frontend does not block login.
+ */
 @RestController
 @RequestMapping(value = "/api/auth", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AuthController {

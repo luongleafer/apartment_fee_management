@@ -20,6 +20,15 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+/**
+ * Login. Every failure that could reveal whether an account exists returns the same
+ * 401 {@code BAD_CREDENTIALS}:
+ * <ul>
+ *   <li>A password over 72 bytes is refused before {@code matches}, which would silently compare only the first 72 bytes.</li>
+ *   <li>An unknown username still runs one BCrypt check against a dummy hash, so it takes as long as a wrong password.</li>
+ *   <li>{@code LOCKED} is checked only after the password is right, so a guesser cannot learn that an account is locked.</li>
+ * </ul>
+ */
 @Service
 public class AuthService {
 

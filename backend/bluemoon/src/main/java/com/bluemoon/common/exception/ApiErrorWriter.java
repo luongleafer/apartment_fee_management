@@ -11,6 +11,13 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+/**
+ * Error path 2 of 3: writes an {@link ApiError} directly to the response, for code that runs outside
+ * Spring MVC (security filters, authentication entry point, access denied handler, firewall rejection).
+ * <p>It only sets status, content type and body. It deliberately does not call {@code reset()},
+ * {@code resetBuffer()} or {@code sendError()}: those would drop the CORS headers that {@code CorsFilter} has already
+ * added, and the browser would then hide the error from the frontend.
+ */
 @Component
 public class ApiErrorWriter {
 

@@ -18,6 +18,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.Optional;
 
+/**
+ * Issues and verifies the access token. Claims: {@code sub} = username, {@code uid} = account id,
+ * {@code role}, {@code iat}, {@code exp}; signed with HS256.
+ * <p>Verification only answers "which account is this": {@link #parseUserId(String)} returns empty for a bad
+ * signature, another algorithm, an expired token or a malformed {@code uid}. Role and status are not trusted from
+ * the token; {@code JwtAuthenticationFilter} reads them from the database. Time comes from the {@code Clock} bean.
+ */
 @Service
 public class JwtService {
 

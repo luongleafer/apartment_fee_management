@@ -15,6 +15,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
+/**
+ * On startup, creates the first {@code admin} account (role ADMIN, {@code mustChangePassword = true}) when no
+ * ADMIN exists, with the password from {@code ADMIN_INIT_PASSWORD}. Fails fast if that password is missing or
+ * breaks the password rule, so the app never starts without a way to log in. Does nothing once an ADMIN exists.
+ */
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 

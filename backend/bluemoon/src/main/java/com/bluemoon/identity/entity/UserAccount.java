@@ -15,6 +15,11 @@ import lombok.ToString;
 
 import java.time.LocalDateTime;
 
+/**
+ * A board member account (table {@code user_account}, migration {@code V20261209_1}). Residents are not
+ * accounts. Accounts are never deleted, only locked. Entity only: controllers return DTOs, and
+ * {@code toString} leaves out the password hash so it never reaches a log.
+ */
 @Entity
 @Table(name = "user_account")
 @Getter

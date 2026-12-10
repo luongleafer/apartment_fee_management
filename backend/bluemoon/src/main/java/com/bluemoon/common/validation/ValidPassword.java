@@ -9,6 +9,10 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/**
+ * Password rule (identity.md rule 2): at least 8 characters, at most 72 UTF-8 bytes, letters and digits.
+ * Validated by {@link ValidPasswordValidator}.
+ */
 @Documented
 @Constraint(validatedBy = ValidPasswordValidator.class)
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD, ElementType.RECORD_COMPONENT})

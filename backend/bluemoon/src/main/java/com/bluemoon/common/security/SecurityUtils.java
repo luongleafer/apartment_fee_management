@@ -5,6 +5,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+/**
+ * Access to the current user from services and controllers. Use {@link #currentUserId()} instead of
+ * taking a user id from the request body. Throws 401 {@code UNAUTHORIZED} when there is no authenticated
+ * {@link CurrentUser} (anonymous request or a test principal of another type).
+ */
 public final class SecurityUtils {
 
     private SecurityUtils() {

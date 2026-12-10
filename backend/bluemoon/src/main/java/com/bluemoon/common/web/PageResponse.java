@@ -5,6 +5,11 @@ import org.springframework.data.domain.Page;
 import java.util.List;
 import java.util.function.Function;
 
+/**
+ * Paged list response {@code {content, page, size, totalElements, totalPages}} (04-api-conventions.md).
+ * Controllers return this instead of Spring's {@code Page}; use {@link #of(Page, Function)} to map entities to DTOs.
+ * {@code page} is zero-based. The maximum page size is set by {@code spring.data.web.pageable.max-page-size}.
+ */
 public record PageResponse<T>(
         List<T> content,
         int page,

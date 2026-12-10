@@ -7,6 +7,10 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.format.DateTimeFormatter;
 
+/**
+ * Serializes every {@code LocalDateTime} as {@code yyyy-MM-dd'T'HH:mm:ss} (no fraction of a second, no zone),
+ * the date-time format of the API contract.
+ */
 @Configuration
 public class JacksonConfig {
 

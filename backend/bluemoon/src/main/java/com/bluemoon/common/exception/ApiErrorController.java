@@ -13,6 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 
+/**
+ * Error path 3 of 3: the servlet container's {@code /error} dispatch (errors raised outside MVC and
+ * outside the security filters, e.g. an exception escaping a filter). Replaces Boot's default error controller,
+ * whose body has {@code status}/{@code path} fields that break the API error contract.
+ * <p>{@code SecurityConfig} permits {@code DispatcherType.ERROR}, so an error never turns into a 401 here.
+ */
 @Hidden
 @RestController
 @RequestMapping("${server.error.path:${error.path:/error}}")

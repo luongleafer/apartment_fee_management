@@ -13,6 +13,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/**
+ * While the account has {@code mustChangePassword} (new account or reset password), blocks every endpoint
+ * with 403 {@code PASSWORD_CHANGE_REQUIRED} except {@code /api/auth/**}, {@code GET /api/me} and
+ * {@code PUT /api/me/password}. Never put a new endpoint under {@code /api/auth/}: it would bypass this check.
+ * <p>Runs right after {@link JwtAuthenticationFilter}; not a bean for the same reason.
+ */
 public class MustChangePasswordFilter extends OncePerRequestFilter {
 
     private final ApiErrorWriter apiErrorWriter;

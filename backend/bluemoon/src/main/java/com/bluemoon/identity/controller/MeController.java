@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * The current account: {@code GET /api/me} and {@code PUT /api/me/password}. The account is always taken
+ * from the token ({@code SecurityUtils.currentUserId()}); requests never carry a user id. Both stay reachable
+ * while {@code mustChangePassword} is set.
+ */
 @RestController
 @RequestMapping(value = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)
 public class MeController {

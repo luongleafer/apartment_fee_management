@@ -23,6 +23,18 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Turns a {@code Bearer} token into a {@link com.bluemoon.common.security.CurrentUser} principal.
+ * <ul>
+ *   <li>No Bearer header: passes through; a protected endpoint then gets 401 from the entry point.</li>
+ *   <li>Invalid or expired token, or deleted account: 401 {@code UNAUTHORIZED}. Locked account: 401 {@code ACCOUNT_LOCKED}.</li>
+ *   <li>Role and {@code mustChangePassword} come from the database row, so locking an account or changing its role
+ *       takes effect on the very next request.</li>
+ *   <li>Skips {@code POST /api/auth/login}: the frontend always attaches its stored token, even a stale one.</li>
+ * </ul>
+ * Created with {@code new} in {@code SecurityConfig}, not as a bean: a bean would also be registered by Boot as a
+ * container-level filter and run twice.
+ */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);

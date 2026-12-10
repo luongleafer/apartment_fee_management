@@ -8,6 +8,10 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Swagger UI at {@code /swagger-ui.html} (public). Declares the {@code bearerAuth} JWT scheme so the
+ * "Authorize" button can call protected endpoints with a token from {@code POST /api/auth/login}.
+ */
 @Configuration
 public class OpenApiConfig {
 

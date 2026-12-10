@@ -40,6 +40,20 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Error path 1 of 3: exceptions thrown inside Spring MVC (controllers, argument binding, validation,
+ * {@code @PreAuthorize}). Maps each to an {@link ApiError}.
+ * <ul>
+ *   <li>{@link ApiException} and subclasses: their own status and code.</li>
+ *   <li>Validation and unreadable bodies: 400 {@code VALIDATION_ERROR}.</li>
+ *   <li>{@code AccessDeniedException} from {@code @PreAuthorize}: 403 {@code FORBIDDEN} (must not fall into the 500 handler).</li>
+ *   <li>Other framework errors ({@code ErrorResponse}): their own status, 404 as {@code NOT_FOUND}, other 4xx as
+ *       {@code VALIDATION_ERROR}, 5xx as {@code INTERNAL_ERROR}.</li>
+ *   <li>Anything else: logged with stack trace, 500 {@code INTERNAL_ERROR} without details.</li>
+ * </ul>
+ * Path 2 is {@link ApiErrorWriter} (filters and security entry points), path 3 is {@link ApiErrorController}
+ * (container error dispatch).
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
