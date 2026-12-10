@@ -5,8 +5,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 
 > **Legacy baseline:** This folder still targets the legacy apartment
 > endpoints and editable status/kiosk fields until M2-01..M2-05 migrate it to
-> `residence.md` (`STANDARD`/`PENTHOUSE`, derived `VACANT`/`OCCUPIED`, server
-> pagination, `/apartments/export`).
+> [residence.md](../../../../../docs/knowledge-base/modules/residence.md)
+> (`STANDARD`/`PENTHOUSE`, derived `VACANT`/`OCCUPIED`, server pagination,
+> `/apartments/export`).
 
 ## Files
 
@@ -28,7 +29,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 - `FilterModal.js` — config for the shared `FilterModal`: apartment number,
   room number, floors, min/max area, status, type. `pipeFields` are floors,
   status, type.
-- `ColumnsData.js` — re-exports `columnsAppartmentDataColumns`.
+- `ColumnsData.js` — re-exports all shared column configs from
+  `variables/columnsData` (`columnsAppartmentDataColumns` is the one used here).
 - `AppartmentIconButton.js` — action column: view residents + edit.
 
 ## Gotchas
@@ -37,6 +39,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   touches imports and is best done as a deliberate refactor.
 - `PENHOUSE` is the legacy spelling used by the current form/template; M2-03
   replaces it with `PENTHOUSE` and removes `KIOT` and manual status per
-  `residence.md` / `03-erd.md`.
+  [residence.md](../../../../../docs/knowledge-base/modules/residence.md#api-nháp) /
+  [03-erd.md](../../../../../docs/knowledge-base/03-erd.md).
 - The table keeps a local copy of rows for instant UI updates; the query
   invalidation from mutations remains the source of truth.

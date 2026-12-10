@@ -19,8 +19,8 @@ not put page business logic here.
 
 ## Rules & gotchas
 
-- Edit `src/routes.js` to add/change navigation; `getActiveRoute` / `getActiveNavbar`
-  match `window.location.href` against `layout + path`, so keep route paths
-  unique prefixes and ensure sidebar items have an `icon`.
+- Route/icon rule: see the `routes.js` bullet in [../AGENTS.md](../AGENTS.md). Keep route paths
+  unique prefixes because `getActiveRoute`/`getActiveNavbar` match
+  `window.location.href` against `layout + path`.
 - `admin` and `user` shells currently duplicate `getActiveRoute`/`getRoutes`
   logic; keep them consistent until `user/` is decommissioned.

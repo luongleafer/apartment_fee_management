@@ -3,6 +3,12 @@
 Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 `services/adminApi.js` (`billsApi`), `hooks/admin/useAdminBills.js`.
 
+> **Legacy baseline:** this folder is the legacy manual-bill screen until M4.
+> The target obligations/payments contract — including the removal of manual
+> bill CRUD — is owned by
+> [billing.md](../../../../../docs/knowledge-base/modules/billing.md) (periods in
+> [fee.md](../../../../../docs/knowledge-base/modules/fee.md)).
+
 ## Files
 
 - `index.jsx` — page. Holds `filters`, calls `useBillsQuery`, renders
@@ -19,7 +25,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 - `FilterModal.js` — shared-filter config: apartment number, description,
   min/max amount, bill type, due-date range, status, floors. `floors` is a pipe
   field.
-- `ColumnsData.js` — re-exports `columnsBillDataColumns`.
+- `ColumnsData.js` — re-exports all shared column configs from
+  `variables/columnsData` (`columnsBillDataColumns` is the one used here).
 - `IconButton.js` — action column: view, edit, delete (with loading/success
   states), and "Verify" payment for `UNPAID` bills (confirm modal →
   `confirmPayment`, sets row status to `PAID`).

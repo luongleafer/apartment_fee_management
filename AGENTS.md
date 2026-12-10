@@ -22,7 +22,7 @@ Stack: Spring Boot 3.4 (Java 17, Maven) · React 18 (Create React App, Chakra UI
 Backend (run in `backend/bluemoon/`):
 
 | Task        | Command                                                   |
-|-------------|-----------------------------------------------------------|
+| ----------- | --------------------------------------------------------- |
 | Build       | `./mvnw -q package -DskipTests`                           |
 | Test (all)  | `./mvnw test`                                             |
 | Test (one)  | `./mvnw test -Dtest=ClassName#methodName`                 |
@@ -31,7 +31,7 @@ Backend (run in `backend/bluemoon/`):
 Frontend (run in `frontend/`):
 
 | Task    | Command                                 |
-|---------|-----------------------------------------|
+| ------- | --------------------------------------- |
 | Install | `npm ci`                                |
 | Run     | `npm start`                             |
 | Test    | `CI=true npm test -- --passWithNoTests` |
@@ -41,9 +41,7 @@ Local config: copy `backend/bluemoon/src/main/resources/application-local.proper
 to `application-local.properties` (git-ignored) and fill in the DB password and JWT secret.
 
 > Until `refactor/be-foundation` is merged: `mvnw` is not executable (use `sh ./mvnw`),
-> `./mvnw test` needs a running local MySQL, the `local` profile does not exist yet,
-> and `npm ci` fails because `package-lock.json` is not committed (use `npm install`).
-> Remove this note once those are fixed.
+> `./mvnw test` needs a running local MySQL, the `local` profile does not exist yet.
 
 ## Definition of done
 

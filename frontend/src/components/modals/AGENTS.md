@@ -12,15 +12,17 @@ Shared shell.
   `formProps`, `showCloseButton`, `isCloseButtonDisabled`, `children`.
 - If `footer` is provided, it renders a `ModalFooter`; if `formProps` is
   provided, body + footer are wrapped in `<form {...formProps}>`.
-- Used by every form/detail modal.
+- Used by the form/detail modals; `PaginatedTableModal` builds its own Chakra
+  `Modal` instead.
 
 ## `ConfirmModal.js`
 
 Generic confirmation dialog built on `BaseModal`.
 
-- Props: `title`, `message` (fallback body), `children` (custom body such as a
-  status `Select`), `confirmLabel`, `cancelLabel`, `onConfirm`, `isConfirming`,
-  `confirmProps`, `cancelProps`.
+- Props: `isOpen`, `onClose` (required), `title`, `message` (fallback body),
+  `children` (custom body such as a status `Select`), `confirmLabel`,
+  `cancelLabel`, `onConfirm`, `isConfirming`, `confirmProps`, `cancelProps`,
+  `size` (default `md`).
 - Used for batch activate/delete/notify, status updates, and payment
   verification.
 
@@ -51,5 +53,6 @@ Read-only paginated table modal used by profile list modals.
 ## Rules
 
 - Keep form state and submit handlers in the caller.
-- Surface errors with `FormErrors` inside the modal body.
+- Surface errors with `FormErrors` inside the modal body (error rule in
+  [../../../AGENTS.md](../../../AGENTS.md) and [../../services/AGENTS.md](../../services/AGENTS.md)).
 - Add new shells here only if they are genuinely reusable.

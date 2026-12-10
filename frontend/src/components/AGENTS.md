@@ -4,9 +4,9 @@ Parent rules: [../../AGENTS.md](../../AGENTS.md). Modals detail:
 [modals/AGENTS.md](modals/AGENTS.md).
 
 Reusable components imported via absolute aliases (`components/modals/BaseModal`).
-Prefer these primitives over raw Chakra markup; use theme tokens and
-`useColorModeValue`. Do not import `views/` from here, and preserve `default`
-exports.
+Prefer these primitives over raw Chakra markup; theme and token rules are owned
+by [../theme/AGENTS.md](../theme/AGENTS.md). Do not import `views/` from here, and
+preserve `default` exports.
 
 ## Component index
 
@@ -16,8 +16,8 @@ exports.
 - `card/Card.js` — `Box` bound to `theme/additions/card/card.js` via
   `useStyleConfig('Card', { variant })`. Container for tables and profile panels.
 - `errors/FormErrors.js` — renders an error string or array with `WarningIcon`;
-  pair with `getApiErrorMessage(error)` and `getFieldErrors(error)` from
-  `services/apiConfig`/`services/apiErrors`.
+  pair it following the error rule in [../../AGENTS.md](../../AGENTS.md) (parser
+  and helpers in [../services/AGENTS.md](../services/AGENTS.md)).
 - `fields/` — labeled `auth`-variant controls: `AuthInput.js` (with `secure`
   password eye toggle), `FormInput.js`, `FormSelect.js`. `showRequired` controls
   the red asterisk independently of `isRequired`; pass `name` for controlled
@@ -41,4 +41,5 @@ exports.
   `UserListModal.js`, `BillListModal.js`, `ChangePassModal.js`. Supports
   `views/common/Profile.jsx`; `General` and `ApartmentList` still call legacy
   `/user/*` endpoints directly (slated for M1-08/M1-09 and M5-01/M5-05).
-  `UserListModal` is also reused by `views/admin/apartment`.
+  `UserListModal` is also reused by `views/admin/apartment` (`ApartmentTable`) and
+  `views/admin/bill` (`BillTable`).

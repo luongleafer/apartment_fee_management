@@ -7,7 +7,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > still includes delete/notification flows. M1-11..M1-20 and M2-14 split
 > account administration (`/admin/users`, lock-not-delete, self/last-admin
 > guards) from resident management (`/households`, `/residents`) and remove
-> `NotifModal` (M5-02).
+> `NotifModal` (M5-02). The values shown below are current-code values; the
+> target account status/roles are defined in
+> [identity.md](../../../../../docs/knowledge-base/modules/identity.md).
 
 ## Files
 

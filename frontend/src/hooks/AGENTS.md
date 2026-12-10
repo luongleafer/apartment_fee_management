@@ -20,9 +20,9 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
 
 ## Rules
 
-- Add new transport to `services/`, query keys to `services/adminKeys.js`, then
-  follow `useXQuery(filters)` + `useXMutations()` invalidating `root`.
+- Add transport in [services/](../services/AGENTS.md) and keys in `services/adminKeys.js` before
+  adding a hook; the API-boundary rule is in [../../AGENTS.md](../../AGENTS.md).
 - Query errors are surfaced by consuming views/tables, not translated here.
 - Note: Several current mutations (`remove`, `batchDelete`, `notify`,
-  `confirmPayment`, `batchUpdateStatus`) belong to the legacy contract and will
-  be replaced during M1–M4.
+  `confirmPayment`, `batchUpdateStatus`) belong to the legacy contract; their
+  replacement is owned by the M1/M4 rows in [../../PROGRESS.md](../../PROGRESS.md).

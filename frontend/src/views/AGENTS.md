@@ -15,9 +15,10 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
     accepts string or `{ token }`, decodes JWT for `ROLE_ADMIN` (`/admin/dashboard`)
     or `ROLE_USER` (`/user/profile`). Failed login sets inline error without
     triggering the global `401` redirect.
-  - **Target behavior (M1-01..M1-05):** post `{ username, password }`, read
-    `{ token, expiresAt, user }` (no JWT role decoding), route `ADMIN` /
-    `ACCOUNTANT` / `STAFF`, and gate `mustChangePassword`.
+  - Target login/session contract: the login and `/me` sections of
+    [identity.md](../../../docs/knowledge-base/modules/identity.md#api) plus
+    [04#xác-thực](../../../docs/knowledge-base/04-api-conventions.md#xác-thực)
+    (M1-01..M1-05).
 - `common/` — shared across admin/user shells (`HomePage.jsx` static intro
   mapped to `/admin/dashboard` and `/user/profile`; `Profile.jsx` single caller
   of legacy `GET /user/home` passing data to `components/profile/*`, using an
@@ -31,7 +32,8 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 
 1. `index.jsx` — owns `filters` state, calls `useXQuery(filters)`, renders table.
 2. `XTable.js` — table state, sorting, 300 ms debounced search, pagination
-   (currently client-side 5 rows/page; target M1/M2/M4 uses server pagination),
+   (currently client-side, 5 rows/page; the server-pagination move is tracked by
+   M1-11/M2-02/M4-03 in [PROGRESS.md](../../PROGRESS.md)),
    selection, modals, and `useXMutations()` (`mutateAsync` + local toasts).
 3. `XModal.js` — create/edit/view form driven by `mode` and `userData`.
 4. `FilterModal.js` — thin config wrapper around `components/modals/FilterModal`.
@@ -42,6 +44,6 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 - DTO fields are camelCase; enums are uppercase in code and formatted only in
   cell renderers.
 - Destructive/batch actions use `ConfirmModal`.
-- Money is integer VND; format only at display time with `formatVnd` from
-  `utils/formatters` (`850.000 đ`). Do not add new `Intl.NumberFormat('en-US')`
+- Money and enum display go through `utils/formatters` (guardrail 5 in
+  [../../AGENTS.md](../../AGENTS.md)); do not add new `Intl.NumberFormat('en-US')`
   calls.

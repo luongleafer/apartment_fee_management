@@ -1,7 +1,14 @@
 # PROGRESS — frontend migration task ledger
 
 > Companion to [TODO.md](TODO.md) · baseline checked 2026-12-09
-> Final feature milestone: billing ([billing.md](../docs/knowledge-base/modules/billing.md))
+> Milestones and sequencing: [TODO.md](TODO.md) (billing is the final milestone of this plan).
+> 2026-12-10: frontend docs aligned to docs/ as source of truth (AGENTS tree + TODO/PROGRESS
+> de-duplicated); docs/ itself unchanged.
+
+`docs/knowledge-base/modules/*.md` and
+[04-api-conventions.md](../docs/knowledge-base/04-api-conventions.md) own the API contract.
+Task titles abbreviate those module API rows: endpoint paths and error codes inside
+titles are shorthand, and the module docs win on any conflict.
 
 This file is the only source of truth for task status. Update it in the same PR
 as the work. Evidence cites `path:symbol` (or `path:line` when the symbol is
@@ -9,7 +16,10 @@ generic), relative to the repository root.
 
 ## Status and evidence rules
 
-Allowed status values: **not started**, **in progress**, **done**.
+Allowed status values: **not started**, **in progress**, **done**. The 🟡/🟢 symbols
+used below are defined in
+[04#trạng-thái-endpoint](../docs/knowledge-base/04-api-conventions.md#trạng-thái-endpoint);
+they are not redefined here.
 
 A task is `done` only when all of the following are true:
 
@@ -18,12 +28,16 @@ A task is `done` only when all of the following are true:
    run with role, steps and result. "It compiles" is not task evidence.
 3. `CI=true npm test -- --passWithNoTests` and `npm run build` pass for the
    branch. Build warnings must be listed, not hidden.
-4. For a task that talks to a real endpoint: the endpoint is 🟢 implemented, or
-   the evidence cites a recorded backend response/fixture. UI built against a
-   mock is only evidence for the corresponding **mock** task, not the
+4. For a task that talks to a real endpoint: the endpoint is 🟢 implemented
+   ([04#trạng-thái-endpoint](../docs/knowledge-base/04-api-conventions.md#trạng-thái-endpoint)),
+   or the evidence cites a recorded backend response/fixture. UI built against
+   a mock is only evidence for the corresponding **mock** task, not the
    integration task.
 5. The evidence names the command, test name, file/symbol, or PR. Dates use
    `YYYY-MM-DD`.
+6. An endpoint whose module file still marks request/response examples `TODO`
+   cannot be mocked from guesses: ask the module owner named in
+   [05-frontend-guide.md](../docs/knowledge-base/05-frontend-guide.md) instead.
 
 `in progress` means some acceptance criteria are met and the remainder is stated
 in the evidence column. Anything else is `not started`.
@@ -33,26 +47,25 @@ in the evidence column. Anything else is `not started`.
 | Status      |  Count |
 | ----------- | -----: |
 | done        |     11 |
-| in progress |      1 |
-| not started |     65 |
+| in progress |      2 |
+| not started |     64 |
 | **Total**   | **77** |
 
-The counts refer to the task tables below. The plan is intentionally honest:
-most target endpoints are still 🟡 planned, so most integration tasks have not
-started.
+The counts refer to the task tables below. Integration tasks cannot be marked `done` yet (rule 4);
+mock-first work can start wherever module examples exist (🟡 per [04#trạng-thái-endpoint](../docs/knowledge-base/04-api-conventions.md#trạng-thái-endpoint), [05-frontend-guide.md](../docs/knowledge-base/05-frontend-guide.md)).
 
 ## M0 — Contract-aligned foundation
 
 | ID    | Task                                                                                                          | Status      | Evidence                                                                                                                                                                                                                                   |
 | ----- | ------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M0-01 | Inventory current API usage and document a planning-level old → new endpoint map                              | done        | Map in `TODO.md` Appendix A.2; current paths re-verified against `frontend/src/services/adminApi.js:usersApi`, `adminApi.js:billsApi`, `adminApi.js:apartmentsApi` and the direct `api.*` calls under `frontend/src/views/` on 2026-12-09. |
+| M0-01 | Inventory current API usage and document a planning-level old → new endpoint map                              | done        | Old→new mapping is owned by each module's API table (the *Thay cho API cũ* column) plus the [04 removed-API list](../docs/knowledge-base/04-api-conventions.md#api-cũ-bị-bỏ-không-có-thay-thế); the former TODO appendix endpoint map was removed on 2026-12-10 as a duplicate. Current paths re-verified against `frontend/src/services/adminApi.js:usersApi`, `adminApi.js:billsApi`, `adminApi.js:apartmentsApi` and the direct `api.*` calls under `frontend/src/views/` on 2026-12-09. |
 | M0-02 | Freeze identity contract examples (login, `/me`, account CRUD) with the module owner                          | done        | Examples frozen against `docs/knowledge-base/modules/identity.md` (owner: Sơn) into `frontend/src/test/fixtures/identity.js:loginRequest/loginResponse/meResponse/accountPage`; provenance and change rule in `frontend/src/test/fixtures/README.md` (2026-12-09).                                                                                                                    |
 | M0-03 | Add shared contract helpers: `{code,message,errors[]}` parser, server-pagination helpers, query-param builder | done        | `frontend/src/services/apiErrors.js:parseApiError/getFieldErrors/isApiErrorCode`; `frontend/src/services/pagination.js:buildPageQuery/buildQueryParams/normalizePageResponse/getPageRange`; covered by `apiErrors.test.js` and `pagination.test.js` (2026-12-09).                                                                                        |
-| M0-04 | Keep a single HTTP boundary via `services/apiConfig.js`                                                       | done        | `frontend/src/services/apiConfig.js:api` is the only `axios` import; no `fetch(` under `frontend/src` (search 2026-12-09).                                                                                                                 |
+| M0-04 | Keep a single HTTP boundary via `services/apiConfig.js`                                                       | done        | `frontend/src/services/apiConfig.js:api` is the single axios instance, and there is no `fetch(`/direct `axios` import under `frontend/src` (search 2026-12-09). Direct `api.*` calls from components still exist and are tracked by M5-05 — they go through the `apiConfig.js` instance.                    |
 | M0-05 | Keep one singleton TanStack `QueryClient` and clear it on logout/401                                          | done        | `frontend/src/queryClient.js:queryClient`; cleared in `frontend/src/services/apiConfig.js:api.interceptors.response` (401) and `frontend/src/components/navbar/NavbarLinksAdmin.js:HeaderLinks` (logout).                                  |
 | M0-06 | Record a reproducible test/build baseline                                                                     | done        | 2026-12-09: `CI=true npm test -- --passWithNoTests` → exit 0; `npm run build` → compiled with pre-existing warnings (listed in M5-06).                                                                                                     |
-| M0-07 | Add a test harness and API fixtures for identity/residence/fee/billing                                        | done        | Harness: `frontend/src/setupTests.js` (jest-dom + `TextEncoder`/`TextDecoder` polyfills for React Router 7), `frontend/src/test/renderWithProviders.jsx:renderWithProviders/createTestQueryClient` (Chakra + TanStack Query + `MemoryRouter`); fixtures `frontend/src/test/fixtures/{identity,residence,fee,billing,errors}.js` with provenance README and contract guards in `frontend/src/test/fixtures.test.js`. 2026-12-09: `CI=true npm test -- --watchAll=false` → 7 suites / 79 tests pass; helper coverage 99.2 % statements / 98.7 % branches (`apiConfig`, `apiErrors`, `pagination`, `formatters`, `policy`, `roles`). |
-| M0-08 | Document the frontend architecture in a root + branch AGENTS.md tree                                          | done        | 14 `AGENTS.md` files under `frontend/` (root + 13 branch files, condensed from 38); relative links validated 2026-12-09.                                                                                                                   |
+| M0-07 | Add a test harness and API fixtures for identity/residence/fee/billing                                        | done        | Harness: `frontend/src/setupTests.js` (jest-dom + `TextEncoder`/`TextDecoder` polyfills for React Router 7), `frontend/src/test/renderWithProviders.jsx:renderWithProviders/createTestQueryClient` (Chakra + TanStack Query + `MemoryRouter`); fixtures `frontend/src/test/fixtures/{identity,residence,fee,billing,errors}.js` with provenance README and contract guards in `frontend/src/test/fixtures.test.js`. 2026-12-10: `CI=true npm test -- --passWithNoTests` → 7 suites / 79 tests pass. |
+| M0-08 | Document the frontend architecture in a root + branch AGENTS.md tree                                          | done        | 14 `AGENTS.md` files under `frontend/` (root + 13 branch files, condensed from 38); relative links validated 2026-12-09; relative links and anchors re-validated 2026-12-10.                                                               |
 | M0-09 | Define role constants and a route/action policy map for ADMIN, ACCOUNTANT, STAFF                              | done        | `frontend/src/constants/roles.js:ROLES/ROLE_VALUES/ROLE_LABELS/isRole`; `frontend/src/constants/policy.js:ACTIONS/ACTION_POLICIES/ROUTE_POLICIES/can/canAccessRoute/filterAuthorizedRoutes` derived from the identity permission matrix; covered by `policy.test.js` (2026-12-09).                                                        |
 | M0-10 | Add shared formatters/mappers for VND, `yyyy-MM-dd` dates, local ISO instants and enum labels                 | done        | `frontend/src/utils/formatters.js:formatVnd/formatDate/formatDateTime/toApiDate/toLocalIsoInstant/formatEnumLabel/ENUM_LABELS`; inline `Intl.NumberFormat('en-US', …)` replaced in `views/admin/utilities/BatchBillCreation.jsx` and `UtilityBillsCreation.jsx`; covered by `formatters.test.js` (2026-12-09).                              |
 
@@ -63,7 +76,7 @@ started.
 | M1-01 | Change login request body from `{name,password}` to `{username,password}`                                                                                                                              | not started | —; `frontend/src/views/auth/signIn/index.jsx:SignIn` builds `requestBody = { name, password }` (line 85).                                                                                                                                                                                                                                                        |
 | M1-02 | Parse login response `{token, expiresAt, user}` and store the user; stop decoding the JWT for role                                                                                                     | not started | —; `frontend/src/views/auth/signIn/index.jsx:SignIn` calls `jwtDecode` (lines 51, 107) and persists only the token.                                                                                                                                                                                                                                              |
 | M1-03 | Bootstrap the session with `GET /me` on app load and expose the current user to guards/layouts                                                                                                         | not started | —; no `GET /me` anywhere under `frontend/src`; `frontend/src/views/common/Profile.jsx:Profile` still loads the session from `/user/home` (line 20).                                                                                                                                                                                                              |
-| M1-04 | Route by role `ADMIN`/`ACCOUNTANT`/`STAFF` from the user object, with a single landing page policy                                                                                                     | not started | —; `frontend/src/views/auth/signIn/index.jsx:SignIn` navigates `ROLE_ADMIN` → `/admin/dashboard`, `ROLE_USER` → `/user/profile` (lines 63–66, 117–120).                                                                                                                                                                                                          |
+| M1-04 | Route by role `ADMIN`/`ACCOUNTANT`/`STAFF` from the user object, with a single landing page policy                                                                                                     | not started | —; `frontend/src/views/auth/signIn/index.jsx:SignIn` navigates `ROLE_ADMIN` → `/admin/dashboard`, `ROLE_USER` → `/user/profile` (lines 63–66, 117–120). The landing-page policy is a frontend proposal: docs contain no landing-page rule yet (nearest: [reporting.md](../docs/knowledge-base/modules/reporting.md) dashboard, whose metrics are still `TODO`).          |
 | M1-05 | Add the forced-password-change gate for `mustChangePassword` and `403 PASSWORD_CHANGE_REQUIRED`                                                                                                        | not started | —; `frontend/src/services/apiConfig.js:api.interceptors.response` has no `mustChangePassword`/`data.code` branch, and `frontend/src/routes.js:authRoutes` has only `/sign-in`.                                                                                                                                                                                   |
 | M1-06 | Handle 401/403 by `code`: 401 clears session; `PASSWORD_CHANGE_REQUIRED` routes to change password; other 403 shows permission error; login 401 (`BAD_CREDENTIALS`/`ACCOUNT_LOCKED`) stays on the form | in progress | 401 clear + redirect in `frontend/src/services/apiConfig.js:api.interceptors.response`; 403 is only `console.error`, `data.code` is never read, and `routes.js:authRoutes` has no forced-change route. Login 401 stays inline in `signIn/index.jsx:SignIn`. Remaining: code branches, `errors[]` field mapping, forced-change redirect, `403` permission notice. |
 | M1-07 | Map `errors[]` entries to the matching form fields                                                                                                                                                     | not started | —; `frontend/src/services/apiConfig.js:getApiErrorMessage` collapses every payload into one string; `frontend/src/components/errors/FormErrors.js:FormErrors` renders a flat list with no field keys.                                                                                                                                                            |
@@ -80,7 +93,7 @@ started.
 | M1-18 | Remove account deletion/batch deletion UI and API calls; replace with lock                                                                                                                             | not started | —; `frontend/src/services/adminApi.js:usersApi.remove` / `usersApi.batchDelete`; delete UI in `frontend/src/views/admin/user/IconButton.js:columnsIcon` and batch delete in `views/admin/user/UserTable.js:ColumnTable`.                                                                                                                                         |
 | M1-19 | Enforce self-modification and last-active-ADMIN protections in the UI and handle `422 SELF_MODIFICATION_NOT_ALLOWED` / `422 LAST_ADMIN`                                                                | not started | —; the only guard is `name === 'admin'` in `frontend/src/views/admin/user/UserTable.js:toggleStatus` (line 53) plus `IconButton`/`NotifModal`; no last-ADMIN logic and no `422` code handling (search 2026-12-09).                                                                                                                                               |
 | M1-20 | Hide account-administration routes/actions from ACCOUNTANT and STAFF                                                                                                                                   | not started | —; `frontend/src/routes.js:adminRoutes` has no role filtering and `frontend/src/components/sidebar/components/Links.js:SidebarLinks` renders every entry with an icon.                                                                                                                                                                                           |
-| M1-21 | Add tests/smoke evidence for login, role landing, forced password change, self/last-admin guards                                                                                                       | not started | —; no test files under `frontend/src` (search 2026-12-09).                                                                                                                                                                                                                                                                                                       |
+| M1-21 | Add tests/smoke evidence for login, role landing, forced password change, self/last-admin guards                                                                                                       | not started | —; no task-specific tests for this milestone yet (the M0-07 harness exists).                                                                                                                                                                                                                                                                                     |
 
 ## M2 — Residence
 
@@ -100,7 +113,7 @@ started.
 | M2-12 | Add temporary residence/absence list and create flows; surface overlap `409 CONFLICT`                                    | not started | —; no `temp-residences`/`temp-absences` string under `frontend/src` (search 2026-12-09).                                                                                                                                          |
 | M2-13 | Implement resident export via `GET /residents/export`                                                                    | not started | —; `frontend/src/services/adminApi.js:usersApi.exportFile` → `/export/users` has no caller; no resident export path.                                                                                                              |
 | M2-14 | Separate account administration from resident management and remove mixed user/resident fields                           | not started | —; `frontend/src/views/admin/user/UserModal.js:emptyForm` mixes account fields (`role`) with residence fields (`status: THUONGTRU`, comma-separated `apartmentNumbers`).                                                          |
-| M2-15 | Add tests/smoke evidence for derived apartment status, one-active-household, head-of-household and append-only changes   | not started | —; no test files under `frontend/src` (search 2026-12-09).                                                                                                                                                                        |
+| M2-15 | Add tests/smoke evidence for derived apartment status, one-active-household, head-of-household and append-only changes   | not started | —; no task-specific tests for this milestone yet (the M0-07 harness exists).                                                                                                                                                      |
 
 ## M3 — Fee
 
@@ -110,11 +123,11 @@ started.
 | M3-02 | Add fee-type create/update via `POST /fee-types` and `PUT /fee-types/{id}`; deactivate instead of delete            | not started | —; no fee-type transport in `frontend/src/services/adminApi.js`.                                                                                       |
 | M3-03 | Add period list/detail via `GET /periods` and `GET /periods/{id}`                                                   | not started | —; `periods` appears nowhere under `frontend/src` and `routes.js:adminRoutes` has no period screen (search 2026-12-09).                                |
 | M3-04 | Add period create/update via `POST /periods` and `PUT /periods/{id}`, editable only in `DRAFT`                      | not started | —; no period screen or transport; no `DRAFT` string under `frontend/src`.                                                                              |
-| M3-05 | Add period fee selection and `unitPriceOverride` (`period_fee.unit_price_override`); lock edits for `OPEN`/`CLOSED` | not started | —; no `unitPriceOverride`/`OPEN`/`CLOSED` handling under `frontend/src`; fee amounts are free-typed in `views/admin/bill/BillModal.js:BillModal`.      |
+| M3-05 | Add period fee selection and `unitPriceOverride` (`period_fee.unit_price_override`); DRAFT editable, OPEN cannot edit the fee list/unit price, CLOSED read-only | not started | —; no `unitPriceOverride`/`OPEN`/`CLOSED` handling under `frontend/src`; fee amounts are free-typed in `views/admin/bill/BillModal.js:BillModal`.      |
 | M3-06 | Hide fee/period write actions from STAFF (ADMIN/ACCOUNTANT only)                                                    | not started | —; no role-based visibility: `frontend/src/views/admin/*/**Table.js` render write actions unconditionally and menus come from `routes.js:adminRoutes`. |
-| M3-07 | Add fee tests/smoke evidence for DRAFT/OPEN/CLOSED rules and role write controls                                    | not started | —; no test files under `frontend/src` (search 2026-12-09).                                                                                             |
+| M3-07 | Add fee tests/smoke evidence for DRAFT/OPEN/CLOSED rules and role write controls                                    | not started | —; no task-specific tests for this milestone yet (the M0-07 harness exists).                                                                           |
 
-## M4 — Billing (final feature milestone)
+## M4 — Billing (final milestone of this plan)
 
 | ID    | Task                                                                                                                                    | Status      | Evidence                                                                                                                                                                                                                                                  |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,7 +146,7 @@ started.
 | M4-13 | Refresh obligations/payments after mutations and reflect recalculated status (`UNPAID`/`PARTIAL`/`PAID`)                                | not started | —; `frontend/src/views/admin/bill/BillTable.js:ColumnTable` patches rows locally after `batchUpdateStatus` (`setData(... status: selectedStatus)`, lines 284–292); `confirmPayment` only invalidates via `hooks/admin/useAdminBills.js:useBillMutations`. |
 | M4-14 | Remove manual bill create/edit/delete screens and calls (`POST /admin/bills`, `PUT /admin/bills/edit/{id}`, `DELETE /admin/bills/{id}`) | not started | —; `frontend/src/services/adminApi.js:billsApi.create/update/remove`; `views/admin/bill/BillModal.js:BillModal` and `BillTable.js:ColumnTable` still expose manual CRUD.                                                                                  |
 | M4-15 | (v2) Utility bill import via `POST /periods/{id}/utility-bills/import`; decide after core billing                                       | not started | —; `frontend/src/views/admin/utilities/BatchBillCreation.jsx` posts `/bills/batch` (line 264) and `UtilityBillsCreation.jsx` posts `/utility-bills/generate` (line 347); neither is registered in `routes.js:adminRoutes`.                                |
-| M4-16 | Add billing tests/smoke evidence for partial payment, voluntary contribution, overpayment, receipt/notice and cancellation roles        | not started | —; no test files under `frontend/src`; `billing.md` request/response examples are still `TODO`.                                                                                                                                                           |
+| M4-16 | Add billing tests/smoke evidence for partial payment, voluntary contribution, overpayment, receipt/notice and cancellation roles        | not started | —; no task-specific tests for this milestone yet (the M0-07 harness exists). `billing.md` does give a `POST /payments` example; the remaining endpoints are still `TODO` per its footer.                                                                                                                                                           |
 
 ## M5 — Decommission old surface and harden
 
@@ -145,19 +158,32 @@ started.
 | M5-04 | Ensure no registration/OTP/forgot-password/reset-password auth surface remains                                     | done        | Search of `frontend/src` on 2026-12-09 found no app-code references to register/OTP/forgot/reset; only incidental "registered" in AGENTS text. `routes.js:authRoutes` contains `/sign-in` only.                                                                                                                                                                                                                                                                 |
 | M5-05 | Move remaining direct API calls out of components into services/hooks (profile, utilities, payment, notifications) | not started | —; direct `api.*` calls remain in `frontend/src/components/profile/General.js:GeneralInformation`, `components/profile/ApartmentList.js:ApartmentList`, `views/common/Profile.jsx:Profile`, `views/admin/utilities/BatchBillCreation.jsx`, `views/admin/utilities/UtilityBillsCreation.jsx`, `views/user/payment/index.jsx:Settings`, `views/user/payment/ColumnsTable.js` and `views/admin/user/NotifModal.js:NotificationModal`.                              |
 | M5-06 | Clean the baseline ESLint warnings (unused vars, hook dependencies) and keep the build warning-free                | not started | —; 2026-12-09 `npm run build` compiles with warnings only, in `frontend/src/components/profile/ApartmentList.js`, `components/profile/Banner.js`, `components/profile/General.js`, `views/admin/apartment/ApartmentTable.js`, `views/admin/bill/BillTable.js`, `views/admin/user/UserTable.js`, `views/common/HomePage.jsx` and `views/user/payment/ColumnsTable.js` (unused vars + `react-hooks/exhaustive-deps`); `frontend/package.json` has no lint script. |
-| M5-07 | Update `AGENTS.md` branch files and module docs to the new endpoints, roles and removed surfaces                   | not started | —; branch files still document legacy paths, e.g. `frontend/src/views/admin/user/AGENTS.md` (documents `/admin/users/*`) and `frontend/src/services/AGENTS.md` (legacy `usersApi`/`billsApi`/`apartmentsApi` groups).                                                                                                                                                                                                                                           |
+| M5-07 | Update `AGENTS.md` branch files for migrated modules and coordinate module-doc changes with their owners            | in progress | 2026-12-10: frontend `AGENTS.md` tree aligned to `docs/` as the contract source (folder map + guardrail links; link check passed — see `frontend/AGENTS.md`). Remainder: re-verify each branch file as its M1–M4 migration lands; module docs stay with their owners, who update them in the same PR as the API change (`../AGENTS.md` hard rules, `docs/knowledge-base/README.md` update rules). |
 | M5-08 | Run a final role-based smoke test (ADMIN, ACCOUNTANT, STAFF) plus test/build, and attach results                   | not started | —; no recorded smoke runs, and `frontend/src/routes.js:adminRoutes` exposes every screen to any valid token, so the role-based run cannot pass yet.                                                                                                                                                                                                                                                                                                             |
 
 ## Open decisions / blockers
 
-1. **Identity permission matrix** is still a proposal. Do not harden UI
-   permissions until the matrix is confirmed.
-2. **Module contract gaps.** `residence.md`, `fee.md`, and `billing.md` all
-   still mark request/response examples `TODO` (and `residence.md` has open
-   questions on resident CCCD for children and export columns); M2–M4
+1. **Identity permission matrix** is still a proposal
+   ([identity.md#ma-trận-phân-quyền](../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền),
+   marked *Đề xuất — chờ team chốt*; tracked as item 1 in
+   [00-overview.md#các-điểm-cần-chốt](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)).
+   Do not harden UI permissions until it is confirmed; `frontend/src/constants/policy.js` (and
+   `roles.js`) is tentative and test-only until then — it has no app-code consumers yet and
+   `routes.js` has no role filtering (M1-20).
+2. **Module contract gaps.** The module files still mark request/response examples `TODO`
+   ([residence.md](../docs/knowledge-base/modules/residence.md),
+   [fee.md](../docs/knowledge-base/modules/fee.md),
+   [billing.md](../docs/knowledge-base/modules/billing.md)), and `residence.md` has an open
+   [Việc cần chốt](../docs/knowledge-base/modules/residence.md#việc-cần-chốt) list; M2–M4
    integration tasks cannot be marked `done` from guesses.
-3. **Mock vs integration.** Because all endpoints are 🟡 planned, decide whether
-   mock-complete screens may ship behind a feature flag. The ledger requires both
-   states to be distinguishable.
-4. **Reporting** is v1.0 scope (`reporting.md`) but outside this M0–M4 plan; do
-   not fold dashboard/report work into billing tasks.
+3. **Mock vs integration.** All target endpoints are 🟡, so mock only from the examples in the
+   module docs; an endpoint without an example is not mockable (ask its owner). A backend PR that
+   turns an endpoint 🟡 → 🟢 is the signal to drop that mock — see
+   [05#đọc-bảng-endpoint](../docs/knowledge-base/05-frontend-guide.md#đọc-bảng-endpoint) and
+   [05#khi-contract-thay-đổi](../docs/knowledge-base/05-frontend-guide.md#khi-contract-thay-đổi).
+4. **Reporting — pending decision, not settled.** Reporting is v1.0 project scope
+   ([problem_statement.md](../docs/problem_statement.md) includes search/basic statistics;
+   [00-overview.md](../docs/knowledge-base/00-overview.md#phạm-vi) lists it) and
+   [reporting.md](../docs/knowledge-base/modules/reporting.md) is all 🟡. The docs owners must
+   decide whether it gets its own milestone or an explicit waiver; until then there are no
+   reporting tasks in M0–M4 and the [release gate](TODO.md#release-gate) flags it open.

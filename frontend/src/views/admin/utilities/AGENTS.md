@@ -3,7 +3,12 @@
 Parent rules: [../AGENTS.md](../AGENTS.md).
 
 > These screens are **not registered in `src/routes.js` yet**, so they are not
-> reachable from the sidebar. If you expose them, add route entries with icons.
+> reachable from the sidebar. If you expose them, add route entries with icons
+> (route/icon rule: [`routes.js` bullet in src/AGENTS.md](../../../AGENTS.md)).
+>
+> Target: v2 utility import via `POST /periods/{id}/utility-bills/import` (v2),
+> owned by [billing.md](../../../../../docs/knowledge-base/modules/billing.md)
+> (task M4-15).
 
 ## `BatchBillCreation.jsx`
 
@@ -32,8 +37,10 @@ Creates water + electricity bills from meter readings.
 
 ## Notes
 
-- Both screens call `api` directly and keep all state locally. If they become
-  first-class features, move transport into `services/` and state into
-  TanStack Query hooks to match the rest of the app.
-- Money is formatted with `formatVnd` from `utils/formatters`
-  (`Intl.NumberFormat('vi-VN')`, integer VND only).
+- Both screens call `api` directly and keep all state locally. This deviates from
+  the API-boundary rule ([target rule in services/AGENTS.md](../../../services/AGENTS.md))
+  and is tracked as M5-05 in
+  [PROGRESS.md](../../../../PROGRESS.md); if they become first-class features,
+  move transport into `services/` and state into TanStack Query hooks.
+- These screens alone use `formatVnd` from `utils/formatters`; formatting rules
+  are in [04#chung](../../../../../docs/knowledge-base/04-api-conventions.md#chung).
