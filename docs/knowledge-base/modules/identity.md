@@ -141,7 +141,7 @@ Response `GET` (và body `PUT`, bỏ các trường chỉ đọc):
 { "currentPassword": "••••••••", "newPassword": "••••••••" }
 ```
 
-`204`. Lỗi: `422 WRONG_CURRENT_PASSWORD` (kể cả khi `currentPassword` dài quá 72 byte UTF-8), `400 VALIDATION_ERROR` (mật khẩu mới yếu hoặc dài quá 72 byte UTF-8).
+`204`. Lỗi: `422 WRONG_CURRENT_PASSWORD` (kể cả khi `currentPassword` dài quá 72 byte UTF-8), `422 PASSWORD_UNCHANGED` (mật khẩu mới trùng mật khẩu hiện tại; nếu không chặn, tài khoản bị bắt đổi mật khẩu có thể "đổi" sang chính mật khẩu khởi tạo để bỏ qua bước này), `400 VALIDATION_ERROR` (mật khẩu mới yếu hoặc dài quá 72 byte UTF-8).
 Người dùng lấy từ JWT — request **không** gửi `userId`.
 
 ### `GET /admin/users`

@@ -136,6 +136,8 @@ Các lỗi tầng framework Spring MVC, firewall bảo mật và lỗi servlet (
 
 Mọi response lỗi luôn trả `Content-Type: application/json` bất kể header `Accept`; các endpoint JSON từ chối `Accept` không tương thích bằng `406` trước khi validate hoặc xử lý nghiệp vụ.
 
+Ngoại lệ: request từ origin không nằm trong `CORS_ALLOWED_ORIGINS` bị chặn bằng `403` dạng text (`Invalid CORS request`). Trình duyệt không cho trang đọc response này, nên không trả theo dạng JSON. Cách xử lý lỗi trong code: [02-architecture.md](02-architecture.md#xử-lý-lỗi).
+
 ## Trạng thái endpoint
 
 Bảng endpoint trong file module có cột trạng thái:
