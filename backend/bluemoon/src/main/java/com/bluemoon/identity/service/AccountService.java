@@ -11,6 +11,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * The current account's own profile and password. Admin management of other accounts
+ * ({@code /api/admin/users}) is not implemented yet.
+ */
 @Service
 public class AccountService {
 
@@ -46,6 +50,12 @@ public class AccountService {
         if (ValidPasswordValidator.exceedsMaxBytes(request.currentPassword())
                 || !passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
             throw new BusinessRuleException("WRONG_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng");
+        }
+        // currentPassword was just verified against the stored hash, so plain equality tells whether the
+        // "new" password is the same one. Without this, a forced change (mustChangePassword) could be
+        // skipped by re-submitting the initial password.
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new BusinessRuleException("PASSWORD_UNCHANGED", "Mật khẩu mới phải khác mật khẩu hiện tại");
         }
 
         account.setPasswordHash(passwordEncoder.encode(request.newPassword()));

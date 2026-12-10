@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -184,5 +185,22 @@ class MeControllerTest {
                         .content("{\"username\":\"first01\",\"password\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+    }
+
+    @Test
+    void changePasswordToSamePasswordIsRejected() throws Exception {
+        UserAccount fresh = testUsers.create("pw_same", Role.STAFF, AccountStatus.ACTIVE, true);
+        String token = testUsers.tokenFor(fresh);
+
+        mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD
+                                + "\",\"newPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PASSWORD_UNCHANGED"));
+
+        UserAccount reloaded = userAccountRepository.findById(fresh.getId()).orElseThrow();
+        assertTrue(reloaded.isMustChangePassword());
     }
 }

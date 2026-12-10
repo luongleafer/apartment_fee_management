@@ -4,6 +4,7 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -11,7 +12,18 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
-public class ExcelExportUtil {
+/**
+ * Static helpers for building .xlsx exports with Apache POI (ported from the old template).
+ * Time-dependent helpers take the application {@link Clock} bean (Asia/Ho_Chi_Minh), never the JVM default
+ * time zone, so that timestamps are right outside the Docker image too and tests can fix the time.
+ */
+public final class ExcelExportUtil {
+
+    private static final DateTimeFormatter EXPORT_TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+    private static final DateTimeFormatter FILENAME_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+
+    private ExcelExportUtil() {
+    }
 
     public static Workbook createWorkbook() {
         return new XSSFWorkbook();
@@ -34,15 +46,15 @@ public class ExcelExportUtil {
         titleStyle.setAlignment(HorizontalAlignment.CENTER);
         titleCell.setCellStyle(titleStyle);
 
-        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, columnsCount - 1));
+        mergeAcrossColumns(sheet, 0, columnsCount);
     }
 
-    public static void createExportInfoRow(Sheet sheet, int columnsCount) {
+    /** Writes "Xuất báo cáo lúc: dd/MM/yyyy HH:mm:ss" on row 1, using the given clock. */
+    public static void createExportInfoRow(Sheet sheet, int columnsCount, Clock clock) {
         Row infoRow = sheet.createRow(1);
         Cell infoCell = infoRow.createCell(0);
 
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-        String currentTime = LocalDateTime.now().format(formatter);
+        String currentTime = LocalDateTime.now(clock).format(EXPORT_TIME_FORMAT);
         infoCell.setCellValue("Xuất báo cáo lúc: " + currentTime);
 
         CellStyle infoStyle = sheet.getWorkbook().createCellStyle();
@@ -51,7 +63,14 @@ public class ExcelExportUtil {
         infoStyle.setFont(infoFont);
         infoCell.setCellStyle(infoStyle);
 
-        sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, columnsCount - 1));
+        mergeAcrossColumns(sheet, 1, columnsCount);
+    }
+
+    /** POI rejects a merged region of a single cell, so a one-column report is left unmerged. */
+    private static void mergeAcrossColumns(Sheet sheet, int rowIndex, int columnsCount) {
+        if (columnsCount >= 2) {
+            sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, columnsCount - 1));
+        }
     }
 
     public static void createHeaderRow(Sheet sheet, List<String> headers, int rowIndex) {
@@ -141,9 +160,9 @@ public class ExcelExportUtil {
         }
     }
 
-    public static String generateExcelFilename(String baseFilename) {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
-        String timestamp = LocalDateTime.now().format(formatter);
+    /** Returns {@code <baseFilename>_yyyyMMdd_HHmmss.xlsx}, timestamped with the given clock. */
+    public static String generateExcelFilename(String baseFilename, Clock clock) {
+        String timestamp = LocalDateTime.now(clock).format(FILENAME_TIME_FORMAT);
 
         return baseFilename + "_" + timestamp + ".xlsx";
     }
