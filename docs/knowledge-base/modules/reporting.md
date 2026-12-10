@@ -17,13 +17,13 @@
 
 Path tính từ `/api`. Role: tất cả.
 
-| Method | Path | Trạng thái | Thay cho API cũ |
-|---|---|---|---|
-| GET | `/reports/summary` | 🟡 planned | — (dashboard) |
-| GET | `/reports/periods/{id}` | 🟡 planned | — |
-| GET | `/reports/periods/{id}/export` | 🟡 planned | `GET /api/admin/export/bills` (chưa từng có ở backend) |
-| GET | `/reports/contributions` | 🟡 planned | — |
-| GET | `/reports/contributions/export` | 🟡 planned | — |
-| GET | `/reports/debtors` | 🟡 planned | — |
+| Method | Path                            | Trạng thái | Thay cho API cũ                                        |
+| ------ | ------------------------------- | ---------- | ------------------------------------------------------ |
+| GET    | `/reports/summary`              | 🟡 planned | — (dashboard)                                          |
+| GET    | `/reports/periods/{id}`         | 🟡 planned | —                                                      |
+| GET    | `/reports/periods/{id}/export`  | 🟡 planned | `GET /api/admin/export/bills` (chưa từng có ở backend) |
+| GET    | `/reports/contributions`        | 🟡 planned | —                                                      |
+| GET    | `/reports/contributions/export` | 🟡 planned | —                                                      |
+| GET    | `/reports/debtors`              | 🟡 planned | —                                                      |
 
-> TODO (Lượng): chốt các chỉ số trên dashboard và cột của từng báo cáo.
+

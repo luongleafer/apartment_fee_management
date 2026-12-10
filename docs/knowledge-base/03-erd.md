@@ -186,3 +186,4 @@ Mỗi module ghi bảng của mình (cột, kiểu, ràng buộc, ý nghĩa) tro
 | `apartment`, `household`, `resident`, `residence_change`, `temp_residence`, `temp_absence`, `vehicle` | [residence](modules/residence.md) |
 | `fee_type`, `collection_period`, `period_fee` | [fee](modules/fee.md) |
 | `fee_obligation`, `payment`, `utility_bill` | [billing](modules/billing.md) |
+ 

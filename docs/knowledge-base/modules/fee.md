@@ -68,21 +68,227 @@ Biểu diễn mối quan hệ giữa đợt thu phí và khoản phí, đóng va
 6. Phí `VOLUNTARY` không sinh công nợ khi phát hành.
 
 
-## API (nháp)
+## API
 
 Path tính từ `/api`. Role: ghi = ADMIN, ACCOUNTANT; đọc = tất cả.
 
-| Method | Path              | Trạng thái | Thay cho API cũ                                  |
-| ------ | ----------------- | ---------- | ------------------------------------------------ |
-| GET    | `/fee-types`      | 🟡 planned | FE `GET /api/fee-units` (chưa từng có ở backend) |
-| POST   | `/fee-types`      | 🟡 planned | —                                                |
-| PUT    | `/fee-types/{id}` | 🟡 planned | —                                                |
-| GET    | `/periods`        | 🟡 planned | —                                                |
-| GET    | `/periods/{id}`   | 🟡 planned | —                                                |
-| POST   | `/periods`        | 🟡 planned | —                                                |
-| PUT    | `/periods/{id}`   | 🟡 planned | —                                                |
+| Method | Path                 | Trạng thái | Thay cho API cũ                                  |
+| ------ | -------------------- | ---------- | ------------------------------------------------ |
+| GET    | `/fee-types`         | 🟡 planned | FE `GET /api/fee-units` (chưa từng có ở backend) |
+| POST   | `/fee-types`         | 🟡 planned | —                                                |
+| PUT    | `/fee-types/{id}`    | 🟡 planned | —                                                |
+| GET    | `/periods`           | 🟡 planned | —                                                |
+| GET    | `/periods/{id}`      | 🟡 planned | —                                                |
+| GET    | `/periods/{id}/fees` | 🟡 planned | —                                                |
+| POST   | `/periods`           | 🟡 planned | —                                                |
+| PATCH  | `/periods/{id}`      | 🟡 planned | —                                                |
+| PATCH  | `/periods/{id}/fees` | 🟡 planned |                                                  |
 
 Phát hành đợt thu (`POST /periods/{id}/publish`) do `billing` xử lý — xem
 [billing.md](billing.md#api-nháp).
 
 > TODO (Lượng): thêm ví dụ request/response khi chốt.
+
+### `GET /fee-types`
+Lấy danh sách tất cả các loại phí
+
+Query parameter (tùy chọn):
+- `active`: trạng thái của loại phí
+- `calcMethod`: cách tính
+- `name`: xâu con trong tên loại phí
+
+Ví dụ: 
+- `GET /fee-types?active=true` chỉ trả về các khoản phí đang hoạt động.
+- `GET /fee-types?calcMethod=PER_VEHICLE` trả về các khoản phí tính theo số lượng phương tiện.
+- `GET /fee-types?name=abc` trả về các khoản phí có tên gồm xâu `"abc"`, không phân biệt chữ hoa - chữ thường.
+
+Response mẫu
+```json
+[
+	{
+		"id": 1,
+		"name": "Phí gửi xe", // tên loại phí
+		"unitPrice": 7000,    // đơn giá
+		"calcMethod": "PER_VEHICLE", // cách thức tính, map thành xâu tiếng Việt trong front-end
+		"isActive": true // trạng thái hoạt động 
+	},
+	{
+		//...
+	}
+]
+```
+
+Nếu không có loại phí phù hợp, trả về danh sách rỗng.
+
+Nếu giá trị trong query parameter là không hợp lệ (ví dụ `active=5`), trả về response có status code `400` với body sau:
+
+```json
+{
+	"code": "INVALID_VALUE",
+	"message": "Giá trị tham số <tên tham số> không hợp lệ"
+}
+```
+
+### `GET /fee-types/{id}`
+
+Lấy thông tin loại phí có mã định danh là `id`.
+
+Response mẫu trong trường hợp thành công:
+```json
+{
+	"id": 1, // trùng với id trong URL
+	"name": "", // tên loại phí
+	"unitPrice": 7000, // đơn giá
+	"calcMethod": "PER_VEHICLE" // cách thức tính phí 
+}
+```
+
+Nếu loại phí với định danh `id` không tồn tại, trả về response với status code `404` và body sau
+
+```json
+{
+	"code": "RESOURCE_NOT_EXIST",
+	"message": "Loại phí không tồn tại"
+}
+```
+
+### `POST /fee-types`
+Thêm loại phí mới
+
+Request:
+```json
+{
+	"name": "", // tên loại phí mới
+	"unitPrice": 10000, // đơn giá ban đầu cho loại phí mới
+	"calcMethod": "PER_M2", // cách thức tính cho loại phí mới
+}
+```
+
+Response:
+- Trường hợp tạo loại phí thành công, trả về response với status code `201` và các thông tin về khoản phí vừa tạo
+
+```json
+{
+	"id": 2, // mã loại phí
+	"name": "", // tên loại phí
+	"unitPrice": 10000,
+	"calcMethod": "PER_M2",
+	"isActive": true
+}
+```
+
+- Trường hợp tạo loại phí không thành công, gửi lại response với mã lỗi `400` cùng body dạng sau
+
+```json
+{
+	"code": "", // mã lỗi
+	"message": "" // thông tin lỗi, có thể được thông báo trực tiếp trên front-end
+}
+```
+
+Nội dung body phụ thuộc vào dạng lỗi, được cho trong bảng sau:
+
+
+| Lỗi                                                                                                                               | `code`                   | `message`                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| Thiếu tham số (thiếu tên, đơn giá hoặc cách tính)                                                                                 | `INSUFFICIENT_PARAMETER` | `Thiếu tham số: ` + tên tham số bị thiếu<br>Ví dụ: `Thiếu tham số biểu thị đơn giá.`        |
+| Giá trị truyền cho tham số không hợp lệ (đơn giá < 0, cách tính không nằm trong danh sách các cách tính phí, tên là xâu rỗng,...) | `INVALID_VALUE`          | `Giá trị không hợp lệ` + tên trường<br>Ví dụ: `Giá trị không hợp lệ: Đơn giá không thể âm.` |
+| Tên loại phí đã tồn tại trong hệ thống                                                                                            | `FEE_TYPE_EXISTS`        | `Tên loại phí đã tồn tại.`                                                                  |
+
+### `PUT /fee-types/{id}`
+
+Chỉnh sửa các thông tin về loại phí có định danh `id`.
+Request body giống với `POST /fee-types`.
+Response body trong trường hợp thành công giống với `POST /fee-types`.
+Danh sách trường hợp lỗi là tổng hợp các trường hợp lỗi của `GET /fee-types/{id}` và `POST /fee-types`
+
+### `GET /periods/{id}`
+Lấy thông tin đợt thu phí có định danh `id`
+
+Response:
+```json
+{
+	"id": 1, // mã đợt thu
+	"name": "...", // tên đợt thu
+	"type": "...", // loại đợt thu
+	"startDate": "...", // ngày bắt đầu đợt thu, định dạng yyyy-mm-dd
+	"endDate": "...", // ngày kết thúc đợt thu, định dang yyyy-mm-dd
+	"paymentDueDate": "...", // hạn nộp, định dạng yyyy-mm-dd
+	"status": "...", // trạng thái đợt thu
+}
+```
+
+### `GET /periods/{id}/fees`
+Lấy thông tin các loại phí trong đợt thu
+
+Response: danh sách các loại phí có trong đợt thu, cấu trúc giống `GET /fee-types`
+
+
+### `GET /periods`
+Trả về danh sách tất cả các đợt thu phí.
+
+Query parameter:
+- `type`: loại đợt thu (`monthly` hoặc `campaign`)
+- `status`: trạng thái đợt thu (`draft`, `open` hoặc `closed`)
+
+Response: Nếu tìm thấy, trả về danh sách các đợt thu phí hoặc danh sách rỗng. Nếu query parameter được truyền giá trị không hợp lệ, trả về status code `400` với body tương tự `GET /fee-types`
+
+### `POST /periods`
+Tạo đợt thu phí mới
+
+Request body:
+```json
+{
+	"name": "...", // tên đợt thu
+	"type": "...", // loại đợt thu
+	"startDate": "...", // ngày bắt đầu đợt thu theo định dạng yyyy-mm-dd
+	"endDate": "...", // ngày kết thúc đợt thu, định dang yyyy-mm-dd
+	"paymentDueDate": "...", // hạn nộp, định dạng yyyy-mm-dd
+}
+```
+
+Response:
+- Nếu tạo thành công, status `201` và URI của đợt thu ở trường `Location` trong header.
+- Nếu thất bại, trả về response có status `400` với body tương ứng với các trường hợp lỗi:
+	- Thiếu tham số
+	- Giá trị tham số không hợp lệ
+
+### `PATCH /periods/{id}`
+Chỉnh sửa thông tin đợt thu phí.
+
+Request body có thể gồm một hoặc nhiều trường trong các trường sau:
+- `name`
+- `type`
+- `startDate`
+- `endDate`
+- `paymentDueDate`
+- `status`
+
+Response:
+- Nếu thành công: `200` với body là thông tin đợt thu phí đã được cập nhật
+- Nếu thất bại: `400` với body  lỗi tương ứng với các trường hợp:
+	- Đợt thu phí không tồn tại
+	- Giá trị tham số không hợp lệ
+	- Đợt thu đã kết thúc (`status = CLOSED`), không cho phép chỉnh sửa
+
+
+### `PATCH /periods/{id}/fees`
+
+Thêm các khoản phí cho đợt thu phí
+
+Request body:
+```json
+{
+	"fees": [1, 2] // tập id của các khoản phí
+}
+```
+
+
+
+Response:
+- Nếu thành công gán TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
+- Nếu thất bại, trả về response lỗi tương ứng với các trường hợp:
+	- Dữ liệu không hợp lệ, ví dụ truyền `fees: ["abc", 5, 6]`: `400`
+	- Có id của loại phí không tồn tại trong `fee`: `404`. Các id loại phí còn lại bị bỏ qua
+	- Đợt thu đã được chốt phát hành, không cho phép chỉnh sửa: `400`
+

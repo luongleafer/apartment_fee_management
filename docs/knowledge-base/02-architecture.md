@@ -150,10 +150,10 @@ Thêm loại phí mới ở v2 = thêm một calculator, không sửa `billing`.
 
 ## Công nghệ
 
-| Thành phần | Công nghệ |
-|---|---|
-| Backend | Java 17, Spring Boot 3.4, Spring Web, Spring Data JPA, Spring Security, Bean Validation, Lombok, jjwt |
-| Migration | Flyway |
-| Tài liệu API | OpenAPI / Swagger UI |
-| Frontend | React 18, Create React App, Chakra UI, axios, react-router |
-| CSDL | MySQL 8 |
+| Thành phần   | Công nghệ                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| Backend      | Java 17, Spring Boot 3.4, Spring Web, Spring Data JPA, Spring Security, Bean Validation, Lombok, jjwt |
+| Migration    | Flyway                                                                                                |
+| Tài liệu API | OpenAPI / Swagger UI                                                                                  |
+| Frontend     | React 18, Create React App, Chakra UI, axios, react-router                                            |
+| CSDL         | MySQL 8                                                                                               |

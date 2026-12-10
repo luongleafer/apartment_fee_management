@@ -65,7 +65,7 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`), trạng thái công nợ tính lại.
 9. KHÔNG tạo công nợ cho các khoản thu tự nguyện
 
-## API (nháp)
+## API 
 
 Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trận-phân-quyền).
 
@@ -84,27 +84,88 @@ Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trậ
 | POST   | `/periods/{id}/utility-bills/import` (v2) | ADMIN, ACCOUNTANT | 🟡 planned | FE `POST /api/utility-bills/generate` (chưa từng có ở backend)                                                                                                                |
 | —      | —                                         | —                 | —          | `POST /api/admin/bills`, `PUT /api/admin/bills/edit/{id}`, `DELETE /api/admin/bills/{id}`, `DELETE /api/bills/{id}` — **bỏ**: công nợ sinh qua đợt thu, không tạo/sửa/xóa tay |
 
-### `POST /payments` (nháp)
+### `POST /periods/{id}/publish`
+
+Phát hành đợt thu phí: Tạo công nợ (nếu có) dựa trên các loại phí, chuyển trạng thái của đợt thu từ `DRAFT` sang `OPEN`.
+
+Response: `204` nếu phát hành thành công.
+Các trường hợp thất bại:
+- Đợt thu không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
+- Đợt thu đã phát hành: `409`, code: `ALREADY_PUBLISHED`
+- Đợt thu đã đóng: `409`, code: `CLOSED_PERIOD`
+- Lỗi xảy ra trong quá trình phát hành đợt thu: `400`, code: `PUBLISH_ERROR`
+
+
+### `POST /periods/{id}/close`
+Đóng đợt thu phí, chuyển trạng thái từ `OPEN` sang `CLOSED`.
+Các trường hợp thất bại:
+- Đợt thu không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
+- Đợt thu chưa phát hành: `409`, code: `UNPUBLISHED`
+- Đợt thu đã đóng: `409`, code: `CLOSED_PERIOD`
+- Lỗi khác xảy ra trong quá trình đóng đợt thu: `400`, code: `CLOSE_ERROR`
+
+
+
+### `GET /obligations/{id}`
+Lấy thông tin công nợ
+
+
+Response:
 
 ```json
 {
-  "householdId": 12,
-  "method": "CASH",
-  "note": "Nộp tại văn phòng BQT",
-  "items": [
-    { "obligationId": 501, "amount": 525000 },
-    { "obligationId": 502, "amount": 300000 },
-    { "periodId": 7, "feeTypeId": 4, "amount": 100000 }
-  ]
+	"id": 0, // mã công nợ
+	"collectionPeriod": {/*...*/}, // đợt thu
+	"feeType": {/*...*/}, // loại phí
+	"householdId": 0, // mã hộ gia đình
+	"unitPrice": 0, // đơn giá
+	"quantity": 0, // số lượng
+	"amountDue": 0, // tổng khoản tiền phải đóng
+	"amountPaid": 0 // tổng khoản tiền đã đóng 
 }
 ```
 
-Phần tử có `obligationId` là trả công nợ; phần tử có `periodId` + `feeTypeId` (không có
-`obligationId`) là đóng góp tự nguyện. `201` + danh sách payment đã tạo.
+Trường hợp lỗi:
+- Công nợ có mã `id` không tồn tại: `404` code: `RESOURCE_NOT_FOUND`
+
+### `GET /obligations`
+
+Lấy danh sách tất cả công nợ
+
+### `GET households/{id}/obligations`
+Lấy danh sách công nợ của hộ gia đình có mã `id`.
+
+Trường hợp lỗi:
+- Hộ gia đình không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
+
+
+### `POST /payments`
+
+Nhập khoản nộp của hộ gia đình
+
+```json
+{
+  "householdId": 12, // mã hộ gia đình
+  "method": "CASH", // cách thức nộp
+  "note": "Nộp tại văn phòng BQT", // ghi chú nộp
+  "obligationId": 0, // mã công nợ
+  "periodId": 0, // mã đợt thu
+  "feeTypeId": 0, // mã loại phí
+  "amount": 0, // khoản tiền nộp
+}
+```
+
+Trường `obligationId` hoặc các trường `periodId` và `feeTypeId` phải tồn tại trong request body nhưng không được đồng thời tồn tại.
+
+Thành công: `200`, body là thông tin khoản nộp vừa tạo
+Thất bại:
+- Hộ gia đình/công nợ/đợt thu/loại phí không tồn tại: trả về `404`, code `RESOURCE_NOT_FOUND`
+- Khoản tiền nộp `amount` vượt quá số tiền còn cần phải nộp của công nợ: `422`, code:  OVERPAYMENT`
+- Các giá trị truyền vào không hợp lệ (loại phí không nằm trong đợt thu, `amount <0`,...): `400`, code: `INVALID_VALUE`
+
+
 
 ### `GET /payments/{id}/receipt` · `GET /periods/{id}/notices`
 
 Trả **JSON** (dữ liệu để in), không trả PDF: FE dựng màn in và in từ trình duyệt
 ([00-overview.md](../00-overview.md#các-điểm-cần-chốt), mục 2).
-
-> TODO (Lượng): chốt ví dụ request/response các endpoint còn lại.
