@@ -99,7 +99,6 @@ erDiagram
     fee_type {
         bigint id PK
         varchar name
-        varchar category "MANDATORY | VOLUNTARY"
         varchar calc_method "PER_M2 | FIXED | VOLUNTARY | PER_VEHICLE | IMPORTED"
         bigint unit_price
         boolean active
@@ -111,7 +110,7 @@ erDiagram
         varchar type "MONTHLY | CAMPAIGN"
         date start_date
         date end_date
-        date due_date
+        date payment_due_date
         varchar status "DRAFT | OPEN | CLOSED"
     }
 
@@ -130,7 +129,6 @@ erDiagram
         bigint unit_price
         bigint amount_due
         bigint amount_paid
-        varchar status "UNPAID | PARTIAL | PAID"
     }
 
     payment {

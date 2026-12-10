@@ -26,7 +26,6 @@ Bảng: `fee_type`, `collection_period`, `period_fee`. Sơ đồ: [03-erd.md](..
 | ------------- | -------------- | ---------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `id`          | `BIGINT`       | `PRIMARY KEY`                | Định danh loại phí                                       |                                                                                        |
 | `name`        | `VARCHAR(100)` | `UNIQUE, NOTNULL, NOT EMPTY` | Tên loại phí                                             |                                                                                        |
-| `category`    | `VARCHAR(20)`  | `"MANDATORY" \| "VOLUNTARY"` | Phân dạng loại phí                                       |                                                                                        |
 | `unit_price`  | `BIGINT`       | `>=0`                        | Đơn giá mặc định cho loại phí này                        | Với các loại phí tự nguyện hoặc không có đơn giá cố định, giá trị này bằng `0`         |
 | `calc_method` | `VARCHAR(20)`  |                              | Cách tính phí                                            | Các giá trị khả dụng nằm trong [[02-architecture#Bộ tính phí (Strategy)\|bộ tính phí]] |
 | `active`      | `BOOLEAN`      |                              | Loại phí có đang hoạt động (đang được thu,...) hay không | Mặc định ban đầu là `true`                                                             |
@@ -36,14 +35,15 @@ Bảng: `fee_type`, `collection_period`, `period_fee`. Sơ đồ: [03-erd.md](..
 Biểu diễn một đợt thu phí.
 
 
-| Cột          | Kiểu           | Ràng buộc               | Ý nghĩa                | Ghi chú                                                                                                                      |
-| ------------ | -------------- | ----------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `id`         | `BIGINT`       | `PRIMARY KEY`           | Định danh đợt thu phí  |                                                                                                                              |
-| `name`       | `VARCHAR(255)` | `NOT NULL`              | Tên đợt thu phí        | Ví dụ: Thu tiền điện tháng 12/2026, Thu phí ủng hộ quỹ vì người nghèo,...                                                    |
-| `type`       | `VARCHAR(20)`  | `MONTHLY \| CAMPAIGN`   | Loại đợt thu           | `MONTHLY`: thu theo từng tháng<br>`CAMPAIGN`: thu theo chiến dịch đóng góp                                                   |
-| `start_date` | `DATE`         |                         | Ngày bắt đầu đợt thu   |                                                                                                                              |
-| `end_date`   | `DATE`         | `end_date > start_date` | Ngày kết thúc đợt thu. | Đây cũng là hạn cuối nộp phí cho khoản thu                                                                                   |
-| `status`     | `VARCHAR(10)`  | `DRAFT\|OPEN\|CLOSED`   | Trạng thái đợt thu     | `DRAFT`: đợt thu đang được lên kế hoạch, chưa được triển khai<br>`OPEN`: đang trong đợt thu<br>`CLOSED`: đợt thu đã kết thúc |
+| Cột                | Kiểu           | Ràng buộc               | Ý nghĩa                             | Ghi chú                                                                                                                      |
+| ------------------ | -------------- | ----------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `BIGINT`       | `PRIMARY KEY`           | Định danh đợt thu phí               |                                                                                                                              |
+| `name`             | `VARCHAR(255)` | `NOT NULL`              | Tên đợt thu phí                     | Ví dụ: Thu tiền điện tháng 12/2026, Thu phí ủng hộ quỹ vì người nghèo,...                                                    |
+| `type`             | `VARCHAR(20)`  | `MONTHLY \| CAMPAIGN`   | Loại đợt thu                        | `MONTHLY`: thu theo từng tháng<br>`CAMPAIGN`: thu theo chiến dịch đóng góp                                                   |
+| `start_date`       | `DATE`         |                         | Ngày bắt đầu tính phí cho đợt thu   |                                                                                                                              |
+| `end_date`         | `DATE`         | `end_date > start_date` | Ngày kết thúc tính phí cho đợt thu. |                                                                                                                              |
+| `payment_due_date` | `DATE`         |                         | Hạn nộp phí                         |                                                                                                                              |
+| `status`           | `VARCHAR(10)`  | `DRAFT\|OPEN\|CLOSED`   | Trạng thái đợt thu                  | `DRAFT`: đợt thu đang được lên kế hoạch, chưa được triển khai<br>`OPEN`: đang trong đợt thu<br>`CLOSED`: đợt thu đã kết thúc |
 
 ### `period_fee`
 

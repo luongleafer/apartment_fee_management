@@ -21,16 +21,17 @@ Bảng: `fee_obligation`, `payment`, `utility_bill` (v2). Sơ đồ: [03-erd.md]
 Biểu diễn công nợ cho hộ gia đình đang ở.
 
 
-| Cột            | Kiểu      | Ràng buộc                                    | Ý nghĩa                               | Ghi chú                                        |
-| -------------- | --------- | -------------------------------------------- | ------------------------------------- | ---------------------------------------------- |
-| `id`           | `BIGINT`  | `PRIMARY KEY`                                | Định danh công nợ                     |                                                |
-| `period_id`    | `BIGINT`  |                                              | Mã đợt thu tương ứng với công nợ      |                                                |
-| `fee_type_id`  | `BIGINT`  |                                              | Mã loại phí tương ứng với công nợ     |                                                |
-| `household_id` | `BIGINT`  | Khóa ngoại đến cột `id` của bảng `household` | Mã hộ gia đình cần đóng phí           |                                                |
-| `quantity`     | `DECIMAL` | `>=0`                                        | Số lượng tương ứng với đơn giá        |                                                |
-| `amount_due`   | `BIGINT`  | `>=0`                                        | Khoản tiền còn phải đóng, đơn vị: VND | Khởi tạo bằng việc tính toán dựa trên loại phí |
-| `amount_paid`  | `BIGINT`  | `>=0`                                        | Khoản tiền đã đón, đơn vị: VND        | Khởi tạo bằng `0`.                             |
-Lưu ý: `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng [[fee#`period_fee`|`period_fee`]] lưu trữ thông tin phí được thu trong các đợt thu. Đơn giá của công nợ sẽ được lấy từ cột `override_unit_price` của bảng đó (nếu khác `0`) hoặc cột `unit_price` của bảng `fee_type`.
+| Cột            | Kiểu      | Ràng buộc                                    | Ý nghĩa                           | Ghi chú                                         |
+| -------------- | --------- | -------------------------------------------- | --------------------------------- | ----------------------------------------------- |
+| `id`           | `BIGINT`  | `PRIMARY KEY`                                | Định danh công nợ                 |                                                 |
+| `period_id`    | `BIGINT`  |                                              | Mã đợt thu tương ứng với công nợ  |                                                 |
+| `fee_type_id`  | `BIGINT`  |                                              | Mã loại phí tương ứng với công nợ |                                                 |
+| `household_id` | `BIGINT`  | Khóa ngoại đến cột `id` của bảng `household` | Mã hộ gia đình cần đóng phí       |                                                 |
+| `unit_price`   | `BIGINT`  | `>= 0`                                       | Đơn giá cho công nợ này           |                                                 |
+| `quantity`     | `DECIMAL` | `>= 0`                                       | Số lượng tương ứng với đơn giá    |                                                 |
+| `amount_due`   | `BIGINT`  | `> 0`                                        | Tổng khoản tiền phải đóng         | Khởi tạo bằng việc tính toán dựa trên loại phí. |
+| `amount_paid`  | `BIGINT`  | `0 <= amount_paid <= amount_due`,            | Khoản tiền đã đón, đơn vị: VND    | Khởi tạo bằng `0`.                              |
+Lưu ý: `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng [[fee#`period_fee`|`period_fee`]] lưu trữ thông tin phí được thu trong các đợt thu.
 
 ### `payment`
 Biểu diễn các khoản nộp của hộ dân đến thủ quỹ/ban quản lý tòa nhà.
@@ -62,7 +63,7 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 6. Đóng góp tự nguyện: payment không có `obligation_id`, gắn trực tiếp hộ + đợt + loại phí.
 7. `payment.collected_by` lấy từ tài khoản đang đăng nhập, không nhận từ request.
 8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`), trạng thái công nợ tính lại.
-9. KHÔNG tạo công nợ cho các khoản thu tự nguyện hoặc không có đơn giá cụ thể.
+9. KHÔNG tạo công nợ cho các khoản thu tự nguyện
 
 ## API (nháp)
 
