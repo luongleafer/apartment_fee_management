@@ -60,6 +60,9 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
 3. Tài khoản mới hoặc vừa đặt lại mật khẩu có `mustChangePassword = true`. Khi cờ này bật, chỉ
    gọi được `/auth/*`, `GET /me`, `PUT /me/password`; endpoint khác trả `403`
    `PASSWORD_CHANGE_REQUIRED`.
+   Lưu ý: allowlist của bộ lọc này phủ toàn bộ `/api/auth/**`, nên endpoint mới đặt dưới
+   `/api/auth/` sẽ lọt qua chốt chặn. Endpoint mới (kể cả quản trị tài khoản) **không** được đặt
+   dưới `/api/auth/` (dùng `/admin/users/...`).
 4. ADMIN **không** được tự khóa hay tự hạ quyền của chính mình (`422 SELF_MODIFICATION_NOT_ALLOWED`).
 5. Hệ thống luôn còn **ít nhất một** ADMIN `ACTIVE` (`422 LAST_ADMIN`).
 6. Không xóa tài khoản (thanh toán tham chiếu tới người thu) — chỉ khóa.
