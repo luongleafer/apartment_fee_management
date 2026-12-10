@@ -33,6 +33,14 @@ Biểu diễn công nợ cho hộ gia đình đang ở.
 | `amount_paid`  | `BIGINT`  | `0 <= amount_paid <= amount_due`,            | Khoản tiền đã đón, đơn vị: VND    | Khởi tạo bằng `0`.                              |
 Lưu ý: `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng [[fee#`period_fee`|`period_fee`]] lưu trữ thông tin phí được thu trong các đợt thu.
 
+Trạng thái của công nợ được tính toán từ `amount_paid` và `amount_due` theo bảng sau:
+
+| Trạng thái | Điều kiện                      |
+| ---------- | ------------------------------ |
+| `UNPAID`   | `amount_paid = 0`              |
+| `PARTIAL`  | `0 < amount_paid < amount_due` |
+| `PAID`     | `amount_paid = amount_due`     |
+
 ### `payment`
 Biểu diễn các khoản nộp của hộ dân đến thủ quỹ/ban quản lý tòa nhà.
 
@@ -52,18 +60,43 @@ Biểu diễn các khoản nộp của hộ dân đến thủ quỹ/ban quản l
 | `status`        | `VARCHAR(20)`  | `VALID \| CANCELLED`                                                             | Trạng thái khoản nộp hợp lệ hay bị hủy     |                                                    |
 | `cancel_reason` | `TEXT`         | Nếu `status = CANCELLED` thì `cancel_reason` không được là `NULL` hoặc xâu rỗng. | Lý do hủy khoản nộp                        |                                                    |
 Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng `period_fee`.
+
+### `utility_bill`
+Biểu diễn các khoản nộp bên ngoài do BQT tòa nhà thu hộ như tiền điện, tiền nước sinh hoạt,... Các khoản nộp này được BQT/kế toán nhập từ dữ liệu thu được từ nhà cung cấp dịch vụ. Trong bảng `fee_type`, các loại phí ứng với khoản nộp này có `calc_method = IMPORTED`.
+
+
+| Cột            | Kiểu     | Ràng buộc                                    | Ý nghĩa                                | Ghi chú |
+| -------------- | -------- | -------------------------------------------- | -------------------------------------- | ------- |
+| `id`           | `BIGINT` | `PRIMARY_KEY`                                | Mã định danh khoản nộp                 |         |
+| `period_id`    | `BIGINT` |                                              | Mã đợt thu tương ứng với khoản nộp này |         |
+| `fee_type_id`  | `BIGINT` |                                              | Mã loại phí                            |         |
+| `household_id` | `BIGINT` | Khóa ngoại đến cột `id` của bảng `household` | Mã hộ gia đình cho khoản phí này       |         |
+| `amount`       | `BIGINT` | `> 0`                                        | Số tiền cần thu cho khoản phí này      |         |
+Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng `period_fee`.
+
+
+
 ## Quy tắc nghiệp vụ
 
 1. Phát hành chạy trong **một transaction**: lỗi giữa chừng thì không sinh công nợ nào.
 2. Một đợt chỉ phát hành một lần (`409 PERIOD_ALREADY_PUBLISHED`).
-3. Công nợ lưu snapshot `quantity` (m², số xe) và `unit_price`;
-   `amount_due = quantity × unit_price`.
+3. Phát sinh công nợ dựa trên loại phí:
+	- Với các loại phí tính theo đơn vị (`PER_M2`, `PER_VEHICLE`), công nợ lưu snapshot `quantity` (m², số xe) và `unit_price`: `amount_due = quantity × unit_price`.
+	- Với các loại phí cố định: nhập `unit_price` với `quantity = 1`
+	- Với các loại phí tự nguyện: bỏ qua
+	- Với các loại phí nhập từ nhà cung cấp bên ngoài: nhập từ bảng `utility_bill` với `unit_price` và `quantity` mang giá trị `0`, `amount_due` là `amount` tương ứng
 4. Trạng thái công nợ: `UNPAID` → `PARTIAL` → `PAID`, tính từ tổng các payment `VALID`.
 5. Nộp vượt số còn nợ → `422 OVERPAYMENT`.
 6. Đóng góp tự nguyện: payment không có `obligation_id`, gắn trực tiếp hộ + đợt + loại phí.
 7. `payment.collected_by` lấy từ tài khoản đang đăng nhập, không nhận từ request.
 8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`), trạng thái công nợ tính lại.
-9. KHÔNG tạo công nợ cho các khoản thu tự nguyện
+9. Các trường hợp sau sẽ bị bỏ qua, KHÔNG sinh công nợ và KHÔNG báo lỗi:
+	- Loại phí tương ứng (`fee_type`) thuộc loại tự nguyện, hay `calc_method = VOLUNTARY`
+	- Khoản tiền cần đóng `amount_due = 0`
+10. Các trường hợp phát hành đợt thu phí thất bại:
+	- Đợt thu phí chứa các loại phí đã ngừng hoạt động/ngừng thu
+	- Thời điểm phát hành đợt thu phí đã quá `payment_due_date` của đợt thu phí
+11. Các khoản phí bên ngoài `utility_bill` chỉ được nhập khi đợt thu phí chưa được phát hành.
 
 ## API 
 
@@ -104,7 +137,25 @@ Các trường hợp thất bại:
 - Đợt thu đã đóng: `409`, code: `CLOSED_PERIOD`
 - Lỗi khác xảy ra trong quá trình đóng đợt thu: `400`, code: `CLOSE_ERROR`
 
+### `POST /periods/{id}/utility-bills`
+Nhập khoản phí bên ngoài
 
+Request:
+```json
+{
+	"periodId": 0, // mã đợt thu
+	"feeTypeId": 0, // mã loại phí
+	"householdId":0, // mã hộ dân
+	"amount": 0, // lượng tiền cần thu
+}
+```
+
+Response:
+Thành công: `200`, body là khoản phí vừa tạo
+Thất bại:
+- Đợt thu/loại phí/hộ dân không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
+- Giá trị không hợp lệ (số âm,...): `400`, code: `INVALID_VALUE`
+- Nhập vào cho đợt thu đã được phát hành: `422`, code: `ALREADY_PUBLISHED`
 
 ### `GET /obligations/{id}`
 Lấy thông tin công nợ

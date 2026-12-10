@@ -61,7 +61,7 @@ Biểu diễn mối quan hệ giữa đợt thu phí và khoản phí, đóng va
 ## Quy tắc nghiệp vụ
 
 1. Đơn giá cấu hình được, không hard-code (đề: phí dịch vụ 2.500–16.500 đ/m², phí quản lý từ 7.000 đ/m²).
-2. `period_fee.unit_price_override` (nếu có) ưu tiên hơn `fee_type.unit_price` cho đợt đó.
+2. `period_fee.unit_price_override` có giá trị khởi tạo mặc định là `fee_type.unit_price` và có độ ưu tiên hơn `fee_type.unit_price` cho đợt đó.
 3. Đợt thu `DRAFT` sửa được; `OPEN` (đã phát hành) không sửa danh sách phí và đơn giá;`CLOSED` chỉ đọc. 
 4. Đổi đơn giá loại phí chỉ ảnh hưởng các đợt phát hành **sau** đó.
 5. Không xóa loại phí đã dùng trong đợt thu — chỉ ngưng (`active = false`).
@@ -279,7 +279,12 @@ Thêm các khoản phí cho đợt thu phí
 Request body:
 ```json
 {
-	"fees": [1, 2] // tập id của các khoản phí
+	"fees": [
+		{
+			"feeTypeId": 0, // mã loại phí
+			"overrideUnitPrice": 0, // đơn giá cho đợt này
+		}
+	]
 }
 ```
 
