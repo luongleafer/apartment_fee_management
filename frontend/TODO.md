@@ -1,0 +1,74 @@
+# TODO — frontend migration milestones
+
+> Milestone view only. Task status and evidence live **only** in
+> [PROGRESS.md](PROGRESS.md) — do not duplicate task rows here. Baseline:
+> 2026-12-09. The final milestone of this migration plan is **billing**
+> ([billing.md](../docs/knowledge-base/modules/billing.md)); M5 is release
+> hardening, not a feature milestone. Reporting is v1.0 project scope
+> ([reporting.md](../docs/knowledge-base/modules/reporting.md)); whether it gets a
+> milestone is an [open decision in PROGRESS.md](PROGRESS.md#open-decisions--blockers).
+
+## Status rules
+
+A milestone's status is a roll-up of its `PROGRESS.md` rows: `not started` when no
+row has started, `in progress` while at least one row is `done`/`in progress` and
+the milestone is incomplete, `done` when every matching row is `done`. Status,
+evidence and test/build requirements are defined only in
+[PROGRESS.md#status-and-evidence-rules](PROGRESS.md#status-and-evidence-rules).
+
+## Milestone ledger
+
+| ID  | Milestone                           | Depends on                  | Status      | Tasks (done / in progress / left) | Exit criteria                                                                                                                                               |
+| --- | ----------------------------------- | --------------------------- | ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Contract-aligned foundation         | —                           | done        | 10 / 0 / 0 (10)                   | Shared API/error/pagination/session helpers, role constants, formatters and a test harness exist (evidence in [PROGRESS.md](PROGRESS.md))                    |
+| M1  | Identity                            | M0                          | in progress | 0 / 1 / 20 (21)                   | Login, `/me`, forced password change, role-aware routing, account administration — per [identity.md](../docs/knowledge-base/modules/identity.md)              |
+| M2  | Residence                           | M0, M1                      | not started | 0 / 0 / 15 (15)                   | Apartments, households, residents, changes, temporary stay, exports — per [residence.md](../docs/knowledge-base/modules/residence.md)                         |
+| M3  | Fee                                 | M0, M1                      | not started | 0 / 0 / 7 (7)                     | Fee types and periods under DRAFT/OPEN/CLOSED — per [fee.md](../docs/knowledge-base/modules/fee.md); STAFF read-only                                         |
+| M4  | Billing (final milestone of plan)   | M1, M2, M3                  | not started | 0 / 0 / 16 (16)                   | Publish/close, obligations, payments, receipts/notices, cancellation — per [billing.md](../docs/knowledge-base/modules/billing.md); manual bill CRUD removed  |
+| M5  | Decommission old surface and harden | continuous; closes after M4 | in progress | 1 / 1 / 6 (8)                     | Resident/notification/online-payment surfaces removed; direct API calls moved to services; build warning-free; docs updated; three roles smoke-tested       |
+
+Global roll-up and counts: [PROGRESS.md#summary](PROGRESS.md#summary). M0 is
+complete (baseline 2026-12-09); M1 is next, with M2–M4 blocked by M1 and by the
+contract gaps in [PROGRESS.md#open-decisions--blockers](PROGRESS.md#open-decisions--blockers).
+
+## Sequence
+
+```text
+M0 ──▶ M1 ──┬──▶ M2 ──┐
+             └──▶ M3 ──┴──▶ M4 (final milestone of this plan)
+M5 runs continuously from M1; must be closed before release.
+```
+
+## Release gate
+
+- M0–M4 are `done` with all task evidence
+  ([PROGRESS.md#status-and-evidence-rules](PROGRESS.md#status-and-evidence-rules)).
+- M5 is `done`, or every remaining M5 item is explicitly deferred with an owner
+  and a release-risk note.
+- Test/build pass: commands in
+  [AGENTS.md#commands-run-in-frontend](AGENTS.md#commands-run-in-frontend); evidence
+  rules in [PROGRESS.md](PROGRESS.md#status-and-evidence-rules).
+- ADMIN, ACCOUNTANT and STAFF each have a recorded smoke run.
+- No removed endpoint appears in `frontend/src` —
+  [04#api-cũ-bị-bỏ-không-có-thay-thế](../docs/knowledge-base/04-api-conventions.md#api-cũ-bị-bỏ-không-có-thay-thế).
+- Reporting (v1.0 in docs) has no release criteria yet — pending the
+  [PROGRESS open decision](PROGRESS.md#open-decisions--blockers); do not invent them.
+
+---
+
+## Appendix A — Where the contract lives (reference)
+
+- Common rules (auth, errors, pagination, dates, money, HTTP codes) and the
+  removed-API list: [04-api-conventions.md](../docs/knowledge-base/04-api-conventions.md).
+- Endpoint tables and request/response examples: the *API* section of each module —
+  [identity](../docs/knowledge-base/modules/identity.md),
+  [residence](../docs/knowledge-base/modules/residence.md),
+  [fee](../docs/knowledge-base/modules/fee.md),
+  [billing](../docs/knowledge-base/modules/billing.md),
+  [reporting](../docs/knowledge-base/modules/reporting.md).
+- Module → screen → owner table:
+  [05-frontend-guide.md](../docs/knowledge-base/05-frontend-guide.md).
+- Old path lookup: search `docs/knowledge-base/` for the old path; a module table's
+  *Thay cho API cũ* column points to the replacement, and "bỏ" means remove the
+  screen/call — see
+  [05#đọc-bảng-endpoint](../docs/knowledge-base/05-frontend-guide.md#đọc-bảng-endpoint).
