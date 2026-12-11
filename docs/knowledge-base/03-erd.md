@@ -12,6 +12,13 @@
   điểm phát hành, để đổi diện tích hoặc đơn giá sau này không làm sai lịch sử.
 - Không xóa dữ liệu tiền: thanh toán chỉ hủy (`status = CANCELLED` + lý do), không `DELETE`.
 - Biến đổi nhân khẩu, tạm trú, tạm vắng lưu thành **lịch sử**, không ghi đè.
+- **"Tối đa một X đang hiệu lực"** chặn bằng cột generated `STORED` + `UNIQUE`: cột chỉ có giá
+  trị khi dòng đang hiệu lực, các dòng khác là `NULL` (`UNIQUE` cho phép nhiều `NULL`). Dùng cho
+  chủ hộ, chủ sở hữu đại diện và hộ đang ở. Cột generated không được dùng `CURDATE()`, nên
+  "đang hiệu lực" phải dựa vào `to_date IS NULL` / `move_out_date IS NULL` / `status`.
+  "Ít nhất một" thì DB không chặn được, service chặn.
+- Mỗi người là **một** dòng `resident`; chủ hộ là quan hệ `HEAD` của nhân khẩu, không phải cột
+  trên `household` ([ADR 0006](decisions/0006-head-of-household-as-resident-relation.md)).
 - Schema do Flyway quản lý (`ddl-auto=validate`).
 
 ## ERD tổng thể (v1 + v2)
@@ -39,43 +46,62 @@ erDiagram
         int floor
         decimal area_m2
         varchar type "STANDARD | PENTHOUSE"
-        varchar status "VACANT | OCCUPIED"
+        varchar status "VACANT | OCCUPIED - suy ra từ hộ đang ở, service cập nhật, không sửa tay"
+    }
+
+    apartment_owner {
+        bigint id PK "MỚI (ADR 0008) - mỗi dòng là một giai đoạn sở hữu"
+        bigint apartment_id FK "MỚI - căn được sở hữu"
+        varchar full_name "MỚI - tên chủ sở hữu"
+        varchar id_number "MỚI - CCCD, nullable"
+        varchar phone "MỚI - nullable"
+        bigint resident_id FK "MỚI - nullable, chỉ khi chủ sở hữu đang ở BlueMoon"
+        boolean is_primary "MỚI - đại diện nhận thông báo phí"
+        date from_date "MỚI - bắt đầu sở hữu"
+        date to_date "MỚI - NULL = đang sở hữu; chỉ ghi khi đã kết thúc"
+        bigint primary_owner_apartment_id UK "MỚI, generated - apartment_id nếu is_primary và to_date NULL; chặn 2 đại diện"
     }
 
     household {
         bigint id PK
         bigint apartment_id FK
-        bigint head_resident_id FK
         date move_in_date
-        date move_out_date
-        varchar status "ACTIVE | MOVED_OUT"
+        date move_out_date "NULL = hộ đang ở (thay cho status đã bỏ)"
+        bigint active_apartment_id UK "MỚI, generated - apartment_id nếu move_out_date NULL; chặn 2 hộ đang ở cùng căn"
     }
 
     resident {
         bigint id PK
-        bigint household_id FK
+        bigint household_id FK "mỗi người thuộc đúng một hộ"
         varchar full_name
         date date_of_birth
         varchar gender
-        varchar id_number "CCCD"
-        varchar relation_to_head
-        varchar status "PERMANENT | TEMPORARY_RESIDENT | TEMPORARILY_ABSENT | MOVED_OUT | DECEASED"
+        varchar id_number UK "CCCD, nullable (chờ chốt với trẻ em)"
+        varchar relation_to_head "ĐỔI (ADR 0006) - HEAD | SPOUSE | CHILD | PARENT | SIBLING | GRANDPARENT | GRANDCHILD | CHILD_IN_LAW | OTHER"
+        varchar residence_type "MỚI (ADR 0007) - PERMANENT | TEMPORARY"
+        varchar status "ĐỔI (ADR 0007) - ACTIVE | MOVED_OUT | DECEASED; tạm vắng tính từ temp_absence"
+        bigint head_of_household_id UK "MỚI, generated - household_id nếu HEAD và ACTIVE; chặn 2 chủ hộ"
     }
 
     residence_change {
         bigint id PK
-        bigint resident_id FK
-        varchar type "MOVE_IN | MOVE_OUT | BIRTH | DEATH"
-        date change_date
+        bigint resident_id FK "người của sự kiện; HEAD_CHANGE là chủ hộ mới"
+        varchar type "ĐỔI (ADR 0007) - BIRTH | DEATH | MOVE_IN | MOVE_OUT | TRANSFER | HEAD_CHANGE"
+        bigint household_id FK "MỚI - hộ nơi sự kiện xảy ra; TRANSFER là hộ đích"
+        bigint from_household_id FK "MỚI - hộ cũ, chỉ cho TRANSFER"
+        bigint previous_head_id FK "MỚI - chủ hộ cũ, chỉ cho HEAD_CHANGE"
+        varchar relation_to_head "MỚI - quan hệ sau sự kiện; cho BIRTH, MOVE_IN, TRANSFER"
+        date change_date "ngày xảy ra thật"
         varchar note
         bigint recorded_by FK
+        datetime created_at "MỚI - lúc nhập vào hệ thống"
     }
 
     temp_residence {
         bigint id PK
         bigint resident_id FK
         date from_date
-        date to_date
+        date to_date "mỗi lần đăng ký hoặc gia hạn tạm trú là một dòng"
         varchar reason
     }
 
@@ -83,7 +109,7 @@ erDiagram
         bigint id PK
         bigint resident_id FK
         date from_date
-        date to_date
+        date to_date "đang tạm vắng khi from_date <= hôm nay <= to_date"
         varchar destination
         varchar reason
     }
@@ -124,7 +150,9 @@ erDiagram
     fee_obligation {
         bigint id PK
         bigint period_id FK
-        bigint household_id FK
+        bigint apartment_id FK "ĐỀ XUẤT (ADR 0009) - mọi công nợ thuộc một căn"
+        bigint owner_id FK "ĐỀ XUẤT - snapshot chủ sở hữu đại diện lúc phát hành, bắt buộc với PER_M2"
+        bigint household_id FK "ĐỀ XUẤT đổi thành nullable - chỉ cho phí theo hộ (PER_VEHICLE, v2)"
         bigint fee_type_id FK
         decimal quantity
         bigint unit_price
@@ -136,7 +164,8 @@ erDiagram
     payment {
         bigint id PK
         bigint obligation_id FK "null nếu là đóng góp tự nguyện"
-        bigint household_id FK
+        bigint apartment_id FK "ĐỀ XUẤT (ADR 0009) - tiền nộp cho căn nào"
+        bigint household_id FK "ĐỀ XUẤT đổi thành nullable - chỉ cho đóng góp tự nguyện"
         bigint period_id FK
         bigint fee_type_id FK
         bigint amount
@@ -157,9 +186,11 @@ erDiagram
     }
 
     apartment ||--o{ household : "có"
+    apartment ||--|{ apartment_owner : "sở hữu bởi"
+    resident |o--o{ apartment_owner : "là chủ sở hữu"
     household ||--|{ resident : "gồm"
-    household |o--|| resident : "chủ hộ"
     resident ||--o{ residence_change : "biến đổi"
+    household ||--o{ residence_change : "xảy ra ở"
     resident ||--o{ temp_residence : "tạm trú"
     resident ||--o{ temp_absence : "tạm vắng"
     household ||--o{ vehicle : "đăng ký"
@@ -167,16 +198,36 @@ erDiagram
     collection_period ||--|{ period_fee : "gồm"
     fee_type ||--o{ period_fee : "dùng trong"
     collection_period ||--o{ fee_obligation : "sinh"
-    household ||--o{ fee_obligation : "phải nộp"
+    apartment ||--o{ fee_obligation : "phải nộp"
+    apartment_owner |o--o{ fee_obligation : "bên phải đóng (PER_M2)"
+    household |o--o{ fee_obligation : "phải nộp (PER_VEHICLE, v2)"
     fee_type ||--o{ fee_obligation : "loại"
     fee_obligation |o--o{ payment : "được trả bởi"
-    household ||--o{ payment : "nộp"
+    apartment ||--o{ payment : "nộp"
+    household |o--o{ payment : "đóng góp tự nguyện"
     user_account ||--o{ payment : "thu"
     household ||--o{ utility_bill : "hóa đơn"
     collection_period ||--o{ utility_bill : "kỳ"
 ```
 
 `vehicle` và `utility_bill` thuộc v2.
+
+Chú thích trong sơ đồ: **MỚI** là bảng hoặc cột mới, **ĐỔI** là cột đổi enum hoặc ý nghĩa,
+**generated** là cột MySQL tự tính, không ghi tay. **ĐỀ XUẤT** (`fee_obligation`, `payment`) là
+phần billing đang chờ Lượng xác nhận ([ADR 0009](decisions/0009-billing-by-apartment.md)).
+
+## Thay đổi ngày 2026-12-11
+
+| Bảng | Thay đổi | Lý do |
+|---|---|---|
+| `apartment_owner` | **Thêm bảng**: giai đoạn sở hữu, đồng sở hữu, một đại diện | Chủ sở hữu đóng phí kể cả căn trống; khác chủ hộ ([ADR 0008](decisions/0008-apartment-ownership.md)) |
+| `apartment` | Giữ `status` `VACANT \| OCCUPIED`; **không** thêm `RENTED`, `UNHANDED`, `handover_date` | Chỉ mô hình hoá sở hữu và hộ gia đình (ADR 0008) |
+| `household` | **Bỏ `head_resident_id`** | Chủ hộ là `resident.relation_to_head = HEAD` ([ADR 0006](decisions/0006-head-of-household-as-resident-relation.md)) |
+| `household` | **Bỏ `status`**; thêm `active_apartment_id` (generated) | `move_out_date IS NULL` là hộ đang ở ([ADR 0007](decisions/0007-residence-state-and-history.md)) |
+| `resident` | `relation_to_head` thành enum có `HEAD`, `NOT NULL`; thêm `head_of_household_id` (generated) | Chủ hộ thuộc chính hộ của mình, tối đa một chủ hộ (ADR 0006) |
+| `resident` | Tách `status` cũ thành `residence_type` + `status`; bỏ `TEMPORARILY_ABSENT` | Không mất loại cư trú khi rời đi; tạm vắng tính từ `temp_absence` (ADR 0007) |
+| `residence_change` | Thêm `TRANSFER`, `HEAD_CHANGE`; thêm `household_id`, `from_household_id`, `previous_head_id`, `relation_to_head`, `created_at` | Lịch sử chuyển hộ và đổi chủ hộ (ADR 0007) |
+| `fee_obligation`, `payment` | **Đề xuất**: thêm `apartment_id`, `owner_id`; `household_id` thành nullable | Công nợ phí theo m² thuộc căn và chủ sở hữu (ADR 0009, chờ Lượng) |
 
 ## Từ điển dữ liệu
 
@@ -185,6 +236,6 @@ Mỗi module ghi bảng của mình (cột, kiểu, ràng buộc, ý nghĩa) tro
 | Bảng | Module |
 |---|---|
 | `user_account` | [identity](modules/identity.md) |
-| `apartment`, `household`, `resident`, `residence_change`, `temp_residence`, `temp_absence`, `vehicle` | [residence](modules/residence.md) |
+| `apartment`, `apartment_owner`, `household`, `resident`, `residence_change`, `temp_residence`, `temp_absence`, `vehicle` | [residence](modules/residence.md) |
 | `fee_type`, `collection_period`, `period_fee` | [fee](modules/fee.md) |
 | `fee_obligation`, `payment`, `utility_bill` | [billing](modules/billing.md) |
