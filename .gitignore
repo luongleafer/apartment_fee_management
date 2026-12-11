@@ -3,3 +3,5 @@ backend/**/target/
 
 # Local implementation plans (specs under docs/superpowers/specs/ are committed)
 docs/superpowers/plans/
+
+.idea/

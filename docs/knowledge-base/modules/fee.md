@@ -4,9 +4,8 @@
 
 ## Trách nhiệm
 
-- Danh mục loại phí: tên, loại (bắt buộc / tự nguyện), cách tính, đơn giá.
-- Đợt thu: theo tháng (`MONTHLY`) hoặc theo chiến dịch đóng góp (`CAMPAIGN`), các loại phí
-  trong đợt, hạn nộp.
+- Danh mục loại phí: tên, loại (bắt buộc / tự nguyện), cách tính, đơn giá
+- Đợt thu: theo tháng (`MONTHLY`) hoặc theo chiến dịch đóng góp (`CAMPAIGN`), các loại phí trong đợt, hạn nộp.
 - Bộ tính phí `FeeCalculator` (Strategy) —
   [02-architecture.md](../02-architecture.md#bộ-tính-phí-strategy).
 
@@ -18,32 +17,283 @@ Bảng: `fee_type`, `collection_period`, `period_fee`. Sơ đồ: [03-erd.md](..
 
 > TODO (Lượng): bổ sung từ điển dữ liệu theo mẫu ở [identity.md](identity.md#dữ-liệu).
 
+
+### `fee_type`
+
+ Biểu diễn các loại phí được thu và quản lý bởi chung cư.
+
+| Cột           | Kiểu           | Ràng buộc                    | Ý nghĩa                                                  | Ghi chú                                                                                |
+| ------------- | -------------- | ---------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `id`          | `BIGINT`       | `PRIMARY KEY`                | Định danh loại phí                                       |                                                                                        |
+| `name`        | `VARCHAR(100)` | `UNIQUE, NOTNULL, NOT EMPTY` | Tên loại phí                                             |                                                                                        |
+| `unit_price`  | `BIGINT`       | `>=0`                        | Đơn giá mặc định cho loại phí này                        | Với các loại phí tự nguyện hoặc không có đơn giá cố định, giá trị này bằng `0`         |
+| `calc_method` | `VARCHAR(20)`  |                              | Cách tính phí                                            | Các giá trị khả dụng nằm trong [[02-architecture#Bộ tính phí (Strategy)\|bộ tính phí]] |
+| `active`      | `BOOLEAN`      |                              | Loại phí có đang hoạt động (đang được thu,...) hay không | Mặc định ban đầu là `true`                                                             |
+
+### `collection_period`
+
+Biểu diễn một đợt thu phí.
+
+
+| Cột                | Kiểu           | Ràng buộc               | Ý nghĩa                             | Ghi chú                                                                                                                      |
+| ------------------ | -------------- | ----------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `BIGINT`       | `PRIMARY KEY`           | Định danh đợt thu phí               |                                                                                                                              |
+| `name`             | `VARCHAR(255)` | `NOT NULL`              | Tên đợt thu phí                     | Ví dụ: Thu tiền điện tháng 12/2026, Thu phí ủng hộ quỹ vì người nghèo,...                                                    |
+| `type`             | `VARCHAR(20)`  | `MONTHLY \| CAMPAIGN`   | Loại đợt thu                        | `MONTHLY`: thu theo từng tháng<br>`CAMPAIGN`: thu theo chiến dịch đóng góp                                                   |
+| `start_date`       | `DATE`         |                         | Ngày bắt đầu tính phí cho đợt thu   |                                                                                                                              |
+| `end_date`         | `DATE`         | `end_date > start_date` | Ngày kết thúc tính phí cho đợt thu. |                                                                                                                              |
+| `payment_due_date` | `DATE`         |                         | Hạn nộp phí                         |                                                                                                                              |
+| `status`           | `VARCHAR(10)`  | `DRAFT\|OPEN\|CLOSED`   | Trạng thái đợt thu                  | `DRAFT`: đợt thu đang được lên kế hoạch, chưa được triển khai<br>`OPEN`: đang trong đợt thu<br>`CLOSED`: đợt thu đã kết thúc |
+
+### `period_fee`
+
+Biểu diễn mối quan hệ giữa đợt thu phí và khoản phí, đóng vai trò như join table giữa hai bảng `fee_type` và `collection_period`.
+
+
+| Cột                   | Kiểu     | Ràng buộc                                                                                   | Ý nghĩa                        | Ghi chú |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------- | ------------------------------ | ------- |
+| `period_id`           | `BIGINT` | Khóa ngoại tham chiếu đến cột `id` của bảng `collection_period`, là một phần của khóa chính | Mã đợt thu                     |         |
+| `fee_type_id`         | `BIGINT` | Khóa ngoại tham chiếu đến cột `id` của bảng `fee_type`, là phần còn lại của khóa chính      | Mã loại phí                    |         |
+| `override_unit_price` | `BIGINT` | `>=0`                                                                                       | Đơn giá dành riêng cho đợt này |         |
+
+
+
 ## Quy tắc nghiệp vụ
 
-1. Đơn giá cấu hình được, không hard-code (đề: phí dịch vụ 2.500–16.500 đ/m², phí quản lý từ
-   7.000 đ/m²).
-2. `period_fee.unit_price_override` (nếu có) ưu tiên hơn `fee_type.unit_price` cho đợt đó.
-3. Đợt thu `DRAFT` sửa được; `OPEN` (đã phát hành) không sửa danh sách phí và đơn giá;
-   `CLOSED` chỉ đọc.
+1. Đơn giá cấu hình được, không hard-code (đề: phí dịch vụ 2.500–16.500 đ/m², phí quản lý từ 7.000 đ/m²).
+2. `period_fee.unit_price_override` có giá trị khởi tạo mặc định là `fee_type.unit_price` và có độ ưu tiên hơn `fee_type.unit_price` cho đợt đó.
+3. Đợt thu `DRAFT` sửa được; `OPEN` (đã phát hành) không sửa danh sách phí và đơn giá;`CLOSED` chỉ đọc. 
 4. Đổi đơn giá loại phí chỉ ảnh hưởng các đợt phát hành **sau** đó.
 5. Không xóa loại phí đã dùng trong đợt thu — chỉ ngưng (`active = false`).
 6. Phí `VOLUNTARY` không sinh công nợ khi phát hành.
 
-## API (nháp)
+
+## API
 
 Path tính từ `/api`. Role: ghi = ADMIN, ACCOUNTANT; đọc = tất cả.
 
-| Method | Path | Trạng thái | Thay cho API cũ |
-|---|---|---|---|
-| GET | `/fee-types` | 🟡 planned | FE `GET /api/fee-units` (chưa từng có ở backend) |
-| POST | `/fee-types` | 🟡 planned | — |
-| PUT | `/fee-types/{id}` | 🟡 planned | — |
-| GET | `/periods` | 🟡 planned | — |
-| GET | `/periods/{id}` | 🟡 planned | — |
-| POST | `/periods` | 🟡 planned | — |
-| PUT | `/periods/{id}` | 🟡 planned | — |
+| Method | Path                 | Trạng thái | Thay cho API cũ                                  |
+| ------ | -------------------- | ---------- | ------------------------------------------------ |
+| GET    | `/fee-types`         | 🟡 planned | FE `GET /api/fee-units` (chưa từng có ở backend) |
+| POST   | `/fee-types`         | 🟡 planned | —                                                |
+| PUT    | `/fee-types/{id}`    | 🟡 planned | —                                                |
+| GET    | `/periods`           | 🟡 planned | —                                                |
+| GET    | `/periods/{id}`      | 🟡 planned | —                                                |
+| GET    | `/periods/{id}/fees` | 🟡 planned | —                                                |
+| POST   | `/periods`           | 🟡 planned | —                                                |
+| PATCH  | `/periods/{id}`      | 🟡 planned | —                                                |
+| PATCH  | `/periods/{id}/fees` | 🟡 planned |                                                  |
 
 Phát hành đợt thu (`POST /periods/{id}/publish`) do `billing` xử lý — xem
 [billing.md](billing.md#api-nháp).
 
 > TODO (Lượng): thêm ví dụ request/response khi chốt.
+
+### `GET /fee-types`
+Lấy danh sách tất cả các loại phí
+
+Query parameter (tùy chọn):
+- `active`: trạng thái của loại phí
+- `calcMethod`: cách tính
+- `name`: xâu con trong tên loại phí
+
+Ví dụ: 
+- `GET /fee-types?active=true` chỉ trả về các khoản phí đang hoạt động.
+- `GET /fee-types?calcMethod=PER_VEHICLE` trả về các khoản phí tính theo số lượng phương tiện.
+- `GET /fee-types?name=abc` trả về các khoản phí có tên gồm xâu `"abc"`, không phân biệt chữ hoa - chữ thường.
+
+Response mẫu
+```json
+[
+	{
+		"id": 1,
+		"name": "Phí gửi xe", // tên loại phí
+		"unitPrice": 7000,    // đơn giá
+		"calcMethod": "PER_VEHICLE", // cách thức tính, map thành xâu tiếng Việt trong front-end
+		"isActive": true // trạng thái hoạt động 
+	},
+	{
+		//...
+	}
+]
+```
+
+Nếu không có loại phí phù hợp, trả về danh sách rỗng.
+
+Nếu giá trị trong query parameter là không hợp lệ (ví dụ `active=5`), trả về response có status code `400` với body sau:
+
+```json
+{
+	"code": "INVALID_VALUE",
+	"message": "Giá trị tham số <tên tham số> không hợp lệ"
+}
+```
+
+### `GET /fee-types/{id}`
+
+Lấy thông tin loại phí có mã định danh là `id`.
+
+Response mẫu trong trường hợp thành công:
+```json
+{
+	"id": 1, // trùng với id trong URL
+	"name": "", // tên loại phí
+	"unitPrice": 7000, // đơn giá
+	"calcMethod": "PER_VEHICLE" // cách thức tính phí 
+}
+```
+
+Nếu loại phí với định danh `id` không tồn tại, trả về response với status code `404` và body sau
+
+```json
+{
+	"code": "RESOURCE_NOT_EXIST",
+	"message": "Loại phí không tồn tại"
+}
+```
+
+### `POST /fee-types`
+Thêm loại phí mới
+
+Request:
+```json
+{
+	"name": "", // tên loại phí mới
+	"unitPrice": 10000, // đơn giá ban đầu cho loại phí mới
+	"calcMethod": "PER_M2", // cách thức tính cho loại phí mới
+}
+```
+
+Response:
+- Trường hợp tạo loại phí thành công, trả về response với status code `201` và các thông tin về khoản phí vừa tạo
+
+```json
+{
+	"id": 2, // mã loại phí
+	"name": "", // tên loại phí
+	"unitPrice": 10000,
+	"calcMethod": "PER_M2",
+	"isActive": true
+}
+```
+
+- Trường hợp tạo loại phí không thành công, gửi lại response với mã lỗi `400` cùng body dạng sau
+
+```json
+{
+	"code": "", // mã lỗi
+	"message": "" // thông tin lỗi, có thể được thông báo trực tiếp trên front-end
+}
+```
+
+Nội dung body phụ thuộc vào dạng lỗi, được cho trong bảng sau:
+
+
+| Lỗi                                                                                                                               | `code`                   | `message`                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| Thiếu tham số (thiếu tên, đơn giá hoặc cách tính)                                                                                 | `INSUFFICIENT_PARAMETER` | `Thiếu tham số: ` + tên tham số bị thiếu<br>Ví dụ: `Thiếu tham số biểu thị đơn giá.`        |
+| Giá trị truyền cho tham số không hợp lệ (đơn giá < 0, cách tính không nằm trong danh sách các cách tính phí, tên là xâu rỗng,...) | `INVALID_VALUE`          | `Giá trị không hợp lệ` + tên trường<br>Ví dụ: `Giá trị không hợp lệ: Đơn giá không thể âm.` |
+| Tên loại phí đã tồn tại trong hệ thống                                                                                            | `FEE_TYPE_EXISTS`        | `Tên loại phí đã tồn tại.`                                                                  |
+
+### `PUT /fee-types/{id}`
+
+Chỉnh sửa các thông tin về loại phí có định danh `id`.
+Request body giống với `POST /fee-types`.
+Response body trong trường hợp thành công giống với `POST /fee-types`.
+Danh sách trường hợp lỗi là tổng hợp các trường hợp lỗi của `GET /fee-types/{id}` và `POST /fee-types`
+
+### `GET /periods/{id}`
+Lấy thông tin đợt thu phí có định danh `id`
+
+Response:
+```json
+{
+	"id": 1, // mã đợt thu
+	"name": "...", // tên đợt thu
+	"type": "...", // loại đợt thu
+	"startDate": "...", // ngày bắt đầu đợt thu, định dạng yyyy-mm-dd
+	"endDate": "...", // ngày kết thúc đợt thu, định dang yyyy-mm-dd
+	"paymentDueDate": "...", // hạn nộp, định dạng yyyy-mm-dd
+	"status": "...", // trạng thái đợt thu
+}
+```
+
+### `GET /periods/{id}/fees`
+Lấy thông tin các loại phí trong đợt thu
+
+Response: danh sách các loại phí có trong đợt thu, cấu trúc giống `GET /fee-types`
+
+
+### `GET /periods`
+Trả về danh sách tất cả các đợt thu phí.
+
+Query parameter:
+- `type`: loại đợt thu (`monthly` hoặc `campaign`)
+- `status`: trạng thái đợt thu (`draft`, `open` hoặc `closed`)
+
+Response: Nếu tìm thấy, trả về danh sách các đợt thu phí hoặc danh sách rỗng. Nếu query parameter được truyền giá trị không hợp lệ, trả về status code `400` với body tương tự `GET /fee-types`
+
+### `POST /periods`
+Tạo đợt thu phí mới
+
+Request body:
+```json
+{
+	"name": "...", // tên đợt thu
+	"type": "...", // loại đợt thu
+	"startDate": "...", // ngày bắt đầu đợt thu theo định dạng yyyy-mm-dd
+	"endDate": "...", // ngày kết thúc đợt thu, định dang yyyy-mm-dd
+	"paymentDueDate": "...", // hạn nộp, định dạng yyyy-mm-dd
+}
+```
+
+Response:
+- Nếu tạo thành công, status `201` và URI của đợt thu ở trường `Location` trong header.
+- Nếu thất bại, trả về response có status `400` với body tương ứng với các trường hợp lỗi:
+	- Thiếu tham số
+	- Giá trị tham số không hợp lệ
+
+### `PATCH /periods/{id}`
+Chỉnh sửa thông tin đợt thu phí.
+
+Request body có thể gồm một hoặc nhiều trường trong các trường sau:
+- `name`
+- `type`
+- `startDate`
+- `endDate`
+- `paymentDueDate`
+- `status`
+
+Response:
+- Nếu thành công: `200` với body là thông tin đợt thu phí đã được cập nhật
+- Nếu thất bại: `400` với body  lỗi tương ứng với các trường hợp:
+	- Đợt thu phí không tồn tại
+	- Giá trị tham số không hợp lệ
+	- Đợt thu đã kết thúc (`status = CLOSED`), không cho phép chỉnh sửa
+
+
+### `PATCH /periods/{id}/fees`
+
+Thêm các khoản phí cho đợt thu phí
+
+Request body:
+```json
+{
+	"fees": [
+		{
+			"feeTypeId": 0, // mã loại phí
+			"overrideUnitPrice": 0, // đơn giá cho đợt này
+		}
+	]
+}
+```
+
+
+
+Response:
+- Nếu thành công gán TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
+- Nếu thất bại, trả về response lỗi tương ứng với các trường hợp:
+	- Dữ liệu không hợp lệ, ví dụ truyền `fees: ["abc", 5, 6]`: `400`
+	- Có id của loại phí không tồn tại trong `fee`: `404`. Các id loại phí còn lại bị bỏ qua
+	- Đợt thu đã được chốt phát hành, không cho phép chỉnh sửa: `400`
+

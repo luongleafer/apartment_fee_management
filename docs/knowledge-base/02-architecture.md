@@ -276,13 +276,13 @@ sequenceDiagram
 
 `billing` không biết công thức từng loại phí; nó gọi `FeeCalculator` theo `calcMethod`:
 
-| `calcMethod` | Công thức | Ví dụ |
-|---|---|---|
-| `PER_M2` | diện tích × đơn giá | Phí dịch vụ, phí quản lý |
-| `FIXED` | số tiền cố định mỗi hộ | Dự phòng |
-| `VOLUNTARY` | không sinh công nợ; chỉ ghi nhận số đã đóng | Quỹ vì người nghèo |
-| `PER_VEHICLE` (v2) | số xe × đơn giá theo loại xe | Gửi xe |
-| `IMPORTED` (v2) | lấy số tiền từ file nhà cung cấp | Điện, nước, internet |
+| `calcMethod`       | Công thức                                   | Ví dụ                    |
+| ------------------ | ------------------------------------------- | ------------------------ |
+| `PER_M2`           | diện tích × đơn giá                         | Phí dịch vụ, phí quản lý |
+| `FIXED`            | số tiền cố định mỗi hộ                      | Dự phòng                 |
+| `VOLUNTARY`        | không sinh công nợ; chỉ ghi nhận số đã đóng | Quỹ vì người nghèo       |
+| `PER_VEHICLE` (v2) | số xe × đơn giá theo loại xe                | Gửi xe                   |
+| `IMPORTED` (v2)    | lấy số tiền từ file nhà cung cấp            | Điện, nước, internet     |
 
 Thêm loại phí mới ở v2 = thêm một calculator, không sửa `billing`.
 
@@ -299,11 +299,10 @@ Thêm loại phí mới ở v2 = thêm một calculator, không sửa `billing`.
 
 ## Công nghệ
 
-| Thành phần | Công nghệ |
-|---|---|
-| Backend | Java 17, Spring Boot 3.4.13, Spring Web, Spring Data JPA, Spring Security, Bean Validation, Lombok, jjwt 0.12, Apache POI |
-| Test | JUnit 5, MockMvc, H2 (chế độ MySQL) |
-| Migration | Flyway |
-| Tài liệu API | springdoc-openapi 2.8 (Swagger UI ở `/swagger-ui.html`) |
-| Frontend | React 18, Create React App, Chakra UI, axios, react-router |
-| CSDL | MySQL 8 |
+| Thành phần   | Công nghệ                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| Backend      | Java 17, Spring Boot 3.4, Spring Web, Spring Data JPA, Spring Security, Bean Validation, Lombok, jjwt |
+| Migration    | Flyway                                                                                                |
+| Tài liệu API | OpenAPI / Swagger UI                                                                                  |
+| Frontend     | React 18, Create React App, Chakra UI, axios, react-router                                            |
+| CSDL         | MySQL 8                                                                                               |

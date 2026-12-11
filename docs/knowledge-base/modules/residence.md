@@ -93,33 +93,33 @@ Quy ước chung: [04-api-conventions.md](../04-api-conventions.md). Path tính 
 Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` và `GET /residents/export`
 (xuất cho cơ quan chức năng): ADMIN, STAFF.
 
-| Method | Path | Trạng thái | Thay cho API cũ |
-|---|---|---|---|
-| GET | `/apartments` | 🟡 planned | `GET /api/apartments/list`, `GET /api/apartments/filter`, `GET /api/admin/apartment-list` |
-| GET | `/apartments/{id}` | 🟡 planned | `GET /api/admin/apartment-list/edit-apartment/{id}` |
-| POST | `/apartments` | 🟡 planned | `POST /api/admin/apartment-list/add-apartment` |
-| PUT | `/apartments/{id}` | 🟡 planned | `POST /api/admin/apartment-list/edit-apartment` |
-| DELETE | `/apartments/{id}` | 🟡 planned | `DELETE /api/admin/apartment-list/delete/{id}` |
-| GET | `/apartments/floors` | 🟡 planned | `GET /api/apartments/floors` |
-| GET | `/apartments/export` | 🟡 planned | `GET /api/export/apartments` (chưa từng có ở backend) |
-| — | — | — | `POST /api/apartments/batch-update-status` — **bỏ** (trạng thái tự suy ra) |
-| GET | `/households` | 🟡 planned | `GET /api/admin/apartment-list/residents/{apartmentId}` |
-| GET | `/households/{id}` | 🟡 planned | — |
-| POST | `/households` | 🟡 planned | — |
-| PUT | `/households/{id}` | 🟡 planned | — |
-| POST | `/households/{id}/move-out` | 🟡 planned | — |
-| GET | `/residents` | 🟡 planned | `GET /api/residents/filter`, `GET /api/residents/admin/filter` |
-| GET | `/residents/{id}` | 🟡 planned | — |
-| POST | `/households/{id}/residents` | 🟡 planned | — |
-| PUT | `/residents/{id}` | 🟡 planned | — |
-| GET | `/residents/{id}/changes` | 🟡 planned | — |
-| POST | `/residents/{id}/changes` | 🟡 planned | — |
-| GET | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
-| POST | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
-| GET | `/residents/export` | 🟡 planned | `GET /api/export/users` (chưa từng có ở backend) |
-| GET | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
-| POST | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
-| PUT | `/vehicles/{id}` (v2) | 🟡 planned | — |
+| Method | Path                                  | Trạng thái | Thay cho API cũ                                                                           |
+| ------ | ------------------------------------- | ---------- | ----------------------------------------------------------------------------------------- |
+| GET    | `/apartments`                         | 🟡 planned | `GET /api/apartments/list`, `GET /api/apartments/filter`, `GET /api/admin/apartment-list` |
+| GET    | `/apartments/{id}`                    | 🟡 planned | `GET /api/admin/apartment-list/edit-apartment/{id}`                                       |
+| POST   | `/apartments`                         | 🟡 planned | `POST /api/admin/apartment-list/add-apartment`                                            |
+| PUT    | `/apartments/{id}`                    | 🟡 planned | `POST /api/admin/apartment-list/edit-apartment`                                           |
+| DELETE | `/apartments/{id}`                    | 🟡 planned | `DELETE /api/admin/apartment-list/delete/{id}`                                            |
+| GET    | `/apartments/floors`                  | 🟡 planned | `GET /api/apartments/floors`                                                              |
+| GET    | `/apartments/export`                  | 🟡 planned | `GET /api/export/apartments` (chưa từng có ở backend)                                     |
+| —      | —                                     | —          | `POST /api/apartments/batch-update-status` — **bỏ** (trạng thái tự suy ra)                |
+| GET    | `/households`                         | 🟡 planned | `GET /api/admin/apartment-list/residents/{apartmentId}`                                   |
+| GET    | `/households/{id}`                    | 🟡 planned | —                                                                                         |
+| POST   | `/households`                         | 🟡 planned | —                                                                                         |
+| PUT    | `/households/{id}`                    | 🟡 planned | —                                                                                         |
+| POST   | `/households/{id}/move-out`           | 🟡 planned | —                                                                                         |
+| GET    | `/residents`                          | 🟡 planned | `GET /api/residents/filter`, `GET /api/residents/admin/filter`                            |
+| GET    | `/residents/{id}`                     | 🟡 planned | —                                                                                         |
+| POST   | `/households/{id}/residents`          | 🟡 planned | —                                                                                         |
+| PUT    | `/residents/{id}`                     | 🟡 planned | —                                                                                         |
+| GET    | `/residents/{id}/changes`             | 🟡 planned | —                                                                                         |
+| POST   | `/residents/{id}/changes`             | 🟡 planned | —                                                                                         |
+| GET    | `/temp-residences` · `/temp-absences` | 🟡 planned | —                                                                                         |
+| POST   | `/temp-residences` · `/temp-absences` | 🟡 planned | —                                                                                         |
+| GET    | `/residents/export`                   | 🟡 planned | `GET /api/export/users` (chưa từng có ở backend)                                          |
+| GET    | `/households/{id}/vehicles` (v2)      | 🟡 planned | —                                                                                         |
+| POST   | `/households/{id}/vehicles` (v2)      | 🟡 planned | —                                                                                         |
+| PUT    | `/vehicles/{id}` (v2)                 | 🟡 planned | —                                                                                         |
 
 > TODO (Sơn): thêm ví dụ request/response cho từng endpoint khi chốt.
 
