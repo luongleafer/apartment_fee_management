@@ -84,58 +84,66 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 	- Với các loại phí tính theo đơn vị (`PER_M2`, `PER_VEHICLE`), công nợ lưu snapshot `quantity` (m², số xe) và `unit_price`: `amount_due = quantity × unit_price`.
 	- Với các loại phí cố định: nhập `unit_price` với `quantity = 1`
 	- Với các loại phí tự nguyện: bỏ qua
-	- Với các loại phí nhập từ nhà cung cấp bên ngoài: nhập từ bảng `utility_bill` với `unit_price` và `quantity` mang giá trị `0`, `amount_due` là `amount` tương ứng
+	- Với các loại phí nhập từ nhà cung cấp bên ngoài: nhập từ bảng `utility_bill` với `unit_price` và `amount_due` là `amount` tương ứng, `quantity = 1`.
 4. Trạng thái công nợ: `UNPAID` → `PARTIAL` → `PAID`, tính từ tổng các payment `VALID`.
 5. Nộp vượt số còn nợ → `422 OVERPAYMENT`.
 6. Đóng góp tự nguyện: payment không có `obligation_id`, gắn trực tiếp hộ + đợt + loại phí.
 7. `payment.collected_by` lấy từ tài khoản đang đăng nhập, không nhận từ request.
 8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`), trạng thái công nợ tính lại.
-9. Các trường hợp sau sẽ bị bỏ qua, KHÔNG sinh công nợ và KHÔNG báo lỗi:
+9. Payment không thể bị hủy sau khi đợt thu đã kết thúc (`status` của đợt thu là `CLOSED`).
+10. Các trường hợp sau sẽ bị bỏ qua, KHÔNG sinh công nợ và KHÔNG báo lỗi:
 	- Loại phí tương ứng (`fee_type`) thuộc loại tự nguyện, hay `calc_method = VOLUNTARY`
 	- Khoản tiền cần đóng `amount_due = 0`
-10. Các trường hợp phát hành đợt thu phí thất bại:
+11. Các trường hợp phát hành đợt thu phí thất bại:
 	- Đợt thu phí chứa các loại phí đã ngừng hoạt động/ngừng thu
 	- Thời điểm phát hành đợt thu phí đã quá `payment_due_date` của đợt thu phí
-11. Các khoản phí bên ngoài `utility_bill` chỉ được nhập khi đợt thu phí chưa được phát hành.
+12. Các khoản phí bên ngoài `utility_bill` chỉ được nhập khi đợt thu phí chưa được phát hành.
 
 ## API 
 
 Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trận-phân-quyền).
 
-| Method | Path                                      | Role              | Trạng thái | Thay cho API cũ                                                                                                                                                               |
-| ------ | ----------------------------------------- | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/periods/{id}/publish`                   | ADMIN, ACCOUNTANT | 🟡 planned | FE `POST /api/bills/batch` (chưa từng có ở backend)                                                                                                                           |
-| POST   | `/periods/{id}/close`                     | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
-| GET    | `/obligations`                            | all               | 🟡 planned | `GET /api/admin/bills`, `GET /api/bills/list`, `GET /api/bills/filter`                                                                                                        |
-| GET    | `/obligations/{id}`                       | all               | 🟡 planned | `GET /api/admin/bills/{id}`, `GET /api/bills/{id}`                                                                                                                            |
-| GET    | `/households/{id}/obligations`            | all               | 🟡 planned | —                                                                                                                                                                             |
-| POST   | `/payments`                               | ADMIN, ACCOUNTANT | 🟡 planned | `POST /api/admin/bills/{id}/confirm-payment`, `POST /api/bills/{id}/mark-paid`, `POST /api/bills/batch-update-status`                                                         |
-| GET    | `/payments`                               | all               | 🟡 planned | —                                                                                                                                                                             |
-| GET    | `/payments/{id}/receipt`                  | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
-| POST   | `/payments/{id}/cancel`                   | ADMIN             | 🟡 planned | —                                                                                                                                                                             |
-| GET    | `/periods/{id}/notices`                   | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
-| POST   | `/periods/{id}/utility-bills/import` (v2) | ADMIN, ACCOUNTANT | 🟡 planned | FE `POST /api/utility-bills/generate` (chưa từng có ở backend)                                                                                                                |
-| —      | —                                         | —                 | —          | `POST /api/admin/bills`, `PUT /api/admin/bills/edit/{id}`, `DELETE /api/admin/bills/{id}`, `DELETE /api/bills/{id}` — **bỏ**: công nợ sinh qua đợt thu, không tạo/sửa/xóa tay |
+| Method | Path                               | Role              | Trạng thái | Thay cho API cũ                                                                                                                                                               |
+| ------ | ---------------------------------- | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/periods/{id}/publish`            | ADMIN, ACCOUNTANT | 🟡 planned | FE `POST /api/bills/batch` (chưa từng có ở backend)                                                                                                                           |
+| POST   | `/periods/{id}/close`              | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
+| GET    | `/obligations`                     | all               | 🟡 planned | `GET /api/admin/bills`, `GET /api/bills/list`, `GET /api/bills/filter`                                                                                                        |
+| GET    | `/obligations/{id}`                | all               | 🟡 planned | `GET /api/admin/bills/{id}`, `GET /api/bills/{id}`                                                                                                                            |
+| GET    | `/households/{id}/obligations`     | all               | 🟡 planned | —                                                                                                                                                                             |
+| POST   | `/payments`                        | ADMIN, ACCOUNTANT | 🟡 planned | `POST /api/admin/bills/{id}/confirm-payment`, `POST /api/bills/{id}/mark-paid`, `POST /api/bills/batch-update-status`                                                         |
+| GET    | `/payments`                        | all               | 🟡 planned | —                                                                                                                                                                             |
+| GET    | `/payments/{id}/receipt`           | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
+| POST   | `/payments/{id}/cancel`            | ADMIN             | 🟡 planned | —                                                                                                                                                                             |
+| GET    | `/periods/{id}/notices`            | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
+| POST   | `/periods/{id}/utility-bills` (v2) | ADMIN, ACCOUNTANT | 🟡 planned | FE `POST /api/utility-bills/generate` (chưa từng có ở backend)                                                                                                                |
+| —      | —                                  | —                 | —          | `POST /api/admin/bills`, `PUT /api/admin/bills/edit/{id}`, `DELETE /api/admin/bills/{id}`, `DELETE /api/bills/{id}` — **bỏ**: công nợ sinh qua đợt thu, không tạo/sửa/xóa tay |
 
 ### `POST /periods/{id}/publish`
 
 Phát hành đợt thu phí: Tạo công nợ (nếu có) dựa trên các loại phí, chuyển trạng thái của đợt thu từ `DRAFT` sang `OPEN`.
 
 Response: `204` nếu phát hành thành công.
-Các trường hợp thất bại:
-- Đợt thu không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
-- Đợt thu đã phát hành: `409`, code: `ALREADY_PUBLISHED`
-- Đợt thu đã đóng: `409`, code: `CLOSED_PERIOD`
-- Lỗi xảy ra trong quá trình phát hành đợt thu: `400`, code: `PUBLISH_ERROR`
+Trường hợp lỗi:
+
+| Lỗi                                | HTTP Status | `code`             | `message`                                               |
+| ---------------------------------- | ----------- | ------------------ | ------------------------------------------------------- |
+| Đợt thu không tồn tại              | `404`       | `NOT_FOUND`        | `Không tìm thấy đợt thu với mã {id}`                    |
+| Đợt thu không ở trạng thái `DRAFT` | `409`       | `NOT_DRAFT_PERIOD` | `Không thể phát hành đợt thu đã phát hành hoặc đã đóng` |
+| Phát hành đợt thu sau hạn nộp phí  | `422`       | `CANNOT_PUBLISH`   | `Không thể phát hành đợt thu sau hạn nộp phí`           |
+
 
 
 ### `POST /periods/{id}/close`
 Đóng đợt thu phí, chuyển trạng thái từ `OPEN` sang `CLOSED`.
-Các trường hợp thất bại:
-- Đợt thu không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
-- Đợt thu chưa phát hành: `409`, code: `UNPUBLISHED`
-- Đợt thu đã đóng: `409`, code: `CLOSED_PERIOD`
-- Lỗi khác xảy ra trong quá trình đóng đợt thu: `400`, code: `CLOSE_ERROR`
+Response: `204` nếu đóng đợt thu thành công
+Trường hợp lỗi:
+
+| Lỗi                         | HTTP Status | `code`               | `message`                               |
+| --------------------------- | ----------- | -------------------- | --------------------------------------- |
+| Đợt thu không tồn tại       | `404`       | `NOT_FOUND`          | `Không tìm thấy đợt thu với mã {id}`    |
+| Đợt thu chưa được phát hành | `409`       | `UNPUBLISHED_PERIOD` | `Không thể đóng đợt thu chưa phát hành` |
+| Đợt thu đã đóng             | `409`       | `CLOSED_PERIOD`      | `Đợt thu đã được đóng`                  |
+
 
 ### `POST /periods/{id}/utility-bills`
 Nhập khoản phí bên ngoài
@@ -152,11 +160,14 @@ Request:
 
 Response:
 Thành công: `200`, body là khoản phí vừa tạo
-Thất bại:
-- Đợt thu/loại phí/hộ dân không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
-- Giá trị không hợp lệ (số âm,...): `400`, code: `INVALID_VALUE`
-- Nhập vào cho đợt thu đã được phát hành: `422`, code: `ALREADY_PUBLISHED`
 
+Trường hợp lỗi
+
+| Lỗi                                   | HTTP Status | `code`                     | `message`                                            |
+| ------------------------------------- | ----------- | -------------------------- | ---------------------------------------------------- |
+| Đợt thu/loại phí/hộ dân không tồn tại | `404`       | `NOT_FOUND`                | `Không tìm thấy đợt thu/loại phí/hộ dân với mã {id}` |
+| Số tiền nhỏ hơn hoặc bằng 0           | `422`       | `INVALID_AMOUNT`           | `Không thể nhập khoản phí âm`                        |
+| Đợt thu đã được phát hành             | `422`       | `ALREADY_PUBLISHED_PERIOD` | `Không thể nhập khoản phí cho đợt thu đã phát hành`  |
 ### `GET /obligations/{id}`
 Lấy thông tin công nợ
 
@@ -177,18 +188,37 @@ Response:
 ```
 
 Trường hợp lỗi:
-- Công nợ có mã `id` không tồn tại: `404` code: `RESOURCE_NOT_FOUND`
+
+| Lỗi                   | HTTP Status | `code`      | `message`                            |
+| --------------------- | ----------- | ----------- | ------------------------------------ |
+| Công nợ không tồn tại | `404`       | `NOT_FOUND` | `Không tìm thấy công nợ với mã {id}` |
 
 ### `GET /obligations`
 
+Query parameter (tùy chọn):
+- `periodId`: mã đợt thu
+- `feeTypeId`: mã loại phí
+- `householdId`: mã hộ gia đình
+- `status`: trạng thái công nợ (`unpaid`, `partial`, `paid`)
+
 Lấy danh sách tất cả công nợ
 
+
+
 ### `GET households/{id}/obligations`
+Query parameter (tùy chọn);
+- `periodId`: mã đợt thu
+- `feeTypeId`: mã loại phí
+- `status`: trạng thái công nợ (`unpaid`, `partial`, `paid`)
+
 Lấy danh sách công nợ của hộ gia đình có mã `id`.
 
-Trường hợp lỗi:
-- Hộ gia đình không tồn tại: `404`, code: `RESOURCE_NOT_FOUND`
 
+Trường hợp lỗi:
+
+| Lỗi                  | HTTP Status | `code`      | `message`                           |
+| -------------------- | ----------- | ----------- | ----------------------------------- |
+| Hộ dân không tồn tại | `404`       | `NOT_FOUND` | `Không tìm thấy hộ dân với mã {id}` |
 
 ### `POST /payments`
 
@@ -199,24 +229,87 @@ Nhập khoản nộp của hộ gia đình
   "householdId": 12, // mã hộ gia đình
   "method": "CASH", // cách thức nộp
   "note": "Nộp tại văn phòng BQT", // ghi chú nộp
-  "obligationId": 0, // mã công nợ
+  "obligationId": 0, // mã công nợ, optional
   "periodId": 0, // mã đợt thu
   "feeTypeId": 0, // mã loại phí
   "amount": 0, // khoản tiền nộp
 }
 ```
 
-Trường `obligationId` hoặc các trường `periodId` và `feeTypeId` phải tồn tại trong request body nhưng không được đồng thời tồn tại.
+Nếu trường `obligationId` tồn tại, hai trường `periodId` và `feeTypeId` phải có giá trị `0` hoặc giá trị tương ứng với `obligationId` đó trong bảng `obligation_fee`.
 
-Thành công: `200`, body là thông tin khoản nộp vừa tạo
-Thất bại:
-- Hộ gia đình/công nợ/đợt thu/loại phí không tồn tại: trả về `404`, code `RESOURCE_NOT_FOUND`
-- Khoản tiền nộp `amount` vượt quá số tiền còn cần phải nộp của công nợ: `422`, code:  OVERPAYMENT`
-- Các giá trị truyền vào không hợp lệ (loại phí không nằm trong đợt thu, `amount <0`,...): `400`, code: `INVALID_VALUE`
+Thành công: `200`, body là thông tin khoản nộp vừa tạo.
 
+Trường hợp lỗi:
 
+| Lỗi                                                            | HTTP Status | `code`                   | `message`                                                    |
+| -------------------------------------------------------------- | ----------- | ------------------------ | ------------------------------------------------------------ |
+| Hộ gia đình/công nợ/đợt thu/loại phí không tồn tại             | `404`       | `NOT_FOUND`              | `Không tìm thấy hộ dân/công nợ/đợt thu/loại phí với mã {id}` |
+| Giá trị `obligationId` mâu thuẫn với `periodId` và `feeTypeId` | `409`       | `CONFLICT_OBLIGATION_ID` | `Mã công nợ mâu thuẫn với mã đợt thu và mã loại phí`         |
+| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ       | `422`       | `OVERPAYMENT`            | `Không được nộp quá số tiền cần nộp của công nợ`             |
 
-### `GET /payments/{id}/receipt` · `GET /periods/{id}/notices`
+### `GET /payments/{id}`
 
-Trả **JSON** (dữ liệu để in), không trả PDF: FE dựng màn in và in từ trình duyệt
-([00-overview.md](../00-overview.md#các-điểm-cần-chốt), mục 2).
+Tra cứu thông tin về khoản nộp, phục vụ in hóa đơn hoặc tạo thông báo hủy ở front-end.
+
+Response thành công:
+
+```json
+{
+	"id": 0, // mã khoản nộp
+	"status": "", // trạng thái khoản nộp
+	"note": "", // ghi chú khoản nộp
+	"method": "", // cách thức nộp
+	"amount": 0, // số tiền đã nộp
+	"paidAt": "yyyy-mm-dd hh:MM:ss", //thời gian nộp (ngày-tháng-năm giờ:phút:giây)
+	"paidFor": {
+		"obligation": { // công nợ, nếu có
+			"id": 0, // mã công nợ
+			"unitPrice": 0, // đơn giá
+			"quantity": 0, // số lượng
+			"total": 0, // thành tiền
+		},
+		"feeType": // khoản phí
+		{
+			"id": 0, // mã khoản phí
+			"name": "", // tên khoản phí
+		},
+		"collectionPeriod":{
+			"id": 0, // mã đợt thu,
+			"name": "", // tên đợt thu
+		}
+	},
+	"collectedBy": { // nhân viên nhận khoản nộp
+		"id": 0, // mã nhân viên
+		"fullName": "", // họ tên nhân viên nhận khoản nộp
+	},
+}
+```
+
+FE dựng màn in và in từ trình duyệt ([00-overview.md](../00-overview.md#các-điểm-cần-chốt), mục 2).
+
+Trường hợp lỗi:
+
+| Lỗi                     | HTTP Status | `code`      | `message`                  |
+| ----------------------- | ----------- | ----------- | -------------------------- |
+| Khoản nộp không tồn tại | `404`       | `NOT FOUND` | `Không tìm thấy khoản nộp` |
+### `PATCH /payments/{id}/cancel`
+
+Hủy khoản nộp.
+
+Request body:
+
+```json
+{
+	"reason": "..." // lý do hủy khoản thu (không được để trống)
+}
+```
+
+Response: `204` nếu thành công
+
+Trường hợp lỗi:
+
+| Lỗi                                                       | HTTP Status | `code`          | `message`                                       |
+| --------------------------------------------------------- | ----------- | --------------- | ----------------------------------------------- |
+| Khoản nộp không tồn tại                                   | `404`       | `NOT FOUND`     | `Không tìm thấy khoản nộp`                      |
+| Khoản nộp nằm trong đợt thu đã kết thúc nên không thể hủy | `422`       | `PERIOD_CLOSED` | `Không thể hủy khoản nộp trong đợt thu đã chốt` |

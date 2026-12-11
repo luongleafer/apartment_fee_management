@@ -35,15 +35,15 @@ Bảng: `fee_type`, `collection_period`, `period_fee`. Sơ đồ: [03-erd.md](..
 Biểu diễn một đợt thu phí.
 
 
-| Cột                | Kiểu           | Ràng buộc               | Ý nghĩa                             | Ghi chú                                                                                                                      |
-| ------------------ | -------------- | ----------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `id`               | `BIGINT`       | `PRIMARY KEY`           | Định danh đợt thu phí               |                                                                                                                              |
-| `name`             | `VARCHAR(255)` | `NOT NULL`              | Tên đợt thu phí                     | Ví dụ: Thu tiền điện tháng 12/2026, Thu phí ủng hộ quỹ vì người nghèo,...                                                    |
-| `type`             | `VARCHAR(20)`  | `MONTHLY \| CAMPAIGN`   | Loại đợt thu                        | `MONTHLY`: thu theo từng tháng<br>`CAMPAIGN`: thu theo chiến dịch đóng góp                                                   |
-| `start_date`       | `DATE`         |                         | Ngày bắt đầu tính phí cho đợt thu   |                                                                                                                              |
-| `end_date`         | `DATE`         | `end_date > start_date` | Ngày kết thúc tính phí cho đợt thu. |                                                                                                                              |
-| `payment_due_date` | `DATE`         |                         | Hạn nộp phí                         |                                                                                                                              |
-| `status`           | `VARCHAR(10)`  | `DRAFT\|OPEN\|CLOSED`   | Trạng thái đợt thu                  | `DRAFT`: đợt thu đang được lên kế hoạch, chưa được triển khai<br>`OPEN`: đang trong đợt thu<br>`CLOSED`: đợt thu đã kết thúc |
+| Cột                | Kiểu           | Ràng buộc                      | Ý nghĩa                             | Ghi chú                                                                                                                      |
+| ------------------ | -------------- | ------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `BIGINT`       | `PRIMARY KEY`                  | Định danh đợt thu phí               |                                                                                                                              |
+| `name`             | `VARCHAR(255)` | `NOT NULL`                     | Tên đợt thu phí                     | Ví dụ: Thu tiền điện tháng 12/2026, Thu phí ủng hộ quỹ vì người nghèo,...                                                    |
+| `type`             | `VARCHAR(20)`  | `MONTHLY \| CAMPAIGN`          | Loại đợt thu                        | `MONTHLY`: thu theo từng tháng<br>`CAMPAIGN`: thu theo chiến dịch đóng góp                                                   |
+| `start_date`       | `DATE`         |                                | Ngày bắt đầu tính phí cho đợt thu   |                                                                                                                              |
+| `end_date`         | `DATE`         | `end_date > start_date`        | Ngày kết thúc tính phí cho đợt thu. |                                                                                                                              |
+| `payment_due_date` | `DATE`         | `payment_due_date >= end_date` | Hạn nộp phí                         |                                                                                                                              |
+| `status`           | `VARCHAR(10)`  | `DRAFT\|OPEN\|CLOSED`          | Trạng thái đợt thu                  | `DRAFT`: đợt thu đang được lên kế hoạch, chưa được triển khai<br>`OPEN`: đang trong đợt thu<br>`CLOSED`: đợt thu đã kết thúc |
 
 ### `period_fee`
 
@@ -119,16 +119,6 @@ Response mẫu
 ```
 
 Nếu không có loại phí phù hợp, trả về danh sách rỗng.
-
-Nếu giá trị trong query parameter là không hợp lệ (ví dụ `active=5`), trả về response có status code `400` với body sau:
-
-```json
-{
-	"code": "INVALID_VALUE",
-	"message": "Giá trị tham số <tên tham số> không hợp lệ"
-}
-```
-
 ### `GET /fee-types/{id}`
 
 Lấy thông tin loại phí có mã định danh là `id`.
@@ -142,15 +132,13 @@ Response mẫu trong trường hợp thành công:
 	"calcMethod": "PER_VEHICLE" // cách thức tính phí 
 }
 ```
+Các trường hợp lỗi:
 
-Nếu loại phí với định danh `id` không tồn tại, trả về response với status code `404` và body sau
 
-```json
-{
-	"code": "RESOURCE_NOT_EXIST",
-	"message": "Loại phí không tồn tại"
-}
-```
+| Lỗi                       | HTTP Status | `code`      | `message`                 |
+| ------------------------- | ----------- | ----------- | ------------------------- |
+| Mã loại phí không tồn tại | `404`       | `NOT_FOUND` | `Không tìm thấy loại phí` |
+
 
 ### `POST /fee-types`
 Thêm loại phí mới
@@ -177,23 +165,11 @@ Response:
 }
 ```
 
-- Trường hợp tạo loại phí không thành công, gửi lại response với mã lỗi `400` cùng body dạng sau
+- Các trường hợp lỗi 
 
-```json
-{
-	"code": "", // mã lỗi
-	"message": "" // thông tin lỗi, có thể được thông báo trực tiếp trên front-end
-}
-```
-
-Nội dung body phụ thuộc vào dạng lỗi, được cho trong bảng sau:
-
-
-| Lỗi                                                                                                                               | `code`                   | `message`                                                                                   |
-| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
-| Thiếu tham số (thiếu tên, đơn giá hoặc cách tính)                                                                                 | `INSUFFICIENT_PARAMETER` | `Thiếu tham số: ` + tên tham số bị thiếu<br>Ví dụ: `Thiếu tham số biểu thị đơn giá.`        |
-| Giá trị truyền cho tham số không hợp lệ (đơn giá < 0, cách tính không nằm trong danh sách các cách tính phí, tên là xâu rỗng,...) | `INVALID_VALUE`          | `Giá trị không hợp lệ` + tên trường<br>Ví dụ: `Giá trị không hợp lệ: Đơn giá không thể âm.` |
-| Tên loại phí đã tồn tại trong hệ thống                                                                                            | `FEE_TYPE_EXISTS`        | `Tên loại phí đã tồn tại.`                                                                  |
+| Lỗi                                    | HTTP status | `code`            | `message`                  |
+| -------------------------------------- | ----------- | ----------------- | -------------------------- |
+| Tên loại phí đã tồn tại trong hệ thống | `409`       | `FEE_TYPE_EXISTS` | `Tên loại phí đã tồn tại.` |
 
 ### `PUT /fee-types/{id}`
 
@@ -231,7 +207,7 @@ Query parameter:
 - `type`: loại đợt thu (`monthly` hoặc `campaign`)
 - `status`: trạng thái đợt thu (`draft`, `open` hoặc `closed`)
 
-Response: Nếu tìm thấy, trả về danh sách các đợt thu phí hoặc danh sách rỗng. Nếu query parameter được truyền giá trị không hợp lệ, trả về status code `400` với body tương tự `GET /fee-types`
+Response: Nếu tìm thấy, trả về danh sách các đợt thu phí hoặc danh sách rỗng.
 
 ### `POST /periods`
 Tạo đợt thu phí mới
@@ -248,10 +224,16 @@ Request body:
 ```
 
 Response:
-- Nếu tạo thành công, status `201` và URI của đợt thu ở trường `Location` trong header.
-- Nếu thất bại, trả về response có status `400` với body tương ứng với các trường hợp lỗi:
-	- Thiếu tham số
-	- Giá trị tham số không hợp lệ
+Nếu tạo thành công, status `201` và URI của đợt thu ở trường `Location` trong header.
+
+Trường hợp lỗi:
+
+| Lỗi                                                                             | HTTP Status | `code`               | `message`                                                     |
+| ------------------------------------------------------------------------------- | ----------- | -------------------- | ------------------------------------------------------------- |
+| Lỗi dữ liệu: ngày kết thúc đợt thu ở trước hoặc trùng với ngày bắt đầu đợt thu. | `422`       | `INVALID_DATE_RANGE` | `Ngày kết thúc đợt thu phải sau ngày bắt đầu đợt thu`         |
+| Lỗi dữ liệu: hạn nộp phí ở trước ngày kết thúc đợt thu                          | `422`       | `INVALID_DUE_DATE`   | `Hạn nộp phi phải ở sau hoặc trùng với ngày kết thúc đợt thu` |
+
+
 
 ### `PATCH /periods/{id}`
 Chỉnh sửa thông tin đợt thu phí.
@@ -262,14 +244,14 @@ Request body có thể gồm một hoặc nhiều trường trong các trường
 - `startDate`
 - `endDate`
 - `paymentDueDate`
-- `status`
 
-Response:
-- Nếu thành công: `200` với body là thông tin đợt thu phí đã được cập nhật
-- Nếu thất bại: `400` với body  lỗi tương ứng với các trường hợp:
-	- Đợt thu phí không tồn tại
-	- Giá trị tham số không hợp lệ
-	- Đợt thu đã kết thúc (`status = CLOSED`), không cho phép chỉnh sửa
+Response thành công: `200` với body là thông tin đợt thu phí đã được cập nhật
+Trường hợp lỗi:
+
+| Lỗi                                  | HTTP Status | `code`          | `message`                               |
+| ------------------------------------ | ----------- | --------------- | --------------------------------------- |
+| Đợt thu không tồn tại                | `404`       | `NOT_FOUND`     | `Không tìm thấy đợt thu`                |
+| Đợt thu đã đóng, không thể chỉnh sửa | `409`       | `PERIOD_CLOSED` | `Đượt thu đã đóng, không thể chỉnh sửa` |
 
 
 ### `PATCH /periods/{id}/fees`
@@ -290,10 +272,13 @@ Request body:
 
 
 
-Response:
-- Nếu thành công gán TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
-- Nếu thất bại, trả về response lỗi tương ứng với các trường hợp:
-	- Dữ liệu không hợp lệ, ví dụ truyền `fees: ["abc", 5, 6]`: `400`
-	- Có id của loại phí không tồn tại trong `fee`: `404`. Các id loại phí còn lại bị bỏ qua
-	- Đợt thu đã được chốt phát hành, không cho phép chỉnh sửa: `400`
+Response: Nếu thành công gán TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
 
+Các trường hợp lỗi:
+
+| Lỗi                                                | HTTP status | `code`              | `message`                                                    |
+| -------------------------------------------------- | ----------- | ------------------- | ------------------------------------------------------------ |
+| Đợt thu phí không tồn tại                          | `404`       | `NOT_FOUND`         | `Không tìm thấy đợt thu phí với mã {id}`                     |
+| Loại phí không tồn tại                             | `404`       | `NOT_FOUND`         | `Không tìm thấy loại phí với mã {id}`                        |
+| Đợt thu đã phát hành/đã đóng, không được chỉnh sửa | `409`       | `PERIOD_PUBLISHED`  | `Không thể chỉnh sửa đợt thu phí đã phát hành hoặc đã đóng`. |
+| Loại phí đã ngừng hoạt động/không thu nữa          | `422`       | `INACTIVE_FEE_TYPE` | `Không thể thêm loại phí với mã {id} do đã ngừng thu`        |

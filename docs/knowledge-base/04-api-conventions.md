@@ -114,21 +114,21 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 
 ## Mã HTTP và mã lỗi
 
-| HTTP | `code` | Khi nào |
-|---|---|---|
-| 200 | — | Thành công |
-| 201 | — | Tạo mới thành công |
-| 204 | — | Thành công, không có body |
-| 400 | `VALIDATION_ERROR` | Dữ liệu gửi lên sai định dạng hoặc thiếu |
-| 401 | `UNAUTHORIZED` | Chưa đăng nhập, token sai hoặc hết hạn |
-| 401 | `ACCOUNT_LOCKED` | Tài khoản bị khóa |
-| 401 | `BAD_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu |
-| 403 | `FORBIDDEN` | Không đủ quyền |
-| 403 | `PASSWORD_CHANGE_REQUIRED` | Phải đổi mật khẩu trước khi dùng chức năng khác |
-| 404 | `NOT_FOUND` | Không tìm thấy tài nguyên |
-| 409 | `CONFLICT` | Trùng dữ liệu (username, mã căn hộ...) hoặc sai trạng thái (phát hành đợt đã phát hành...) |
-| 422 | `BUSINESS_RULE_VIOLATION` | Vi phạm quy tắc nghiệp vụ (nộp vượt số còn nợ, tự khóa chính mình...) |
-| 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
+| HTTP | `code`                     | Khi nào                                                                                    |
+| ---- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| 200  | —                          | Thành công                                                                                 |
+| 201  | —                          | Tạo mới thành công                                                                         |
+| 204  | —                          | Thành công, không có body                                                                  |
+| 400  | `VALIDATION_ERROR`         | Dữ liệu gửi lên sai định dạng hoặc thiếu                                                   |
+| 401  | `UNAUTHORIZED`             | Chưa đăng nhập, token sai hoặc hết hạn                                                     |
+| 401  | `ACCOUNT_LOCKED`           | Tài khoản bị khóa                                                                          |
+| 401  | `BAD_CREDENTIALS`          | Sai tên đăng nhập hoặc mật khẩu                                                            |
+| 403  | `FORBIDDEN`                | Không đủ quyền                                                                             |
+| 403  | `PASSWORD_CHANGE_REQUIRED` | Phải đổi mật khẩu trước khi dùng chức năng khác                                            |
+| 404  | `NOT_FOUND`                | Không tìm thấy tài nguyên                                                                  |
+| 409  | `CONFLICT`                 | Trùng dữ liệu (username, mã căn hộ...) hoặc sai trạng thái (phát hành đợt đã phát hành...) |
+| 422  | `BUSINESS_RULE_VIOLATION`  | Vi phạm quy tắc nghiệp vụ (nộp vượt số còn nợ, tự khóa chính mình...)                      |
+| 500  | `INTERNAL_ERROR`           | Lỗi không lường trước                                                                      |
 
 Module có thể thêm `code` riêng (vd `PERIOD_ALREADY_PUBLISHED`), ghi trong file module.
 
@@ -151,12 +151,12 @@ ngoài phạm vi.
 Các endpoint FE template đang gọi nhưng thuộc chức năng ngoài phạm vi (xem
 [00-overview.md](00-overview.md#ngoài-phạm-vi)). FE xóa luôn màn hình hoặc đoạn gọi tương ứng.
 
-| API cũ | Lý do bỏ |
-|---|---|
-| `POST /api/auth/register`, `GET /api/auth/send-otp`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp` | Không tự đăng ký ([ADR 0002](decisions/0002-admin-provisions-accounts.md)) |
-| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Quên mật khẩu → ADMIN đặt lại (`POST /admin/users/{id}/reset-password`) |
-| `GET /api/user/apartment-detail`, các route `/user/*` phía FE | Cư dân không đăng nhập ([ADR 0003](decisions/0003-only-board-members-use-the-system.md)) |
-| `/api/notifications/*`, `POST /api/admin/send-noti`, `/api/admin/notifications/*`, `POST /api/admin/users/batch/notify` | Bỏ thông báo cho cư dân |
-| `POST /api/payments/process`, `POST /api/webhook/sepay` | Bỏ thanh toán trực tuyến |
-| `POST /admin/activate/{id}` (gọi trong `ApartmentTable.js`, `BillTable.js`) | Không tồn tại ở backend; lỗi copy-paste phía FE |
-| `POST /api/residents/a5e324/update/apartment` | Endpoint vá dữ liệu của template |
+| API cũ                                                                                                                  | Lý do bỏ                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POST /api/auth/register`, `GET /api/auth/send-otp`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`           | Không tự đăng ký ([ADR 0002](decisions/0002-admin-provisions-accounts.md))               |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`                                                       | Quên mật khẩu → ADMIN đặt lại (`POST /admin/users/{id}/reset-password`)                  |
+| `GET /api/user/apartment-detail`, các route `/user/*` phía FE                                                           | Cư dân không đăng nhập ([ADR 0003](decisions/0003-only-board-members-use-the-system.md)) |
+| `/api/notifications/*`, `POST /api/admin/send-noti`, `/api/admin/notifications/*`, `POST /api/admin/users/batch/notify` | Bỏ thông báo cho cư dân                                                                  |
+| `POST /api/payments/process`, `POST /api/webhook/sepay`                                                                 | Bỏ thanh toán trực tuyến                                                                 |
+| `POST /admin/activate/{id}` (gọi trong `ApartmentTable.js`, `BillTable.js`)                                             | Không tồn tại ở backend; lỗi copy-paste phía FE                                          |
+| `POST /api/residents/a5e324/update/apartment`                                                                           | Endpoint vá dữ liệu của template                                                         |
