@@ -53,33 +53,33 @@ Thực hiện trong nhánh `refactor/be-foundation` (Sơn).
 
 ### Xóa
 
-| Nhóm | File |
-|---|---|
-| Giao diện server-side | `src/main/resources/templates/**`, `static/**`, `src/main/App.js`, `image/`, `.idea/` |
-| Tự đăng ký, OTP, quên mật khẩu | `RegisterController`, `RegisterAuthController`, `ForgotPasswordController`, `OTPService`, `MailService`, `dto/UserDTO`, `dto/UserCreationRequest` |
-| Phía cư dân | `UserController`, `UserApartmentDetailController`, `Role.RESIDENT` |
-| Thông báo, QR, SePay | `AdminNotificationController`, `NotificationService`, `ManualNotificationService`, `entity/Notification`, `entity/ManualNotification`, `dto/NotificationRequestDTO` |
-| Trùng lặp | `AdminController`, `BillAPIController`, `ResidentController`, `entity/ChangePasswordRequest`, `enums/PaymentStatus` |
-| Mô hình phí cũ | `entity/Bill`, `entity/ApartmentFeeUnit`, `enums/BillType`, `enums/BillStatus`, `dto/BillDTO`, `dto/BillEditDTO`, `dto/ResidentContributionDTO`, `BillService`, `BillRepository` |
-| Phụ thuộc | `firebase-admin`, `spring-boot-starter-data-redis`, `caffeine`, `spring-boot-starter-mail`, `thymeleaf`, `thymeleaf-extras-springsecurity6`, `itextpdf`, `xdocreport`, `jakarta.validation-api` |
+| Nhóm | File | Trạng thái |
+|---|---|---|
+| Giao diện server-side | `src/main/resources/templates/**`, `static/**`, `src/main/App.js`, `image/`, `.idea/` | 🟢 Đã xóa (`refactor/be-foundation`) |
+| Tự đăng ký, OTP, quên mật khẩu | `RegisterController`, `RegisterAuthController`, `ForgotPasswordController`, `OTPService`, `MailService`, `dto/UserDTO`, `dto/UserCreationRequest` | 🟢 Đã xóa (`refactor/be-foundation`) |
+| Phía cư dân | `UserController`, `UserApartmentDetailController`, `Role.RESIDENT` | 🟢 Đã xóa (`refactor/be-foundation`) |
+| Thông báo, QR, SePay | `AdminNotificationController`, `NotificationService`, `ManualNotificationService`, `entity/Notification`, `entity/ManualNotification`, `dto/NotificationRequestDTO` | 🟢 Đã xóa (`refactor/be-foundation`) |
+| Trùng lặp | `AdminController`, `BillAPIController`, `ResidentController`, `entity/ChangePasswordRequest`, `enums/PaymentStatus` | 🟢 Đã xóa (`refactor/be-foundation`) |
+| Mô hình phí cũ | `entity/Bill`, `entity/ApartmentFeeUnit`, `enums/BillType`, `enums/BillStatus`, `dto/BillDTO`, `dto/BillEditDTO`, `dto/ResidentContributionDTO`, `BillService`, `BillRepository` | 🟢 Đã xóa (`refactor/be-foundation`) |
+| Phụ thuộc | `firebase-admin`, `spring-boot-starter-data-redis`, `caffeine`, `spring-boot-starter-mail`, `thymeleaf`, `thymeleaf-extras-springsecurity6`, `itextpdf`, `xdocreport`, `jakarta.validation-api` | 🟢 Đã xóa (`refactor/be-foundation`) |
 
 ### Giữ và sửa
 
-| File cũ | Thành | Sửa |
-|---|---|---|
-| `pom.xml` | — | `groupId` → `com.bluemoon`; thêm Flyway, springdoc-openapi |
-| `security/HomeSecurity` | `config/SecurityConfig` | Stateless, `@EnableMethodSecurity`, entry point trả 401 JSON, CORS từ cấu hình |
-| `service/JwtService` | `identity/security/JwtService` | Secret và hạn token đọc từ cấu hình; claim `uid`, `role`; tạo secret mới |
-| `security/JwtAuthenticationFilter` | `identity/security/…` | Kiểm tra lại trạng thái/vai trò trong CSDL; token sai → 401 |
-| `controller/AuthController` | `identity/…` | Nhận `LoginRequest` DTO; trả `{token, expiresAt, user}` |
-| `AdminListUserController`, `UserService` | `identity/…` | Bỏ phần gắn `Resident`; thêm phân quyền, đặt lại mật khẩu, chặn tự khóa |
-| `entity/User` | `identity/entity/UserAccount` | Bỏ `residentId`; `activation` → `status`; thêm `mustChangePassword`; loại password khỏi `toString` |
-| `config/AdminUserInitializer` | `identity/…` | Mật khẩu từ `ADMIN_INIT_PASSWORD`; bắt đổi lần đầu |
-| `config/ApartmentConfig` | Flyway seed / profile `dev` | Bỏ kiot; tạo đúng tầng nhà ở + penthouse |
-| `entity/Apartment` | `residence/entity/Apartment` | Bỏ tập ID; diện tích `BigDecimal`; bỏ `KIOT`, sửa `PENHOUSE` → `PENTHOUSE` |
-| `entity/Resident` | `residence/entity/Household` + `Resident` | Tách hộ và nhân khẩu; liên kết bằng khóa ngoại |
-| `util/ExcelExportUtil` | `common/export/` | Giữ nguyên |
-| `exception/GlobalExceptionHandler` | `common/exception/` | Phân loại lỗi theo [04-api-conventions.md](04-api-conventions.md#response-lỗi) |
-| `validation/ValidPassword`, `UniqueName` | `common/validation/` | Giữ; `UniqueName` → `UniqueUsername` |
-| `application.properties` | — | Placeholder `${DB_PASSWORD}`, `${JWT_SECRET}`; `ddl-auto=validate`; thêm `application-local.properties.example` |
-| `Dockerfile` | — | Image chạy đổi từ `openjdk:17` sang `eclipse-temurin:17-jre` |
+| File cũ | Thành | Sửa | Trạng thái |
+|---|---|---|---|
+| `pom.xml` | — | `groupId` → `com.bluemoon`; thêm Flyway, springdoc-openapi | 🟢 Xong (`refactor/be-foundation`) |
+| `security/HomeSecurity` | `config/SecurityConfig` | Stateless, `@EnableMethodSecurity`, entry point trả 401 JSON, CORS từ cấu hình | 🟢 Xong (`refactor/be-foundation`) |
+| `service/JwtService` | `identity/security/JwtService` | Secret và hạn token đọc từ cấu hình; claim `uid`, `role`; tạo secret mới | 🟢 Xong (`refactor/be-foundation`) |
+| `security/JwtAuthenticationFilter` | `identity/security/…` | Kiểm tra lại trạng thái/vai trò trong CSDL; token sai → 401 | 🟢 Xong (`refactor/be-foundation`) |
+| `controller/AuthController` | `identity/…` | Nhận `LoginRequest` DTO; trả `{token, expiresAt, user}` | 🟢 Xong (`refactor/be-foundation`) |
+| `AdminListUserController`, `UserService` | `identity/…` | Bỏ phần gắn `Resident`; thêm phân quyền, đặt lại mật khẩu, chặn tự khóa | 🟡 Chờ PR `feature/be-identity` (`GET /me`, `PUT /me/password` đã xong ở `refactor/be-foundation`) |
+| `entity/User` | `identity/entity/UserAccount` | Bỏ `residentId`; `activation` → `status`; thêm `mustChangePassword`; loại password khỏi `toString` | 🟢 Xong (`refactor/be-foundation`) |
+| `config/AdminUserInitializer` | `identity/service/AdminBootstrap` | Mật khẩu từ `ADMIN_INIT_PASSWORD`; bắt đổi lần đầu | 🟢 Xong (`refactor/be-foundation`) |
+| `config/ApartmentConfig` | Flyway seed / profile `dev` | Bỏ kiot; tạo đúng tầng nhà ở + penthouse | 🟡 Chờ PR `feature/be-residence` |
+| `entity/Apartment` | `residence/entity/Apartment` | Bỏ tập ID; diện tích `BigDecimal`; bỏ `KIOT`, sửa `PENHOUSE` → `PENTHOUSE` | 🟡 Chờ PR `feature/be-residence` |
+| `entity/Resident` | `residence/entity/Household` + `Resident` | Tách hộ và nhân khẩu; liên kết bằng khóa ngoại | 🟡 Chờ PR `feature/be-residence` |
+| `util/ExcelExportUtil` | `common/export/` | Giữ nguyên | 🟢 Xong (`refactor/be-foundation`) |
+| `exception/GlobalExceptionHandler` | `common/exception/` | Phân loại lỗi theo [04-api-conventions.md](04-api-conventions.md#response-lỗi) | 🟢 Xong (`refactor/be-foundation`) |
+| `validation/ValidPassword`, `UniqueName` | `common/validation/` | Giữ; `UniqueName` → `UniqueUsername` | 🟡 Một phần (`ValidPassword` xong; `UniqueUsername` chờ PR `feature/be-identity`) |
+| `application.properties` | — | Placeholder `${DB_PASSWORD}`, `${JWT_SECRET}`; `ddl-auto=validate`; thêm `application-local.properties.example` | 🟢 Xong (`refactor/be-foundation`) |
+| `Dockerfile` | — | Image chạy đổi từ `openjdk:17` sang `eclipse-temurin:17-jre` | 🟢 Xong (`refactor/be-foundation`) |

@@ -3,7 +3,10 @@ WORKDIR /app
 COPY . .
 RUN mvn clean install -DskipTests
 
-FROM openjdk:17
+FROM eclipse-temurin:17-jre
+ENV TZ=Asia/Ho_Chi_Minh
+RUN groupadd --system app && useradd --system --gid app app
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build --chown=app:app /app/target/*.jar app.jar
+USER app
 ENTRYPOINT ["java", "-jar", "app.jar"]
