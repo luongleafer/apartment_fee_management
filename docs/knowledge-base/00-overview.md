@@ -26,10 +26,11 @@ và nhân khẩu là dữ liệu do Ban quản trị quản lý (xem
 
 - Tài khoản: Quản trị viên cấp tài khoản và phân quyền; đăng nhập; đổi mật khẩu; sửa thông tin
   cá nhân.
-- Căn hộ, hộ gia đình, nhân khẩu; biến đổi nhân khẩu; tạm trú, tạm vắng; xuất thông tin cho cơ
-  quan chức năng.
-- Khoản thu: phí dịch vụ và phí quản lý (bắt buộc, theo m²/tháng), các khoản đóng góp tự
-  nguyện theo đợt.
+- Căn hộ, chủ sở hữu, hộ gia đình, nhân khẩu; biến đổi nhân khẩu (gồm chuyển hộ và đổi chủ
+  hộ); tạm trú, tạm vắng; xuất thông tin cho cơ quan chức năng.
+- Khoản thu: phí dịch vụ và phí quản lý (bắt buộc, theo m²/tháng, chủ sở hữu đóng kể cả khi
+  căn trống — [ADR 0008](decisions/0008-apartment-ownership.md)), các khoản đóng góp tự nguyện
+  theo đợt.
 - Thu phí: sinh công nợ theo đợt, ghi nhận thu tiền, phiếu thu, thông báo thu tiền theo hộ.
 - Tra cứu, tìm kiếm, thống kê các khoản thu và đóng góp.
 
@@ -71,4 +72,7 @@ và nhân khẩu là dữ liệu do Ban quản trị quản lý (xem
 | 1 | Vai trò trong Ban quản trị | 3 vai trò `ADMIN` / `ACCOUNTANT` / `STAFF`, ma trận ở [identity.md](modules/identity.md#ma-trận-phân-quyền) | FE đồng ý; chờ Lượng xác nhận phần fee/billing |
 | 2 | Phiếu thu, thông báo thu tiền in ở đâu | FE in từ trình duyệt, không sinh PDF ở backend. BE trả JSON; file Excel vẫn do BE xuất | **Đã chốt** |
 | 3 | Đơn giá thay đổi giữa kỳ | Áp dụng từ đợt thu sau; công nợ đã sinh giữ nguyên (snapshot) | Chờ chốt |
-| 4 | Hộ chuyển đi giữa tháng | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ | Chờ chốt |
+| 4 | Hộ chuyển đi giữa tháng | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ. Nếu chốt mục 6 thì chỉ còn áp dụng cho phí theo hộ: phí theo m² không dừng khi hộ chuyển đi | Chờ chốt |
+| 5 | Ai đóng phí dịch vụ, phí quản lý | Chủ sở hữu, kể cả khi căn trống. Quản lý chủ sở hữu bằng `apartment_owner` ([ADR 0008](decisions/0008-apartment-ownership.md)) | **Đã chốt** (Sơn) |
+| 6 | Công nợ gắn với hộ hay căn hộ | Phí theo m² gắn với căn hộ + snapshot chủ sở hữu; đóng góp và phí gửi xe gắn với hộ ([ADR 0009](decisions/0009-billing-by-apartment.md)) | Chờ Lượng xác nhận |
+| 7 | Mô hình chủ hộ và lịch sử nhân khẩu | Chủ hộ là `relation_to_head = HEAD`, mỗi người một hộ; log chuyển hộ, đổi chủ hộ ([ADR 0006](decisions/0006-head-of-household-as-resident-relation.md), [ADR 0007](decisions/0007-residence-state-and-history.md)) | **Đã chốt** (Sơn) |
