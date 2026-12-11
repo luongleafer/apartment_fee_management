@@ -203,51 +203,51 @@ function SignIn() {
           me="auto"
           mb={{ base: '20px', md: 'auto' }}
         >
-            <AuthInput
-              label="Username"
-              isRequired
-              type="email"
-              placeholder="Username"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <AuthInput
-              label="Password"
-              isRequired
-              secure
-              placeholder="Min. 8 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <Flex justifyContent="space-between" align="center" mb="24px">
-              <FormControl display="flex" alignItems="center">
-                <Checkbox
-                  id="remember-login"
-                  colorScheme="brandScheme"
-                  me="10px"
-                />
-                <FormLabel
-                  htmlFor="remember-login"
-                  mb="0"
-                  fontWeight="normal"
-                  color={textColor}
-                  fontSize="sm"
-                >
-                  Keep me logged in
-                </FormLabel>
-              </FormControl>
-            </Flex>
-            <Button
-              fontSize="sm"
-              variant="brand"
-              fontWeight="500"
-              w="100%"
-              h="50"
-              mb="24px"
-              onClick={handleLogin}
-            >
-              Sign In
-            </Button>
+          <AuthInput
+            label="Username"
+            isRequired
+            type="email"
+            placeholder="Username"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <AuthInput
+            label="Password"
+            isRequired
+            secure
+            placeholder="Min. 8 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Flex justifyContent="space-between" align="center" mb="24px">
+            <FormControl display="flex" alignItems="center">
+              <Checkbox
+                id="remember-login"
+                colorScheme="brandScheme"
+                me="10px"
+              />
+              <FormLabel
+                htmlFor="remember-login"
+                mb="0"
+                fontWeight="normal"
+                color={textColor}
+                fontSize="sm"
+              >
+                Keep me logged in
+              </FormLabel>
+            </FormControl>
+          </Flex>
+          <Button
+            fontSize="sm"
+            variant="brand"
+            fontWeight="500"
+            w="100%"
+            h="50"
+            mb="24px"
+            onClick={handleLogin}
+          >
+            Sign In
+          </Button>
           {error && (
             <Text color="red.500" mt="10px" fontSize="md" fontWeight="bold">
               <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}
