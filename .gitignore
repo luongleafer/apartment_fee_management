@@ -1,2 +1,8 @@
 # Ignored files put here
 backend/**/target/
+
+# Local implementation plans (specs under docs/superpowers/specs/ are committed)
+docs/superpowers/plans/
+
+# Local session handoff notes (never committed)
+docs/knowledge-base/handoffs/

@@ -8,7 +8,8 @@ Stack: Spring Boot 3.4 (Java 17, Maven) · React 18 (Create React App, Chakra UI
 
 ## Read first
 
-- Architecture, modules, package layout, ERD, API conventions:
+- Architecture, package layout and cross-package rules, request flow, error handling, checklist for a new
+  endpoint or module, ERD, API conventions:
   [docs/knowledge-base/02-architecture.md](docs/knowledge-base/02-architecture.md)
   (index: [docs/knowledge-base/README.md](docs/knowledge-base/README.md))
 - Scope source of truth: [docs/problem_statement.md](docs/problem_statement.md)
@@ -38,10 +39,12 @@ Frontend (run in `frontend/`):
 | Build   | `npm run build`                         |
 
 Local config: copy `backend/bluemoon/src/main/resources/application-local.properties.example`
-to `application-local.properties` (git-ignored) and fill in the DB password and JWT secret.
-
-> Until `refactor/be-foundation` is merged: `mvnw` is not executable (use `sh ./mvnw`),
-> `./mvnw test` needs a running local MySQL, the `local` profile does not exist yet.
+to `application-local.properties` (git-ignored) and fill in the DB password, JWT secret,
+and initial admin password (`app.admin.init-password`, required when the DB has no ADMIN).
+Local dev DB: one MySQL 8 at `127.0.0.1:3306`, DB `bluemoon_db`, shared by every branch and worktree. Credentials
+live outside the repo in `~/.config/bluemoon/db.env` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`,
+`ADMIN_INIT_PASSWORD`, `JWT_SECRET`); fill `application-local.properties` from it and never print the values.
+Start MySQL first (`sudo service mysql start`). Details: [docs/knowledge-base/06-database.md](docs/knowledge-base/06-database.md).
 
 ## Definition of done
 

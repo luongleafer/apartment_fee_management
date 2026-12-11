@@ -53,10 +53,16 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
 ## Quy tắc nghiệp vụ
 
 1. Mật khẩu băm BCrypt; không bao giờ trả `password_hash` qua API hoặc ghi ra log.
-2. Mật khẩu: tối thiểu 8 ký tự, có cả chữ và số.
+2. Mật khẩu: tối thiểu 8 ký tự, tối đa 72 byte UTF-8 (giới hạn của BCrypt; chữ có dấu chiếm
+   2–3 byte), có cả chữ và số. Khi đăng nhập, mật khẩu dài quá 72 byte UTF-8 bị từ chối ngay với
+   `401 BAD_CREDENTIALS` (trước khi gọi `BCryptPasswordEncoder.matches` để tránh cắt ngầm); tương
+   tự `currentPassword` quá 72 byte ở `PUT /me/password` trả `422 WRONG_CURRENT_PASSWORD`.
 3. Tài khoản mới hoặc vừa đặt lại mật khẩu có `mustChangePassword = true`. Khi cờ này bật, chỉ
    gọi được `/auth/*`, `GET /me`, `PUT /me/password`; endpoint khác trả `403`
    `PASSWORD_CHANGE_REQUIRED`.
+   Lưu ý: allowlist của bộ lọc này phủ toàn bộ `/api/auth/**`, nên endpoint mới đặt dưới
+   `/api/auth/` sẽ lọt qua chốt chặn. Endpoint mới (kể cả quản trị tài khoản) **không** được đặt
+   dưới `/api/auth/` (dùng `/admin/users/...`).
 4. ADMIN **không** được tự khóa hay tự hạ quyền của chính mình (`422 SELF_MODIFICATION_NOT_ALLOWED`).
 5. Hệ thống luôn còn **ít nhất một** ADMIN `ACTIVE` (`422 LAST_ADMIN`).
 6. Không xóa tài khoản (thanh toán tham chiếu tới người thu) — chỉ khóa.
@@ -65,16 +71,24 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
 8. Khởi tạo: lần chạy đầu, nếu chưa có ADMIN nào, tạo tài khoản `admin` với mật khẩu lấy từ
    biến môi trường `ADMIN_INIT_PASSWORD`, `mustChangePassword = true`.
 
+### Vấn đề đã biết
+
+- **Đổi mật khẩu chưa thu hồi token cũ** ([#6](https://github.com/luongleafer/apartment_fee_management/issues/6)).
+  Token cấp trước khi đổi mật khẩu (`PUT /me/password`) hoặc trước khi admin đặt lại mật khẩu vẫn
+  dùng được tới khi hết `exp` (8 giờ). Ví dụ: ai đó đăng nhập bằng `ADMIN_INIT_PASSWORD` bị lộ,
+  admin thật đổi mật khẩu xong thì token kia vẫn có toàn quyền ADMIN. Sẽ sửa trong
+  `feature/be-identity`; **phải sửa trước khi deploy thật**.
+
 ## API
 
 Quy ước chung: [04-api-conventions.md](../04-api-conventions.md). Path tính từ `/api`.
 
 | Method | Path | Role | Trạng thái | Thay cho API cũ |
 |---|---|---|---|---|
-| POST | `/auth/login` | public | 🟡 planned | `POST /api/auth/login` (giữ path, đổi response sang JSON) |
-| GET | `/me` | all | 🟡 planned | `GET /api/user/home` |
+| POST | `/auth/login` | public | 🟢 implemented | `POST /api/auth/login` (giữ path, đổi response sang JSON) |
+| GET | `/me` | all | 🟢 implemented | `GET /api/user/home` |
 | PUT | `/me` | all | 🟡 planned | — |
-| PUT | `/me/password` | all | 🟡 planned | `GET` + `POST /api/user/change-password`, `/admin/change-password` |
+| PUT | `/me/password` | all | 🟢 implemented | `GET` + `POST /api/user/change-password`, `/admin/change-password` |
 | GET | `/admin/users` | ADMIN | 🟡 planned | `GET /api/admin/users` |
 | GET | `/admin/users/{id}` | ADMIN | 🟡 planned | `GET /api/admin/users/edit/{id}`, `GET /api/admin/users/resident-info/{id}` |
 | POST | `/admin/users` | ADMIN | 🟡 planned | `POST /api/admin/users/add` |
@@ -108,7 +122,7 @@ Response `200`:
 }
 ```
 
-Lỗi: `401 BAD_CREDENTIALS`, `401 ACCOUNT_LOCKED`.
+Lỗi: `401 BAD_CREDENTIALS` (kể cả khi mật khẩu dài quá 72 byte UTF-8 hoặc sai mật khẩu trên tài khoản bị khóa), `401 ACCOUNT_LOCKED`.
 
 ### `GET /me` · `PUT /me`
 
@@ -135,7 +149,7 @@ Response `GET` (và body `PUT`, bỏ các trường chỉ đọc):
 { "currentPassword": "••••••••", "newPassword": "••••••••" }
 ```
 
-`204`. Lỗi: `422 WRONG_CURRENT_PASSWORD`, `400 VALIDATION_ERROR` (mật khẩu mới yếu).
+`204`. Lỗi: `422 WRONG_CURRENT_PASSWORD` (kể cả khi `currentPassword` dài quá 72 byte UTF-8), `422 PASSWORD_UNCHANGED` (mật khẩu mới trùng mật khẩu hiện tại; nếu không chặn, tài khoản bị bắt đổi mật khẩu có thể "đổi" sang chính mật khẩu khởi tạo để bỏ qua bước này), `400 VALIDATION_ERROR` (mật khẩu mới yếu hoặc dài quá 72 byte UTF-8).
 Người dùng lấy từ JWT — request **không** gửi `userId`.
 
 ### `GET /admin/users`

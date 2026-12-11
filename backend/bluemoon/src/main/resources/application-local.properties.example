@@ -1,0 +1,14 @@
+# Local MySQL setup and DB reset guide: docs/knowledge-base/06-database.md
+# Copy this file to application-local.properties (git-ignored) and fill in your local values.
+# Run with: ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+
+spring.datasource.password=<your-mysql-bluemoon-password>
+
+# Generate a new 256-bit secret with: openssl rand -base64 32
+app.jwt.secret=<base64-jwt-secret>
+
+# Initial ADMIN password (min 8 chars, max 72 UTF-8 bytes, must contain letters and digits)
+app.admin.init-password=<initial-admin-password>
+
+# Dev only: allow out-of-order Flyway migrations across feature branches (see 06-database.md)
+spring.flyway.out-of-order=true

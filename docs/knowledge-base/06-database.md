@@ -43,8 +43,13 @@ Tạo DB và user cho app (`<mật-khẩu>` do mỗi người tự đặt, **kh�
 ```bash
 sudo mysql -e "CREATE DATABASE bluemoon_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'bluemoon'@'localhost' IDENTIFIED BY '<mật-khẩu>';
-GRANT ALL PRIVILEGES ON bluemoon_db.* TO 'bluemoon'@'localhost';"
+GRANT ALL PRIVILEGES ON bluemoon_db.* TO 'bluemoon'@'localhost';
+CREATE USER 'bluemoon'@'127.0.0.1' IDENTIFIED BY '<mật-khẩu>';
+GRANT ALL PRIVILEGES ON bluemoon_db.* TO 'bluemoon'@'127.0.0.1';"
 ```
+
+User thứ hai (`@'127.0.0.1'`, cùng mật khẩu) để DBeaver trên Windows kết nối được: WSL2 chuyển cổng
+vào MySQL bằng TCP `127.0.0.1`, MySQL coi đó là host khác với `localhost`.
 
 Kiểm tra: `mysql -u bluemoon -p bluemoon_db -e "SELECT VERSION();"`
 
@@ -61,6 +66,31 @@ Xem dữ liệu bằng giao diện: cài DBeaver hoặc MySQL Workbench trên Wi
 
 > Đã từng chạy template cũ: DB `bluemoon_db` cũ có sẵn bảng của template, Flyway sẽ báo lỗi.
 > Xóa đi tạo lại theo mục [Reset DB](#reset-db-trên-máy-mình).
+
+## Lưu thông tin kết nối ở máy mình
+
+Mỗi máy dev chỉ cần **một** MySQL (`127.0.0.1:3306`, DB `bluemoon_db`); mọi nhánh và worktree dùng chung DB
+này. Thông tin đăng nhập lưu **ngoài repo**, ở `~/.config/bluemoon/db.env`:
+
+```bash
+mkdir -p ~/.config/bluemoon && chmod 700 ~/.config/bluemoon
+cat > ~/.config/bluemoon/db.env <<'EOF'
+DB_URL=jdbc:mysql://localhost:3306/bluemoon_db
+DB_USERNAME=bluemoon
+DB_PASSWORD=<mật-khẩu-mysql>
+ADMIN_INIT_PASSWORD=<mật-khẩu-admin-khởi-tạo>
+JWT_SECRET=<openssl rand -base64 32>
+EOF
+chmod 600 ~/.config/bluemoon/db.env
+```
+
+- `application-local.properties` (gitignore) điền từ file này: `spring.datasource.password=$DB_PASSWORD`,
+  `app.jwt.secret=$JWT_SECRET`, `app.admin.init-password=$ADMIN_INIT_PASSWORD`. Checkout nhánh khác trong cùng
+  thư mục thì file vẫn còn; tạo worktree mới thì tạo lại file từ `db.env`.
+- `ADMIN_INIT_PASSWORD` chỉ dùng lần đầu, khi DB chưa có ADMIN. Đã đổi mật khẩu `admin` qua app thì
+  ghi mật khẩu mới ở chỗ riêng của mình; reset DB thì `admin` được tạo lại bằng `ADMIN_INIT_PASSWORD`.
+- Trước khi chạy profile `local`: `sudo service mysql start` (WSL không tự bật MySQL sau khi khởi động lại).
+- Không chép giá trị trong `db.env` vào file nào trong repo, chat hay log.
 
 ## Thay đổi schema
 

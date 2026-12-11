@@ -12,7 +12,8 @@
 - Xuất thông tin dân cư cho cơ quan chức năng.
 - (v2) Phương tiện của hộ.
 - Cung cấp dữ liệu hộ cho `billing` qua `HouseholdQueryService`
-  ([02-architecture.md](../02-architecture.md#điểm-nối-giữa-residence-và-billing)).
+  ([02-architecture.md](../02-architecture.md#điểm-nối-giữa-residence-và-billing)) — đã có interface
+  `HouseholdQueryService` và `BillingHouseholdDTO` ở `residence/api/`, chưa có implementation.
 
 ## Dữ liệu
 
