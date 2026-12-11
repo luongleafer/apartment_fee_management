@@ -71,6 +71,14 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
 8. Khởi tạo: lần chạy đầu, nếu chưa có ADMIN nào, tạo tài khoản `admin` với mật khẩu lấy từ
    biến môi trường `ADMIN_INIT_PASSWORD`, `mustChangePassword = true`.
 
+### Vấn đề đã biết
+
+- **Đổi mật khẩu chưa thu hồi token cũ** ([#6](https://github.com/luongleafer/apartment_fee_management/issues/6)).
+  Token cấp trước khi đổi mật khẩu (`PUT /me/password`) hoặc trước khi admin đặt lại mật khẩu vẫn
+  dùng được tới khi hết `exp` (8 giờ). Ví dụ: ai đó đăng nhập bằng `ADMIN_INIT_PASSWORD` bị lộ,
+  admin thật đổi mật khẩu xong thì token kia vẫn có toàn quyền ADMIN. Sẽ sửa trong
+  `feature/be-identity`; **phải sửa trước khi deploy thật**.
+
 ## API
 
 Quy ước chung: [04-api-conventions.md](../04-api-conventions.md). Path tính từ `/api`.
