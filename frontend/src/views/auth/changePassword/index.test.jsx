@@ -1,0 +1,221 @@
+import React from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { fireEvent, screen } from '@testing-library/react';
+import ChangePassword from './index';
+import { createTestQueryClient, renderWithProviders } from 'test/renderWithProviders';
+import { changePassword, getMe } from 'services/identityApi';
+import { identity } from 'test/fixtures';
+import { axiosError } from 'test/fixtures/errors';
+
+jest.mock('services/identityApi', () => {
+  const actual = jest.requireActual('services/identityApi');
+  return { ...actual, getMe: jest.fn(), updateMe: jest.fn(), changePassword: jest.fn() };
+});
+
+const DASHBOARD = 'DASHBOARD MARKER';
+const SIGNIN = 'SIGNIN MARKER';
+
+const mustChangeUser = { ...identity.meResponse, mustChangePassword: true };
+
+function renderScreen(options = {}) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/auth/change-password" element={<ChangePassword />} />
+      <Route path="/admin/dashboard" element={<div>{DASHBOARD}</div>} />
+      <Route path="/auth/sign-in" element={<div>{SIGNIN}</div>} />
+    </Routes>,
+    { initialEntries: ['/auth/change-password'], ...options },
+  );
+}
+
+function seedSession(user = mustChangeUser) {
+  localStorage.setItem('token', 'dummy-token');
+  localStorage.setItem('expiresAt', new Date(Date.now() + 3600000).toISOString());
+  localStorage.setItem('user', JSON.stringify(user));
+}
+
+async function fillForm({ current = 'oldpass1', next = 'newpass123', confirm } = {}) {
+  fireEvent.change(await screen.findByLabelText(/Current password/), {
+    target: { value: current },
+  });
+  fireEvent.change(screen.getByLabelText(/^New Password/), {
+    target: { value: next },
+  });
+  fireEvent.change(screen.getByLabelText(/Confirm new password/), {
+    target: { value: confirm ?? next },
+  });
+}
+
+function submit() {
+  fireEvent.click(screen.getByRole('button', { name: 'Change Password' }));
+}
+
+describe('ChangePassword screen', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    getMe.mockResolvedValue(mustChangeUser);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('navigates to sign-in without a token and never calls GET /me', async () => {
+    renderScreen();
+
+    expect(await screen.findByText(SIGNIN)).toBeInTheDocument();
+    expect(getMe).not.toHaveBeenCalled();
+  });
+
+  it('shows an error/retry state when GET /me fails and no user is stored', async () => {
+    localStorage.setItem('token', 'dummy-token');
+    localStorage.setItem('expiresAt', new Date(Date.now() + 3600000).toISOString());
+    getMe
+      .mockRejectedValueOnce(axiosError(500, { message: 'boom' }))
+      .mockResolvedValue(mustChangeUser);
+    renderScreen();
+
+    expect(await screen.findByText(/could not load your account/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Current password/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Try again/i }));
+
+    expect(await screen.findByLabelText(/Current password/)).toBeInTheDocument();
+    expect(getMe).toHaveBeenCalledTimes(2);
+  });
+
+  it('patches the me cache flag to false after success even if refetched /me still reports true', async () => {
+    seedSession();
+    getMe.mockResolvedValue(mustChangeUser);
+    changePassword.mockResolvedValue(undefined);
+    // gcTime 0 in the test client would drop the unmounted ['me'] query.
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({
+      queries: { ...queryClient.getDefaultOptions().queries, gcTime: 60000 },
+    });
+    renderScreen({ queryClient });
+    await fillForm();
+
+    submit();
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(queryClient.getQueryData(['me']).mustChangePassword).toBe(false);
+    expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(false);
+  });
+
+  it('redirects to the dashboard when the user does not have to change password', async () => {
+    seedSession({ ...identity.meResponse, mustChangePassword: false });
+    getMe.mockResolvedValue({ ...identity.meResponse, mustChangePassword: false });
+    renderScreen();
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['short new password', { next: 'ab1' }, /at least 8 characters/i],
+    ['new password without digit', { next: 'abcdefgh' }, /letter and one digit/i],
+    ['confirm mismatch', { confirm: 'different1' }, /do not match/i],
+  ])('blocks submit without an API call for %s', async (_label, overrides, pattern) => {
+    seedSession();
+    renderScreen();
+    await fillForm(overrides);
+
+    submit();
+
+    expect(await screen.findByText(pattern)).toBeInTheDocument();
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it('blocks a new password over 72 UTF-8 bytes without an API call', async () => {
+    seedSession();
+    renderScreen();
+    const longPassword = `${'é'.repeat(37)}a1`;
+    await fillForm({ next: longPassword });
+
+    submit();
+
+    expect(await screen.findByText(/72 bytes/i)).toBeInTheDocument();
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it('shows required errors and does not call the API when fields are empty', async () => {
+    seedSession();
+    renderScreen();
+    await screen.findByLabelText(/Current password/);
+
+    submit();
+
+    expect((await screen.findAllByText(/is required/i)).length).toBeGreaterThan(0);
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it('on success refetches /me, clears mustChangePassword and lands on the dashboard', async () => {
+    seedSession();
+    getMe
+      .mockResolvedValueOnce(mustChangeUser)
+      .mockResolvedValueOnce({ ...identity.meResponse, mustChangePassword: false });
+    changePassword.mockResolvedValue(undefined);
+    renderScreen();
+    await fillForm();
+
+    submit();
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    expect(changePassword).toHaveBeenCalledWith({
+      currentPassword: 'oldpass1',
+      newPassword: 'newpass123',
+    });
+    expect(getMe).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(false);
+  });
+
+  it.each([
+    [
+      'WRONG_CURRENT_PASSWORD',
+      axiosError(422, {
+        code: 'WRONG_CURRENT_PASSWORD',
+        message: 'Mật khẩu hiện tại không đúng',
+        errors: [],
+      }),
+      'Mật khẩu hiện tại không đúng',
+    ],
+    [
+      'PASSWORD_UNCHANGED',
+      axiosError(422, {
+        code: 'PASSWORD_UNCHANGED',
+        message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+        errors: [],
+      }),
+      'Mật khẩu mới phải khác mật khẩu hiện tại',
+    ],
+    [
+      'VALIDATION_ERROR with errors[]',
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ',
+        errors: [{ field: 'newPassword', message: 'Mật khẩu mới quá yếu' }],
+      }),
+      'Mật khẩu mới quá yếu',
+    ],
+  ])(
+    'maps %s onto the matching field and retains the form input',
+    async (_label, error, message) => {
+      seedSession();
+      changePassword.mockRejectedValue(error);
+      renderScreen();
+      await fillForm();
+
+      submit();
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Current password/)).toHaveValue('oldpass1');
+      expect(screen.getByLabelText(/^New Password/)).toHaveValue('newpass123');
+      expect(screen.queryByText(DASHBOARD)).not.toBeInTheDocument();
+    },
+  );
+});

@@ -1,15 +1,21 @@
 import { Box, useColorModeValue } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import FormInput from 'components/fields/FormInput';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
 import FormErrors from 'components/errors/FormErrors';
 
-const emptyForm = { oldPassword: '', newPassword: '' };
+const emptyForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
 
-const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
+const ChangePassModal = ({ isOpen, onClose, onSubmit, error, fieldErrors = {}, isSubmitting = false }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [formData, setFormData] = useState(emptyForm);
+
+  // Reset only when the modal closes (e.g. after a successful submit), so a
+  // failed submit keeps the typed input for correction.
+  useEffect(() => {
+    if (!isOpen) setFormData(emptyForm);
+  }, [isOpen]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -24,7 +30,7 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
       title="Change your password"
       footer={
         <>
-          <ActionButton onClick={() => onSubmit(formData)}>Save</ActionButton>
+          <ActionButton isDisabled={isSubmitting} onClick={() => onSubmit(formData)}>Save</ActionButton>
           <ActionButton variant="whiteBrand" onClick={onClose}>
             Close
           </ActionButton>
@@ -33,13 +39,14 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
     >
       <Box flex="1">
         <FormInput
-          label="Old Password"
+          label="Current Password"
           labelColor={textColor}
           showRequired
           type="password"
-          name="oldPassword"
-          value={formData.oldPassword}
+          name="currentPassword"
+          value={formData.currentPassword}
           onChange={handleChange}
+          errorText={fieldErrors.currentPassword}
         />
         <FormInput
           label="New Password"
@@ -49,6 +56,17 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error }) => {
           name="newPassword"
           value={formData.newPassword}
           onChange={handleChange}
+          errorText={fieldErrors.newPassword}
+        />
+        <FormInput
+          label="Confirm New Password"
+          labelColor={textColor}
+          showRequired
+          type="password"
+          name="confirmNewPassword"
+          value={formData.confirmNewPassword}
+          onChange={handleChange}
+          errorText={fieldErrors.confirmNewPassword}
         />
         <FormErrors errors={error} />
       </Box>

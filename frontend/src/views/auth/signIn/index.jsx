@@ -5,6 +5,16 @@ import { useNavigate } from 'react-router-dom';
 import { WarningIcon } from '@chakra-ui/icons'; // Import icon from Chakra UI
 import api from 'services/apiConfig';
 import { parseApiError } from 'services/apiErrors';
+import {
+  clearSession,
+  getStoredUser,
+  getToken,
+  isSessionExpired,
+  parseExpiresAt,
+  setSession,
+} from 'services/session';
+import queryClient from 'queryClient';
+import FormErrors from 'components/errors/FormErrors';
 import { isRole } from 'constants/roles';
 // Chakra imports
 import {
@@ -30,39 +40,19 @@ import illustration from 'assets/img/auth/auth.png';
 // policy lands in docs/knowledge-base.
 const LANDING_PATH = '/admin/dashboard';
 
-const PASSWORD_CHANGE_NOTICE =
-  'Password change required: you must change your password before using the system.';
-
-// 🔹 Function to check if token is expired
-const isTokenExpired = (token) => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1])); // Decode payload from JWT
-    return payload.exp * 1000 < Date.now(); // Compare expiration time with current time
-  } catch (e) {
-    return true; // Invalid token => consider as expired
-  }
-};
-
 // The role is read from the response `user`, never decoded from the JWT
-// (docs/knowledge-base/04-api-conventions.md, "Xác thực").
+// (docs/knowledge-base/04-api-conventions.md, "Xác thực"). Session expiry
+// comes only from the response `expiresAt`.
 const readLoginResponse = (data) => {
   if (!data || typeof data !== 'object') return null;
 
-  const { token, user } = data;
+  const { token, expiresAt, user } = data;
   if (typeof token !== 'string' || token.trim().length === 0) return null;
+  if (typeof expiresAt !== 'string' || parseExpiresAt(expiresAt) === null)
+    return null;
   if (!user || typeof user !== 'object' || !isRole(user.role)) return null;
 
-  return { token, user };
-};
-
-// Stored session user, or null when absent/unreadable. Tokens are never decoded.
-const readStoredUser = () => {
-  try {
-    const raw = localStorage.getItem('user');
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
-    return null;
-  }
+  return { token, expiresAt, user };
 };
 
 function SignIn() {
@@ -74,23 +64,22 @@ function SignIn() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [fieldErrors, setFieldErrors] = useState([]);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) return;
+    if (!getToken()) return;
 
-    // Expiry check only: the role is never decoded from the JWT.
-    if (isTokenExpired(token)) {
-      localStorage.removeItem('token');
+    // Expiry is based only on the stored expiresAt; never decode the JWT.
+    if (isSessionExpired()) {
+      clearSession();
+      queryClient.clear();
       return;
     }
 
-    // Honour the forced-password-change hold across reloads: a stored session
-    // that still needs a new password must not be sent to the dashboard.
-    const storedUser = readStoredUser();
+    // Honour the forced-password-change gate across reloads.
+    const storedUser = getStoredUser();
     if (storedUser && storedUser.mustChangePassword === true) {
-      setNotice(PASSWORD_CHANGE_NOTICE);
+      navigate('/auth/change-password', { replace: true });
       return;
     }
 
@@ -104,15 +93,15 @@ function SignIn() {
       });
 
       navigate(LANDING_PATH);
-    } catch (error) {
-      console.error('Token check error:', error);
-      localStorage.removeItem('token'); // Remove token if error
+    } catch (err) {
+      console.error('Token check error:', err);
+      clearSession();
     }
   }, [navigate, toast]);
 
   const handleLogin = async () => {
     setError('');
-    setNotice('');
+    setFieldErrors([]);
 
     // Check if name and password have values
     if (!name.trim() || !password.trim()) {
@@ -128,15 +117,14 @@ function SignIn() {
 
       if (!session) {
         setError(
-          'Login response is invalid: the server did not return a token and a user with a known role.',
+          'Login response is invalid: the server did not return a token, a valid expiresAt and a user with a known role.',
         );
         return;
       }
 
-      const { token, user } = session;
+      const { token, expiresAt, user } = session;
 
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
+      setSession({ token, expiresAt, user });
 
       toast({
         title: 'Login succesful!',
@@ -146,11 +134,8 @@ function SignIn() {
         isClosable: true,
       });
 
-      // Forced password change has no screen yet (M1-05/M1-10): keep the
-      // session, surface the requirement inline and stay off the dashboard. The
-      // mount effect applies the same hold on reload.
       if (user.mustChangePassword) {
-        setNotice(PASSWORD_CHANGE_NOTICE);
+        navigate('/auth/change-password', { replace: true });
         return;
       }
 
@@ -158,7 +143,11 @@ function SignIn() {
     } catch (err) {
       // `BAD_CREDENTIALS`/`ACCOUNT_LOCKED` stay on the form; the interceptor
       // already exempts sign-in from the 401 redirect.
-      setError(parseApiError(err).message);
+      const parsed = parseApiError(err);
+      setError(parsed.message);
+      if (parsed.errors && parsed.errors.length > 0) {
+        setFieldErrors(parsed.errors);
+      }
       console.error('Login Error:', err);
     }
   };
@@ -255,11 +244,7 @@ function SignIn() {
               {error}
             </Text>
           )}
-          {notice && (
-            <Text color="orange.500" mt="10px" fontSize="md" fontWeight="bold">
-              {notice}
-            </Text>
-          )}
+          <FormErrors errors={fieldErrors} />
         </Flex>
       </Flex>
     </DefaultAuth>

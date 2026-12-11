@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   FormControl,
+  FormErrorMessage,
   FormLabel,
   Input,
   Text,
@@ -13,13 +14,15 @@ export default function FormInput({
   showRequired = isRequired,
   labelColor,
   mb = '24px',
+  isInvalid = false,
+  errorText,
   ...rest
 }) {
   const defaultLabelColor = useColorModeValue('secondaryGray.900', 'white');
   const brandStars = useColorModeValue('brand.500', 'brand.400');
 
   return (
-    <FormControl isRequired={isRequired}>
+    <FormControl isRequired={isRequired} isInvalid={isInvalid || Boolean(errorText)}>
       <FormLabel
         display="flex"
         ms="4px"
@@ -33,13 +36,15 @@ export default function FormInput({
       </FormLabel>
       <Input
         isRequired={isRequired}
+        isInvalid={isInvalid || Boolean(errorText)}
         variant="auth"
         fontSize="sm"
         fontWeight="500"
         size="lg"
-        mb={mb}
+        mb={errorText ? '8px' : mb}
         {...rest}
       />
+      {errorText && <FormErrorMessage mb={mb}>{errorText}</FormErrorMessage>}
     </FormControl>
   );
 }

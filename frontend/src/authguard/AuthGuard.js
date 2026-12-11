@@ -1,42 +1,80 @@
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { useToast } from "@chakra-ui/react";
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useToast } from '@chakra-ui/react';
+import { useMeQuery } from 'hooks/useMe';
+import {
+  clearSession,
+  getStoredUser,
+  getToken,
+  isSessionExpired,
+} from 'services/session';
+import queryClient from 'queryClient';
 
 const AuthGuard = ({ children }) => {
   const navigate = useNavigate();
   const toast = useToast();
+  const { data: me } = useMeQuery();
+  const warnedRef = useRef(false);
 
+  // Session expiry comes only from the stored expiresAt; the JWT is never
+  // decoded. A missing/unparseable expiresAt is left to GET /me / 401.
   useEffect(() => {
-    const checkAuth = () => {
-      const token = localStorage.getItem("token");
-      if (!token || isTokenExpired(token)) {
+    const token = getToken();
+    if (!token) {
+      if (!warnedRef.current) {
+        warnedRef.current = true;
         toast({
-          title: "Your login session is outdated!",
-          description: "Please login again!",
-          status: "warning",
+          title: 'Your login session is outdated!',
+          description: 'Please login again!',
+          status: 'warning',
           duration: 3000,
           isClosable: true,
         });
-        navigate("/auth/sign-in", { replace: true });
+      }
+      navigate('/auth/sign-in', { replace: true });
+      return;
+    }
+
+    if (isSessionExpired()) {
+      clearSession();
+      queryClient.clear();
+      toast({
+        title: 'Your login session is outdated!',
+        description: 'Please login again!',
+        status: 'warning',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/auth/sign-in', { replace: true });
+      return;
+    }
+
+    const user = me ?? getStoredUser();
+    if (user && user.mustChangePassword === true) {
+      navigate('/auth/change-password', { replace: true });
+    }
+  }, [navigate, toast, me]);
+
+  // Periodic re-check for expiry while mounted (stored user is kept in sync
+  // with GET /me by useMeQuery).
+  useEffect(() => {
+    const checkExpiry = () => {
+      if (!getToken() || isSessionExpired()) {
+        clearSession();
+        queryClient.clear();
+        navigate('/auth/sign-in', { replace: true });
+        return;
+      }
+      const storedUser = getStoredUser();
+      if (storedUser && storedUser.mustChangePassword === true) {
+        navigate('/auth/change-password', { replace: true });
       }
     };
-
-    checkAuth();
-    const interval = setInterval(checkAuth, 60000); // Kiểm tra mỗi phút
-    return () => clearInterval(interval); // Cleanup khi unmount
-  }, [navigate, toast]);
+    const interval = setInterval(checkExpiry, 60000);
+    return () => clearInterval(interval);
+  }, [navigate]);
 
   return children;
 };
 
 export default AuthGuard;
-
-// 🔹 Hàm kiểm tra token hết hạn
-const isTokenExpired = (token) => {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1])); // Giải mã payload từ JWT
-    return payload.exp * 1000 < Date.now(); // So sánh thời gian hết hạn với thời gian hiện tại
-  } catch (e) {
-    return true; // Token không hợp lệ => coi như hết hạn
-  }
-};

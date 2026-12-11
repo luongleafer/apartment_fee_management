@@ -26,6 +26,7 @@ const ERROR_FIXTURES = {
   forbiddenError: errors.forbiddenError,
   passwordChangeRequiredError: errors.passwordChangeRequiredError,
   wrongCurrentPasswordError: errors.wrongCurrentPasswordError,
+  passwordUnchangedError: errors.passwordUnchangedError,
   selfModificationError: errors.selfModificationError,
   lastAdminError: errors.lastAdminError,
   overpaymentError: errors.overpaymentError,

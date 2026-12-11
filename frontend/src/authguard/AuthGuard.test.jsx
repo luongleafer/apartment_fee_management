@@ -1,11 +1,19 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import AuthGuard from './AuthGuard';
 import { renderWithProviders } from 'test/renderWithProviders';
+import { getMe } from 'services/identityApi';
+import { identity } from 'test/fixtures';
+
+jest.mock('services/identityApi', () => {
+  const actual = jest.requireActual('services/identityApi');
+  return { ...actual, getMe: jest.fn(), updateMe: jest.fn(), changePassword: jest.fn() };
+});
 
 const PROTECTED = 'PROTECTED';
 const SIGNIN = 'SIGNIN';
+const CHANGE_PASSWORD = 'CHANGE PASSWORD';
 
 function GuardedApp() {
   return (
@@ -19,22 +27,26 @@ function GuardedApp() {
         }
       />
       <Route path="/auth/sign-in" element={<div>{SIGNIN}</div>} />
+      <Route path="/auth/change-password" element={<div>{CHANGE_PASSWORD}</div>} />
     </Routes>
   );
 }
 
-function makeToken(expSeconds) {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = btoa(JSON.stringify({ sub: 'ketoan01', exp: expSeconds }));
-  return `${header}.${payload}.signature`;
+function futureExpiresAt(ms = 60 * 60 * 1000) {
+  return new Date(Date.now() + ms).toISOString();
 }
 
-const nowSeconds = () => Math.floor(Date.now() / 1000);
+function seedSession({ expiresAt, user } = {}) {
+  localStorage.setItem('token', 'dummy-token');
+  if (expiresAt) localStorage.setItem('expiresAt', expiresAt);
+  if (user) localStorage.setItem('user', JSON.stringify(user));
+}
 
 describe('AuthGuard', () => {
   beforeEach(() => {
     localStorage.clear();
     jest.spyOn(console, 'error').mockImplementation(() => {});
+    getMe.mockResolvedValue(identity.meResponse);
   });
 
   afterEach(() => {
@@ -48,36 +60,66 @@ describe('AuthGuard', () => {
 
     expect(await screen.findByText(SIGNIN)).toBeInTheDocument();
     expect(screen.queryByText(PROTECTED)).not.toBeInTheDocument();
+    expect(getMe).not.toHaveBeenCalled();
   });
 
-  it('redirects to sign-in for a malformed token', async () => {
-    localStorage.setItem('token', 'not-a-jwt');
+  it('redirects to sign-in and clears the session for a past expiresAt', async () => {
+    seedSession({
+      expiresAt: new Date(Date.now() - 60000).toISOString(),
+      user: identity.meResponse,
+    });
     renderWithProviders(<GuardedApp />);
 
     expect(await screen.findByText(SIGNIN)).toBeInTheDocument();
     expect(screen.queryByText(PROTECTED)).not.toBeInTheDocument();
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('expiresAt')).toBeNull();
   });
 
-  it('redirects to sign-in when the token has expired', async () => {
-    localStorage.setItem('token', makeToken(nowSeconds() - 60));
-    renderWithProviders(<GuardedApp />);
-
-    expect(await screen.findByText(SIGNIN)).toBeInTheDocument();
-    expect(screen.queryByText(PROTECTED)).not.toBeInTheDocument();
-  });
-
-  it('renders the protected content for a valid token', () => {
-    localStorage.setItem('token', makeToken(nowSeconds() + 60 * 60));
+  it('renders the protected content for a future expiresAt and bootstraps via GET /me', async () => {
+    seedSession({
+      expiresAt: futureExpiresAt(),
+      user: { ...identity.meResponse, fullName: 'Stale Name' },
+    });
     renderWithProviders(<GuardedApp />);
 
     expect(screen.getByText(PROTECTED)).toBeInTheDocument();
-    expect(screen.queryByText(SIGNIN)).not.toBeInTheDocument();
+    expect(getMe).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem('user'))).toEqual(identity.meResponse),
+    );
   });
 
-  it('redirects as soon as the token expires while mounted', () => {
+  it('redirects to change-password when GET /me says mustChangePassword (stored user says false)', async () => {
+    getMe.mockResolvedValue({ ...identity.meResponse, mustChangePassword: true });
+    seedSession({
+      expiresAt: futureExpiresAt(),
+      user: { ...identity.meResponse, mustChangePassword: false },
+    });
+    renderWithProviders(<GuardedApp />);
+
+    expect(await screen.findByText(CHANGE_PASSWORD)).toBeInTheDocument();
+    expect(screen.queryByText(PROTECTED)).not.toBeInTheDocument();
+  });
+
+  it('redirects to change-password based on the stored user before /me resolves', async () => {
+    getMe.mockImplementation(() => new Promise(() => {}));
+    seedSession({
+      expiresAt: futureExpiresAt(),
+      user: { ...identity.meResponse, mustChangePassword: true },
+    });
+    renderWithProviders(<GuardedApp />);
+
+    expect(await screen.findByText(CHANGE_PASSWORD)).toBeInTheDocument();
+  });
+
+  it('redirects as soon as expiresAt passes while mounted (60s interval)', () => {
     jest.useFakeTimers('modern');
     jest.setSystemTime(new Date('2026-12-11T10:00:00Z'));
-    localStorage.setItem('token', makeToken(nowSeconds() + 90));
+    seedSession({
+      expiresAt: new Date(Date.now() + 90000).toISOString(),
+      user: identity.meResponse,
+    });
 
     renderWithProviders(<GuardedApp />);
 
@@ -93,6 +135,7 @@ describe('AuthGuard', () => {
     });
     expect(screen.getByText(SIGNIN)).toBeInTheDocument();
     expect(screen.queryByText(PROTECTED)).not.toBeInTheDocument();
+    expect(localStorage.getItem('token')).toBeNull();
   });
 
   it('clears its expiry interval on unmount', () => {
@@ -100,7 +143,7 @@ describe('AuthGuard', () => {
     jest.setSystemTime(new Date('2026-12-11T10:00:00Z'));
     const setIntervalSpy = jest.spyOn(global, 'setInterval');
     const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
-    localStorage.setItem('token', makeToken(nowSeconds() + 60 * 60));
+    seedSession({ expiresAt: futureExpiresAt(), user: identity.meResponse });
 
     const { unmount } = renderWithProviders(<GuardedApp />);
 

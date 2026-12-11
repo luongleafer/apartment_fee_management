@@ -55,6 +55,13 @@ export const wrongCurrentPasswordError = {
   timestamp,
 };
 
+export const passwordUnchangedError = {
+  code: 'PASSWORD_UNCHANGED',
+  message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+  errors: [],
+  timestamp,
+};
+
 export const selfModificationError = {
   code: 'SELF_MODIFICATION_NOT_ALLOWED',
   message: 'Không thể tự khóa hoặc tự hạ quyền',

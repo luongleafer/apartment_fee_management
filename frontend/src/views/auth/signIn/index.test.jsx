@@ -1,6 +1,6 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import api from 'services/apiConfig';
 import { identity } from 'test/fixtures';
 import { renderWithProviders } from 'test/renderWithProviders';
@@ -12,12 +12,16 @@ jest.mock('services/apiConfig', () => ({
 }));
 
 const DASHBOARD_MARKER = 'DASHBOARD MARKER';
+const CHANGE_PASSWORD_MARKER = 'CHANGE PASSWORD MARKER';
 
 const password = identity.loginRequest.password;
 
 function loginResponse(role, overrides = {}) {
   return {
     ...identity.loginResponse,
+    // Override the fixture's past expiresAt with a valid future one so login
+    // success exercises a still-valid expiry.
+    expiresAt: new Date(Date.now() + 3600e3).toISOString(),
     user: {
       ...identity.loginResponse.user,
       role,
@@ -27,12 +31,8 @@ function loginResponse(role, overrides = {}) {
   };
 }
 
-function makeToken(expSeconds) {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = btoa(
-    JSON.stringify({ sub: 'ketoan01', role: 'ACCOUNTANT', exp: expSeconds }),
-  );
-  return `${header}.${payload}.signature`;
+function futureExpiresAt() {
+  return new Date(Date.now() + 60 * 60 * 1000).toISOString();
 }
 
 function renderSignIn() {
@@ -40,6 +40,7 @@ function renderSignIn() {
     <Routes>
       <Route path="/auth/sign-in" element={<SignIn />} />
       <Route path="/admin/dashboard" element={<div>{DASHBOARD_MARKER}</div>} />
+      <Route path="/auth/change-password" element={<div>{CHANGE_PASSWORD_MARKER}</div>} />
     </Routes>,
     { initialEntries: ['/auth/sign-in'] },
   );
@@ -93,7 +94,7 @@ describe('SignIn', () => {
   });
 
   it.each(['ADMIN', 'ACCOUNTANT', 'STAFF'])(
-    'posts {username,password} for a %s user, stores the session and lands on the dashboard',
+    'posts {username,password} for a %s user, stores token+expiresAt+user and lands on the dashboard',
     async (role) => {
       const data = loginResponse(role);
       api.post.mockResolvedValue({ data });
@@ -110,11 +111,12 @@ describe('SignIn', () => {
         password,
       });
       expect(localStorage.getItem('token')).toBe(data.token);
+      expect(localStorage.getItem('expiresAt')).toBe(data.expiresAt);
       expect(localStorage.getItem('user')).toBe(JSON.stringify(data.user));
     },
   );
 
-  it('keeps the session but does not reach the dashboard when a password change is required', async () => {
+  it('navigates to change-password when mustChangePassword login succeeds', async () => {
     const data = loginResponse('ACCOUNTANT', { mustChangePassword: true });
     api.post.mockResolvedValue({ data });
     renderSignIn();
@@ -122,10 +124,9 @@ describe('SignIn', () => {
     typeCredentials();
     submit();
 
-    expect(
-      await screen.findByText(/password change required/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(CHANGE_PASSWORD_MARKER)).toBeInTheDocument();
     expect(localStorage.getItem('token')).toBe(data.token);
+    expect(localStorage.getItem('expiresAt')).toBe(data.expiresAt);
     expect(localStorage.getItem('user')).toBe(JSON.stringify(data.user));
     expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
   });
@@ -145,9 +146,7 @@ describe('SignIn', () => {
       submit();
 
       expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: 'Sign In' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
       expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
       expect(localStorage.getItem('token')).toBeNull();
       expect(localStorage.getItem('user')).toBeNull();
@@ -155,12 +154,14 @@ describe('SignIn', () => {
   );
 
   it.each([
-    ['missing token', { user: loginResponse('ADMIN').user }],
-    ['missing user', { token: identity.loginResponse.token }],
+    ['missing token', { expiresAt: identity.loginResponse.expiresAt, user: loginResponse('ADMIN').user }],
+    ['missing user', { token: identity.loginResponse.token, expiresAt: identity.loginResponse.expiresAt }],
+    ['missing expiresAt', { token: identity.loginResponse.token, user: loginResponse('ADMIN').user }],
     [
       'legacy ROLE_ prefixed role',
       {
         token: identity.loginResponse.token,
+        expiresAt: identity.loginResponse.expiresAt,
         user: { ...loginResponse('ADMIN').user, role: 'ROLE_ADMIN' },
       },
     ],
@@ -171,17 +172,34 @@ describe('SignIn', () => {
     typeCredentials();
     submit();
 
-    expect(
-      await screen.findByText(/login response is invalid/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/login response is invalid/i)).toBeInTheDocument();
     expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
     expect(localStorage.getItem('token')).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
+    expect(localStorage.getItem('expiresAt')).toBeNull();
   });
 
-  it('redirects an already signed-in session without decoding its role', async () => {
-    const exp = Math.floor(Date.now() / 1000) + 60 * 60;
-    localStorage.setItem('token', makeToken(exp));
+  it('rejects a response with malformed expiresAt', async () => {
+    const data = { ...loginResponse('ADMIN'), expiresAt: 'not-a-date' };
+    api.post.mockResolvedValue({ data });
+    renderSignIn();
+
+    typeCredentials();
+    submit();
+
+    expect(await screen.findByText(/login response is invalid/i)).toBeInTheDocument();
+    expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('expiresAt')).toBeNull();
+  });
+
+  it('redirects an already signed-in session based on stored expiresAt', async () => {
+    localStorage.setItem('token', 'dummy-token');
+    localStorage.setItem('expiresAt', futureExpiresAt());
+    localStorage.setItem(
+      'user',
+      JSON.stringify({ ...identity.loginResponse.user, mustChangePassword: false }),
+    );
     renderSignIn();
 
     await screen.findByText(DASHBOARD_MARKER);
@@ -190,9 +208,23 @@ describe('SignIn', () => {
     expect(localStorage.getItem('token')).not.toBeNull();
   });
 
-  it('does not redirect on reload while the stored user needs a password change', () => {
-    const exp = Math.floor(Date.now() / 1000) + 60 * 60;
-    localStorage.setItem('token', makeToken(exp));
+  it('does not redirect to the dashboard on mount with expired expiresAt', () => {
+    localStorage.setItem('token', 'dummy-token');
+    localStorage.setItem('expiresAt', new Date(Date.now() - 60000).toISOString());
+    localStorage.setItem(
+      'user',
+      JSON.stringify({ ...identity.loginResponse.user, mustChangePassword: false }),
+    );
+    renderSignIn();
+
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('navigates to change-password on mount when the stored user must change password', async () => {
+    localStorage.setItem('token', 'dummy-token');
+    localStorage.setItem('expiresAt', futureExpiresAt());
     localStorage.setItem(
       'user',
       JSON.stringify({
@@ -203,18 +235,20 @@ describe('SignIn', () => {
     );
     renderSignIn();
 
+    expect(await screen.findByText(CHANGE_PASSWORD_MARKER)).toBeInTheDocument();
     expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
-    expect(screen.getByText(/password change required/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
     expect(localStorage.getItem('token')).not.toBeNull();
   });
 
-  it('drops an unreadable stored token and stays on the form', () => {
-    localStorage.setItem('token', 'not-a-jwt');
+  it('does not drop a token without expiresAt on mount (bootstrap/401 decides)', async () => {
+    localStorage.setItem('token', 'dummy-token');
+    localStorage.setItem(
+      'user',
+      JSON.stringify({ ...identity.loginResponse.user, mustChangePassword: false }),
+    );
     renderSignIn();
 
-    expect(localStorage.getItem('token')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
-    expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
+    await screen.findByText(DASHBOARD_MARKER);
+    expect(localStorage.getItem('token')).not.toBeNull();
   });
 });

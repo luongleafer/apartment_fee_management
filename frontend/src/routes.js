@@ -16,6 +16,7 @@ import Bill from "views/admin/bill";
 import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
+import ChangePassword from 'views/auth/changePassword';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
 import HomePage from 'views/common/HomePage';
@@ -99,6 +100,12 @@ export const authRoutes = [
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,
     component: <SignInCentered />,
+  },
+  {
+    name: 'Change Password',
+    layout: '/auth',
+    path: '/change-password',
+    component: <ChangePassword />,
   },
 ];
 

@@ -79,6 +79,15 @@ describe('FormInput', () => {
     expect(screen.getByLabelText(/Nickname/)).not.toBeRequired();
   });
 
+  it('shows errorText and marks the control invalid when provided', () => {
+    renderWithProviders(
+      <FormInput label="Email" name="email" errorText="Email is invalid" />,
+    );
+
+    expect(screen.getByText('Email is invalid')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('shows no asterisk by default when neither flag is set', () => {
     const { container } = renderWithProviders(
       <FormInput label="Nickname" placeholder="Optional nickname" />,

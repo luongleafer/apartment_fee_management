@@ -1,30 +1,140 @@
 // Chakra imports
-import { SimpleGrid, Text, useColorModeValue, useDisclosure } from "@chakra-ui/react";
+import { Box, SimpleGrid, Text, useColorModeValue, useDisclosure } from '@chakra-ui/react';
+import { useQueryClient } from '@tanstack/react-query';
 // Custom components
-import Card from "components/card/Card.js";
-import React from "react";
+import Card from 'components/card/Card.js';
+import React from 'react';
 import { useToast } from '@chakra-ui/react';
-import Information from "components/profile/Information";
-import ChangePassModal from "./ChangePassModal";
+import Information from 'components/profile/Information';
+import ChangePassModal from './ChangePassModal';
 import ActionButton from 'components/buttons/ActionButton';
-import api from 'services/apiConfig';
+import FormInput from 'components/fields/FormInput';
+import FormErrors from 'components/errors/FormErrors';
+import {
+  changePassword,
+  parsePasswordError,
+  updateMe,
+  validateNewPassword,
+} from 'services/identityApi';
+import { parseApiError } from 'services/apiErrors';
+import { ME_QUERY_KEY } from 'hooks/useMe';
+import { getStoredUser, setStoredUser } from 'services/session';
+import { ROLE_LABELS } from 'constants/roles';
 
 // Assets
 export default function GeneralInformation({ user = {}, ...rest }) {
-  const toast = useToast(); // 🔹 Hook để hiển thị thông báo
+  const toast = useToast();
+  const queryClient = useQueryClient();
   const [error, setError] = React.useState('');
-  const { isOpen, onOpen, onClose } = useDisclosure(); // Điều khiển modal
-  // Chakra Color Mode
+  const [profileFieldErrors, setProfileFieldErrors] = React.useState({});
+  const [profileErrors, setProfileErrors] = React.useState([]);
+  const [passwordFieldErrors, setPasswordFieldErrors] = React.useState({});
+  const [profileSubmitting, setProfileSubmitting] = React.useState(false);
+  const [passwordSubmitting, setPasswordSubmitting] = React.useState(false);
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [editForm, setEditForm] = React.useState({ fullName: '', email: '', phone: '' });
+  const { isOpen, onOpen, onClose } = useDisclosure();
 
-  const handleSubmit = async (formData) => {
+  React.useEffect(() => {
+    if (isEditing) {
+      setEditForm({
+        fullName: user.fullName || '',
+        email: user.email || '',
+        phone: user.phone || '',
+      });
+    }
+  }, [isEditing, user.fullName, user.email, user.phone]);
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+    setEditForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSaveProfile = async () => {
+    if (profileSubmitting) return;
+    const fullName = editForm.fullName.trim();
+    if (!fullName) {
+      setProfileFieldErrors({ fullName: 'Full name is required.' });
+      setProfileErrors([]);
+      return;
+    }
+    const payload = {
+      fullName,
+      email: editForm.email.trim() || null,
+      phone: editForm.phone.trim() || null,
+    };
+    setProfileSubmitting(true);
     try {
-      // Lấy userId hiện tại rồi gửi yêu cầu đổi mật khẩu
-      const responseGet = await api.get('/user/change-password');
-      const updatedFormData = { ...formData, userId: responseGet.data.userId };
+      const updated = await updateMe(payload);
+      const nextUser =
+        updated && typeof updated === 'object' && Object.keys(updated).length > 0
+          ? { ...user, ...updated }
+          : { ...user, ...payload };
+      queryClient.setQueryData(ME_QUERY_KEY, nextUser);
+      setStoredUser(nextUser);
+      setProfileFieldErrors({});
+      setProfileErrors([]);
+      setIsEditing(false);
+      toast({
+        title: 'Profile updated successfully!',
+        status: 'success',
+        duration: 4000,
+        isClosable: true,
+      });
+    } catch (err) {
+      const parsed = parseApiError(err);
+      setProfileFieldErrors(parsed.fieldErrors);
+      // Field errors already render under their inputs; the summary line is
+      // only for general (non-field) errors, so the message is not duplicated.
+      setProfileErrors(
+        Object.keys(parsed.fieldErrors).length > 0 ? [] : parsed.message,
+      );
+      console.error('Error updating profile:', err);
+    } finally {
+      setProfileSubmitting(false);
+    }
+  };
 
-      await api.post('/user/change-password', updatedFormData);
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setProfileFieldErrors({});
+    setProfileErrors([]);
+  };
+
+  const handleSubmit = async (formData = {}) => {
+    if (passwordSubmitting) return;
+    const { currentPassword = '', newPassword = '', confirmNewPassword } = formData;
+    const clientErrors = {};
+    if (!currentPassword) clientErrors.currentPassword = 'Current password is required.';
+    if (!newPassword) {
+      clientErrors.newPassword = 'New password is required.';
+    } else {
+      const pwError = validateNewPassword(newPassword);
+      if (pwError) clientErrors.newPassword = pwError;
+    }
+    if (confirmNewPassword === undefined || confirmNewPassword === '') {
+      clientErrors.confirmNewPassword = 'Please confirm your new password.';
+    } else if (confirmNewPassword !== newPassword) {
+      clientErrors.confirmNewPassword = 'Passwords do not match.';
+    }
+    if (Object.keys(clientErrors).length > 0) {
+      setPasswordFieldErrors(clientErrors);
+      setError('');
+      return;
+    }
+    setPasswordFieldErrors({});
+    setPasswordSubmitting(true);
+    try {
+      await changePassword({ currentPassword, newPassword });
+
+      const stored = getStoredUser();
+      if (stored && stored.mustChangePassword) {
+        setStoredUser({ ...stored, mustChangePassword: false });
+        queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
+      }
 
       onClose();
+      setError('');
 
       toast({
         title: 'Changing Password Successful!',
@@ -32,49 +142,80 @@ export default function GeneralInformation({ user = {}, ...rest }) {
         duration: 4000,
         isClosable: true,
       });
-    } catch (error) {
-      console.error('Lỗi khi gọi API:', error);
-      setError(
-        error.response?.data?.error ||
-          error.response?.data?.message ||
-          'Lỗi kết nối đến server!',
-      );
+    } catch (err) {
+      const mapped = parsePasswordError(err);
+      setPasswordFieldErrors(mapped.fieldErrors);
+      setError(mapped.message || '');
+      console.error('Error changing password:', err);
+    } finally {
+      setPasswordSubmitting(false);
     }
   };
 
-  const textColorPrimary = useColorModeValue("secondaryGray.900", "white");
-  const textColorSecondary = "gray.400";
-  const cardShadow = useColorModeValue(
-    "0px 18px 40px rgba(112, 144, 176, 0.12)",
-    "unset"
-  );
+  const textColorPrimary = useColorModeValue('secondaryGray.900', 'white');
+  const cardShadow = useColorModeValue('0px 18px 40px rgba(112, 144, 176, 0.12)', 'unset');
   return (
-    <Card mb={{ base: "0px", "2xl": "20px" }} {...rest}>
+    <Card mb={{ base: '0px', '2xl': '20px' }} {...rest}>
       <Text
         color={textColorPrimary}
-        fontWeight='bold'
-        fontSize='2xl'
-        mt='10px'
-        mb='4px'>
+        fontWeight="bold"
+        fontSize="2xl"
+        mt="10px"
+        mb="4px"
+      >
         Your Information
       </Text>
-      <SimpleGrid columns='2' gap='20px'>
-          <Information boxShadow={cardShadow} title='Full Name' value={user.fullName} />
-          <Information boxShadow={cardShadow} title='Email' value={user.email} />
-          <Information boxShadow={cardShadow} title='Phone' value={user.phone} />
-          <Information boxShadow={cardShadow} title='Age' value={user.age} />
-          <ActionButton
-            onClick={onOpen}
-          >
-                  Change password
-                </ActionButton>
-      </SimpleGrid>
-              <ChangePassModal
-                isOpen={isOpen}
-                onClose={onClose}
-                onSubmit={handleSubmit}
-                error={error}
-              />
+      {isEditing ? (
+        <Box>
+          <FormInput
+            label="Full Name"
+            name="fullName"
+            value={editForm.fullName}
+            onChange={handleEditChange}
+            errorText={profileFieldErrors.fullName}
+          />
+          <FormInput
+            label="Email"
+            name="email"
+            type="email"
+            value={editForm.email}
+            onChange={handleEditChange}
+            errorText={profileFieldErrors.email}
+          />
+          <FormInput
+            label="Phone"
+            name="phone"
+            value={editForm.phone}
+            onChange={handleEditChange}
+            errorText={profileFieldErrors.phone}
+          />
+          <FormErrors errors={profileErrors} />
+          <SimpleGrid columns="2" gap="20px">
+            <ActionButton isDisabled={profileSubmitting} onClick={handleSaveProfile}>Save</ActionButton>
+            <ActionButton variant="whiteBrand" onClick={handleCancelEdit}>
+              Cancel
+            </ActionButton>
+          </SimpleGrid>
+        </Box>
+      ) : (
+        <SimpleGrid columns="2" gap="20px">
+          <Information boxShadow={cardShadow} title="Full Name" value={user.fullName} />
+          <Information boxShadow={cardShadow} title="Email" value={user.email} />
+          <Information boxShadow={cardShadow} title="Phone" value={user.phone} />
+          <Information boxShadow={cardShadow} title="Username" value={user.username} />
+          <Information boxShadow={cardShadow} title="Role" value={ROLE_LABELS[user.role] ?? user.role} />
+          <ActionButton onClick={() => setIsEditing(true)}>Edit profile</ActionButton>
+          <ActionButton onClick={onOpen}>Change password</ActionButton>
+        </SimpleGrid>
+      )}
+      <ChangePassModal
+        isOpen={isOpen}
+        onClose={onClose}
+        onSubmit={handleSubmit}
+        error={error}
+        fieldErrors={passwordFieldErrors}
+        isSubmitting={passwordSubmitting}
+      />
     </Card>
   );
 }
