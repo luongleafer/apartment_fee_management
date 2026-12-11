@@ -55,20 +55,20 @@ và nhân khẩu là dữ liệu do Ban quản trị quản lý (xem
 
 ## Số liệu từ đề
 
-| Khoản | Cách tính | Đơn giá |
-|---|---|---|
-| Phí dịch vụ | diện tích × đơn giá / tháng | 2.500 – 16.500 đ/m² (cấu hình được) |
-| Phí quản lý | diện tích × đơn giá / tháng | từ 7.000 đ/m² (cấu hình được) |
-| Đóng góp | tự nguyện, theo đợt | không có số phải nộp |
-| Gửi xe máy (v2) | số xe × đơn giá / tháng | 70.000 đ/xe |
-| Gửi ô tô (v2) | số xe × đơn giá / tháng | 1.200.000 đ/xe (đề ghi "1.200.000 nghìn đồng" — lỗi đánh máy) |
-| Điện, nước, internet (v2) | theo hóa đơn nhà cung cấp | nhập từ thông báo |
+| Khoản                     | Cách tính                   | Đơn giá                                                       |
+| ------------------------- | --------------------------- | ------------------------------------------------------------- |
+| Phí dịch vụ               | diện tích × đơn giá / tháng | 2.500 – 16.500 đ/m² (cấu hình được)                           |
+| Phí quản lý               | diện tích × đơn giá / tháng | từ 7.000 đ/m² (cấu hình được)                                 |
+| Đóng góp                  | tự nguyện, theo đợt         | không có số phải nộp                                          |
+| Gửi xe máy (v2)           | số xe × đơn giá / tháng     | 70.000 đ/xe                                                   |
+| Gửi ô tô (v2)             | số xe × đơn giá / tháng     | 1.200.000 đ/xe (đề ghi "1.200.000 nghìn đồng" — lỗi đánh máy) |
+| Điện, nước, internet (v2) | theo hóa đơn nhà cung cấp   | nhập từ thông báo                                             |
 
 ## Các điểm cần chốt
 
-| # | Câu hỏi | Đề xuất | Trạng thái |
-|---|---|---|---|
-| 1 | Vai trò trong Ban quản trị | 3 vai trò `ADMIN` / `ACCOUNTANT` / `STAFF`, ma trận ở [identity.md](modules/identity.md#ma-trận-phân-quyền) | FE đồng ý; chờ Lượng xác nhận phần fee/billing |
-| 2 | Phiếu thu, thông báo thu tiền in ở đâu | FE in từ trình duyệt, không sinh PDF ở backend. BE trả JSON; file Excel vẫn do BE xuất | **Đã chốt** |
-| 3 | Đơn giá thay đổi giữa kỳ | Áp dụng từ đợt thu sau; công nợ đã sinh giữ nguyên (snapshot) | Chờ chốt |
-| 4 | Hộ chuyển đi giữa tháng | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ | Chờ chốt |
+| #   | Câu hỏi                                | Đề xuất                                                                                                     | Trạng thái                                     |
+| --- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| 1   | Vai trò trong Ban quản trị             | 3 vai trò `ADMIN` / `ACCOUNTANT` / `STAFF`, ma trận ở [identity.md](modules/identity.md#ma-trận-phân-quyền) | FE đồng ý; chờ Lượng xác nhận phần fee/billing |
+| 2   | Phiếu thu, thông báo thu tiền in ở đâu | FE in từ trình duyệt, không sinh PDF ở backend. BE trả JSON; file Excel vẫn do BE xuất                      | **Đã chốt**                                    |
+| 3   | Đơn giá thay đổi giữa kỳ               | Áp dụng từ đợt thu sau; công nợ đã sinh giữ nguyên (snapshot)                                               | Chờ chốt                                       |
+| 4   | Hộ chuyển đi giữa tháng                | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ                                                        | Chờ chốt                                       |

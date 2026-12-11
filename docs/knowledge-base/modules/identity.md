@@ -35,17 +35,17 @@ Không có tự đăng ký ([ADR 0002](../decisions/0002-admin-provisions-accoun
 
 > Đề xuất — chờ team chốt ([00-overview.md](../00-overview.md#các-điểm-cần-chốt), mục 1).
 
-| Chức năng | ADMIN | ACCOUNTANT | STAFF |
-|---|:-:|:-:|:-:|
-| Quản trị tài khoản (tạo, phân quyền, khóa/mở, đặt lại mật khẩu) | ✅ | ❌ | ❌ |
-| Xem/sửa thông tin cá nhân, đổi mật khẩu của mình | ✅ | ✅ | ✅ |
-| Căn hộ, hộ, nhân khẩu, tạm trú/tạm vắng — thêm, sửa | ✅ | 👁️ xem | ✅ |
-| Xuất thông tin dân cư cho cơ quan chức năng | ✅ | ❌ | ✅ |
-| Loại phí, đơn giá, đợt thu | ✅ | ✅ | ❌ |
-| Phát hành đợt thu | ✅ | ✅ | ❌ |
-| Ghi nhận thu tiền, in phiếu thu, in thông báo thu tiền | ✅ | ✅ | ❌ |
-| Hủy khoản đã thu | ✅ | ❌ | ❌ |
-| Tra cứu, thống kê | ✅ | ✅ | ✅ |
+| Chức năng                                                       | ADMIN | ACCOUNTANT | STAFF |
+| --------------------------------------------------------------- | :---: | :--------: | :---: |
+| Quản trị tài khoản (tạo, phân quyền, khóa/mở, đặt lại mật khẩu) |   ✅   |     ❌      |   ❌   |
+| Xem/sửa thông tin cá nhân, đổi mật khẩu của mình                |   ✅   |     ✅      |   ✅   |
+| Căn hộ, hộ, nhân khẩu, tạm trú/tạm vắng — thêm, sửa             |   ✅   |  👁️ xem   |   ✅   |
+| Xuất thông tin dân cư cho cơ quan chức năng                     |   ✅   |     ❌      |   ✅   |
+| Loại phí, đơn giá, đợt thu                                      |   ✅   |     ✅      |   ❌   |
+| Phát hành đợt thu                                               |   ✅   |     ✅      |   ❌   |
+| Ghi nhận thu tiền, in phiếu thu, in thông báo thu tiền          |   ✅   |     ✅      |   ❌   |
+| Hủy khoản đã thu                                                |   ✅   |     ❌      |   ❌   |
+| Tra cứu, thống kê                                               |   ✅   |     ✅      |   ✅   |
 
 Hiện thực bằng `@PreAuthorize("hasRole('ADMIN')")`, `hasAnyRole('ADMIN','ACCOUNTANT')`... trên
 từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JWT không có tiền tố.
