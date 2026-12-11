@@ -41,20 +41,22 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Mixed account/resident screen (legacy until M1/M2)              |
 | `src/views/admin/utilities/` | [AGENTS.md](src/views/admin/utilities/AGENTS.md)                         | Batch bill creation screens (not routed)                        |
 
+Covered via [src/AGENTS.md](src/AGENTS.md) (no separate branch file): `src/authguard/`, `src/constants/`, `src/contexts/`, `src/utils/`, `src/variables/`, `src/test/`, `src/assets/`, `src/views/auth/`, `src/views/common/` and `src/views/user/` — see the *Top-level files* / *Core subfolders* sections there (and [views/AGENTS.md](src/views/AGENTS.md) for the view folders).
+
 ## Guardrails
 Frontend-local facts only; each rule's contract is owned by the linked doc.
 
 | #  | Frontend-local fact | Contract owner |
 | -- | ------------------- | -------------- |
 | 1  | API calls go only through `src/services/apiConfig.js`; transport layout in [services/AGENTS.md](src/services/AGENTS.md); direct `api.*` calls tracked as M5-05 | [05#quy-tắc-phía-fe](../docs/knowledge-base/05-frontend-guide.md#quy-tắc-phía-fe) |
-| 2  | Token key `token` in `localStorage`; interceptor behavior in [services/AGENTS.md](src/services/AGENTS.md) | [04#xác-thực](../docs/knowledge-base/04-api-conventions.md#xác-thực) |
+| 2  | Session keys `token`, `user`, `expiresAt` in `localStorage` (via `services/session.js`); interceptor behavior in [services/AGENTS.md](src/services/AGENTS.md) | [04#xác-thực](../docs/knowledge-base/04-api-conventions.md#xác-thực) |
 | 3  | `services/apiErrors.js` parsers (`parseApiError`/`getFieldErrors`/`isApiErrorCode`), `components/errors/FormErrors` | [04#response-lỗi](../docs/knowledge-base/04-api-conventions.md#response-lỗi) |
 | 4  | Helpers in `services/pagination.js` | [04#response-thành-công](../docs/knowledge-base/04-api-conventions.md#response-thành-công) |
-| 5  | `utils/formatters.js` (`formatVnd`, `formatDate`, `formatDateTime`, `toApiDate`, `toLocalIsoInstant`, `formatEnumLabel`) | [04#chung](../docs/knowledge-base/04-api-conventions.md#chung) |
+| 5  | `utils/formatters.js` (`formatVnd`, `formatDate`, `formatDateTime`, `toApiDate`, `toLocalIsoInstant`, `formatEnumLabel`, `ENUM_LABELS`) | [04#chung](../docs/knowledge-base/04-api-conventions.md#chung) |
 | 6  | TanStack Query via `src/hooks/` + `src/services/adminKeys.js`; invalidate the resource root | — (frontend-local) |
 | 7  | Use theme tokens; compose modals from `BaseModal`/`ConfirmModal`/`FilterModal` | [theme/AGENTS.md](src/theme/AGENTS.md), [modals/AGENTS.md](src/components/modals/AGENTS.md) |
 | 8  | Register pages in `src/routes.js` | [src/AGENTS.md](src/AGENTS.md) |
-| 9  | Exports are backend files; receipt/notice endpoints return JSON that the FE renders and prints in the browser | [04#đặt-tên-endpoint](../docs/knowledge-base/04-api-conventions.md#đặt-tên-endpoint), [reporting API](../docs/knowledge-base/modules/reporting.md#api-nháp), [billing API](../docs/knowledge-base/modules/billing.md#api-nháp) |
+| 9  | Exports are backend files (Excel exports: [reporting API](../docs/knowledge-base/modules/reporting.md#api-nháp)); receipt/notice endpoints return JSON that the FE renders and prints in the browser ([00-overview item 2](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)) | [04#đặt-tên-endpoint](../docs/knowledge-base/04-api-conventions.md#đặt-tên-endpoint), [00-overview item 2](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt), [billing API](../docs/knowledge-base/modules/billing.md#api-nháp) |
 | 10 | The hardcoded `admin` guard in `views/admin/user` stays until M1-18/M1-19 (see [user/AGENTS.md](src/views/admin/user/AGENTS.md)) | [identity rules](../docs/knowledge-base/modules/identity.md#quy-tắc-nghiệp-vụ) |
 
 Language boundary: these frontend files stay English (code-adjacent); `docs/knowledge-base` stays Vietnamese per [`../AGENTS.md`](../AGENTS.md) — link to it, never restate or translate it here.

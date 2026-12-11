@@ -5,6 +5,14 @@ Parent rules: [../../AGENTS.md](../../AGENTS.md).
 Hooks own **server-state orchestration** only: no Chakra imports, toasts,
 navigation, or UI state. Components call `mutateAsync` and handle UX locally.
 
+## Files
+
+- `useMe.js` — `useMeQuery()` + `ME_QUERY_KEY` (`['me']`, a session key kept
+  outside `adminKeys`): `GET /me` via `services/identityApi.js:getMe`, enabled
+  only when a token is stored, and syncs the result into the stored user
+  (`services/session.js:setStoredUser`). Consumers: `AuthGuard`, the
+  forced-change screen, and `views/common/Profile.jsx`.
+
 ## Files (`hooks/admin/`)
 
 - `useAdminApartments.js` — `useApartmentsQuery(filters)` + `useApartmentMutations()`
@@ -24,5 +32,7 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
   adding a hook; the API-boundary rule is in [../../AGENTS.md](../../AGENTS.md).
 - Query errors are surfaced by consuming views/tables, not translated here.
 - Note: Several current mutations (`remove`, `batchDelete`, `notify`,
-  `confirmPayment`, `batchUpdateStatus`) belong to the legacy contract; their
-  replacement is owned by the M1/M4 rows in [../../PROGRESS.md](../../PROGRESS.md).
+  `confirmPayment`, `batchUpdateStatus`, `activate`, `deactivate`,
+  `batchActivate`, and the legacy `create`/`update` paths) belong to the legacy
+  contract, among others; their replacement is owned by the M1/M4 rows in
+  [../../PROGRESS.md](../../PROGRESS.md).

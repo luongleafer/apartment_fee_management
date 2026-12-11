@@ -21,9 +21,9 @@ evidence and test/build requirements are defined only in
 | ID  | Milestone                           | Depends on                  | Status      | Tasks (done / in progress / left) | Exit criteria                                                                                                                                               |
 | --- | ----------------------------------- | --------------------------- | ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M0  | Contract-aligned foundation         | —                           | done        | 10 / 0 / 0 (10)                   | Shared API/error/pagination/session helpers, role constants, formatters and a test harness exist (evidence in [PROGRESS.md](PROGRESS.md))                    |
-| M1  | Identity                            | M0                          | in progress | 0 / 1 / 20 (21)                   | Login, `/me`, forced password change, role-aware routing, account administration — per [identity.md](../docs/knowledge-base/modules/identity.md)              |
+| M1  | Identity                            | M0                          | in progress | 9 / 2 / 10 (21)                   | Login, `/me`, forced password change, role-aware routing, account administration — per [identity.md](../docs/knowledge-base/modules/identity.md)              |
 | M2  | Residence                           | M0, M1                      | not started | 0 / 0 / 15 (15)                   | Apartments, households, residents, changes, temporary stay, exports — per [residence.md](../docs/knowledge-base/modules/residence.md)                         |
-| M3  | Fee                                 | M0, M1                      | not started | 0 / 0 / 7 (7)                     | Fee types and periods under DRAFT/OPEN/CLOSED — per [fee.md](../docs/knowledge-base/modules/fee.md); STAFF read-only                                         |
+| M3  | Fee                                 | M0, M1                      | not started | 0 / 0 / 7 (7)                     | Fee types and periods under DRAFT/OPEN/CLOSED — per [fee.md](../docs/knowledge-base/modules/fee.md); exit criteria follow the confirmed module-side permissions, pending confirmation of the proposed permission matrix (see [PROGRESS.md#open-decisions--blockers](PROGRESS.md#open-decisions--blockers))                                         |
 | M4  | Billing (final milestone of plan)   | M1, M2, M3                  | not started | 0 / 0 / 16 (16)                   | Publish/close, obligations, payments, receipts/notices, cancellation — per [billing.md](../docs/knowledge-base/modules/billing.md); manual bill CRUD removed  |
 | M5  | Decommission old surface and harden | continuous; closes after M4 | in progress | 1 / 1 / 6 (8)                     | Resident/notification/online-payment surfaces removed; direct API calls moved to services; build warning-free; docs updated; three roles smoke-tested       |
 
@@ -51,8 +51,9 @@ M5 runs continuously from M1; must be closed before release.
 - ADMIN, ACCOUNTANT and STAFF each have a recorded smoke run.
 - No removed endpoint appears in `frontend/src` —
   [04#api-cũ-bị-bỏ-không-có-thay-thế](../docs/knowledge-base/04-api-conventions.md#api-cũ-bị-bỏ-không-có-thay-thế).
-- Reporting (v1.0 in docs) has no release criteria yet — pending the
-  [PROGRESS open decision](PROGRESS.md#open-decisions--blockers); do not invent them.
+- Reporting (v1.0 in docs) has no release criteria and no milestone yet — release
+  is blocked pending the [PROGRESS open decision](PROGRESS.md#open-decisions--blockers)
+  (its own milestone, or an explicit waiver from v1.0); do not invent criteria.
 
 ---
 

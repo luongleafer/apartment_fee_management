@@ -15,11 +15,14 @@ preserve `default` exports.
   Cancel/Close/Reset actions.
 - `card/Card.js` — `Box` bound to `theme/additions/card/card.js` via
   `useStyleConfig('Card', { variant })`. Container for tables and profile panels.
-- `errors/FormErrors.js` — renders an error string or array with `WarningIcon`;
-  pair it following the error rule in [../../AGENTS.md](../../AGENTS.md) (parser
-  and helpers in [../services/AGENTS.md](../services/AGENTS.md)).
+- `errors/FormErrors.js` — renders errors with `WarningIcon` per line; accepts
+  a string, a string array, `errors[]` objects `{field,message}` (rendered
+  `field: message`), or a `fieldErrors` object `{field:message}`; pair it
+  following the error rule in [../../AGENTS.md](../../AGENTS.md) (parser and
+  helpers in [../services/AGENTS.md](../services/AGENTS.md)).
 - `fields/` — labeled `auth`-variant controls: `AuthInput.js` (with `secure`
-  password eye toggle), `FormInput.js`, `FormSelect.js`. `showRequired` controls
+  password eye toggle), `FormInput.js` (also `errorText`/`isInvalid` for
+  per-field server errors), `FormSelect.js`. `showRequired` controls
   the red asterisk independently of `isRequired`; pass `name` for controlled
   forms.
 - `footer/Footer.js` — centered copyright (`variant="admin"` padded vs
@@ -34,12 +37,22 @@ preserve `default` exports.
   for `react-custom-scrollbars-2`.
 - `sidebar/` — `Sidebar.js` (`Sidebar` fixed desktop + `SidebarResponsive`
   mobile drawer) and `components/` (`Brand.js`, `Content.js`, `Links.js`).
-  `Links.js` reads `src/routes.js` and renders entries with `/admin`, `/user`,
+  `Links.js` receives its routes as a prop from the layouts (it does not import `src/routes.js`) and renders entries with `/admin`, `/user`,
   or `/auth` layout **and** an `icon` (`/* eslint-disable */` inside `Links.js`).
-- `profile/` **(legacy exception)** — `Banner.js`, `Information.js`,
-  `General.js`, `ApartmentList.js`, `ApartmentDetailModal.js`,
-  `UserListModal.js`, `BillListModal.js`, `ChangePassModal.js`. Supports
-  `views/common/Profile.jsx`; `General` and `ApartmentList` still call legacy
-  `/user/*` endpoints directly (slated for M1-08/M1-09 and M5-01/M5-05).
+- `profile/` — `Banner.js`, `Information.js`, `General.js`,
+  `ApartmentList.js`, `ApartmentDetailModal.js`, `UserListModal.js`,
+  `BillListModal.js`, `ChangePassModal.js`. Supports
+  `views/common/Profile.jsx` (`GET /me` via `useMeQuery`). `General` displays
+  fullName/email/phone (+ username/role read-only, no age) with an edit mode
+  calling `identityApi.updateMe` (`PUT /me`, only those three fields; success
+  updates the `['me']` cache + stored user, errors map to fields and keep the
+  form). `ChangePassModal` (`currentPassword`/`newPassword`/
+  `confirmNewPassword`, `fieldErrors` prop) submits through
+  `General.handleSubmit` → `identityApi.changePassword`
+  (`PUT /me/password {currentPassword,newPassword}`, no `userId`, no
+  preliminary GET; `WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/
+  `VALIDATION_ERROR` map back to fields and the modal stays open).
+  `ApartmentList` still calls legacy `/user/*` endpoints directly (panel
+  removal is M5-01).
   `UserListModal` is also reused by `views/admin/apartment` (`ApartmentTable`) and
   `views/admin/bill` (`BillTable`).

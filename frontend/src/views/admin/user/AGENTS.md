@@ -50,8 +50,9 @@ until replaced by M1-18/M1-19 (`self-modification` / `last-admin` + lock-not-del
 
 ## Gotchas
 
-- `handleSubmit` converts `apartmentNumbers` from a comma-separated string to a
-  trimmed array (or `null`) before calling create/update.
+- `UserTable`'s `handleSubmit` (`UserTable.js`) converts `apartmentNumbers` from a
+  comma-separated string to a trimmed array (or `null`) before calling
+  create/update; `UserModal.handleSubmit` forwards the raw `formData`.
 - The status filter maps `ACTIVATED` → `'true'` and everything else →
   `'false'`; `None` is dropped by the shared filter modal.
 - Batch operations re-filter selected ids to exclude admin before calling the

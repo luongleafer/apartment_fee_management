@@ -12,25 +12,35 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 - `auth/signIn/index.jsx` — public sign-in page inside `layouts/auth/Default`
   (`auth.png` illustration, `AuthInput`, decorative "Keep me logged in").
   - **Current behavior:** posts `{ username, password }` to `/auth/login`, requires
-    the `{ token, user }` response shape and a role from `constants/roles.js:isRole`
-    before storing `token` + `user`; the role comes from `user`, never from the JWT.
-    Every valid role lands on `/admin/dashboard` (single landing page; docs define
-    no per-role rule). Server errors (`BAD_CREDENTIALS`/`ACCOUNT_LOCKED`) are shown
-    inline from `parseApiError` without triggering the global `401` redirect.
-    `user.mustChangePassword` keeps the session but only shows an inline notice —
-    the forced-change screen is still missing (M1-05/M1-10); the same hold applies
-    on reload, so a stored `user.mustChangePassword` session is not redirected.
-  - Remaining session work: `GET /me` bootstrap (M1-03), forced password-change
-    screen/gate (M1-05/M1-10). Covered by `index.test.jsx`; the guard is covered by
+    the `{ token, expiresAt, user }` response shape (non-empty token, parseable
+    `expiresAt`, role from `constants/roles.js:isRole`) before storing the session
+    via `services/session.js:setSession`. The role comes from `user` and the JWT is
+    never decoded. Every valid role lands on `/admin/dashboard` (single landing
+    page; docs define no per-role rule). Server errors
+    (`BAD_CREDENTIALS`/`ACCOUNT_LOCKED`) are shown inline from `parseApiError`
+    (including `errors[]` field entries) without triggering the global `401`
+    redirect. `user.mustChangePassword` redirects to `/auth/change-password`
+    (login and mount/reload alike); an expired stored `expiresAt` clears the
+    session and stays on the form.
+  - Covered by `index.test.jsx`; the guard is covered by
     `../../authguard/AuthGuard.test.jsx`.
   - Target login/session contract: the login and `/me` sections of
     [identity.md](../../../docs/knowledge-base/modules/identity.md#api) plus
-    [04#xác-thực](../../../docs/knowledge-base/04-api-conventions.md#xác-thực)
-    (M1-01..M1-05).
+    [04#xác-thực](../../../docs/knowledge-base/04-api-conventions.md#xác-thực).
+- `auth/changePassword/index.jsx` — forced password-change screen (public
+  `/auth/*` layout, registered iconless in `routes.js:authRoutes`), following
+  the sign-in `DefaultAuth` pattern. No token → sign-in; a loaded user with
+  `mustChangePassword=false` → `/admin/dashboard`; while `GET /me` loads it
+  renders a spinner. Client validation (`validateNewPassword`, confirm match)
+  runs before `identityApi.changePassword`; server codes map onto fields
+  (`WRONG_CURRENT_PASSWORD`→current, `PASSWORD_UNCHANGED`→new,
+  `VALIDATION_ERROR`→`errors[]`) and the form is never cleared on error. On
+  success it refetches `/me`, clears the stored flag and lands on the dashboard.
 - `common/` — shared across admin/user shells (`HomePage.jsx` static intro
-  mapped to `/admin/dashboard` and `/user/profile`; `Profile.jsx` single caller
-  of legacy `GET /user/home` passing data to `components/profile/*`, using an
-  `active` unmount flag — to be migrated to `GET/PUT /me` in M1-08).
+  mapped to `/admin/dashboard` and `/user/profile`; `Profile.jsx` reads the
+  current user via `hooks/useMe.js:useMeQuery` (`GET /me`) and passes it to
+  `components/profile/*`; `PUT /me` editing lives in `General.js`). The legacy
+  resident payment screen still calls the old home endpoint until M5-01.
 - `user/` & `user/payment/` **(legacy — scheduled for removal in M5-01/M5-03)** —
   resident shell (`/user/profile`, `/user/payment`). `ColumnsTable.js` maps
   statuses and contains an unused `/payments/process` submit handler;
@@ -52,6 +62,6 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 - DTO fields are camelCase; enums are uppercase in code and formatted only in
   cell renderers.
 - Destructive/batch actions use `ConfirmModal`.
-- Money and enum display go through `utils/formatters` (guardrail 5 in
+- New code must use `utils/formatters` for money and enum display (guardrail 5 in
   [../../AGENTS.md](../../AGENTS.md)); do not add new `Intl.NumberFormat('en-US')`
-  calls.
+  calls. (Current app-code adoption is the utilities screens only.)

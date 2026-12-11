@@ -10,7 +10,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Milestones: [../../../TODO.md](../..
 | `utilities/` | [utilities/AGENTS.md](utilities/AGENTS.md) | Legacy batch bill creation screens (**not routed**)                                              | [billing.md](../../../../docs/knowledge-base/modules/billing.md) (v2) |
 
 Screens follow the list/table/modal/filter pattern in `views/AGENTS.md`. Server
-state comes from `hooks/admin/*`; transport comes from `services/adminApi.js`.
+state comes from `hooks/admin/*`; transport comes from `services/adminApi.js`
+(exception: the utilities screens call `api` directly — tracked as M5-05).
 
 ## Cross-cutting rules
 

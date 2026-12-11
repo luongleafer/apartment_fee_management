@@ -35,6 +35,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 
 ## Gotchas
 
+- The filter placeholder (`FilterModal.js`) spells `PENTHOUSE` while the modal
+  (`ApartmentModal.js`) uses the legacy `PENHOUSE` — keep this mismatch in mind
+  until M2-03 aligns both to `PENTHOUSE`.
 - The `Appartment` spelling (double p) is existing public naming; renaming it
   touches imports and is best done as a deliberate refactor.
 - `PENHOUSE` is the legacy spelling used by the current form/template; M2-03

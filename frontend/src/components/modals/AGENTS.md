@@ -10,7 +10,9 @@ Shared shell.
 
 - Props: `isOpen`, `onClose`, `title`, `size` (default `5xl`), `footer`,
   `formProps`, `showCloseButton`, `isCloseButtonDisabled`, `children`.
-- If `footer` is provided, it renders a `ModalFooter`; if `formProps` is
+- If `footer` is provided, it renders a `ModalFooter` — note `footer={null}` counts
+  as provided (`footer !== undefined`) and renders an empty `ModalFooter`; omit the
+  prop to render no footer. If `formProps` is
   provided, body + footer are wrapped in `<form {...formProps}>`.
 - Used by the form/detail modals; `PaginatedTableModal` builds its own Chakra
   `Modal` instead.

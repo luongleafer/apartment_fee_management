@@ -24,11 +24,14 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   proposed [permission matrix](../../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền)
   (marked *Đề xuất* in identity.md and item 1 of
   [00-overview.md#các-điểm-cần-chốt](../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)).
-  Do not harden fee/billing gating yet.
+  `isRole` from this file is consumed by sign-in; do not harden fee/billing gating yet.
 - `constants/policy.js` — `ACTIONS`, `ACTION_POLICIES`, `ROUTE_POLICIES`, `can`, `canAccessRoute`,
-  `filterAuthorizedRoutes`, derived from the same proposed matrix. No app-code consumers yet
-  (test-only) and `routes.js` has no role filtering yet (see PROGRESS M1-20); use it to hide
-  menus/buttons, never as a backend substitute.
+  `filterAuthorizedRoutes`, derived from the same proposed matrix. `policy.js` has no
+  app-code consumers yet (test-only; unlike `roles.js:isRole`, which sign-in consumes)
+  and `routes.js` has no role filtering yet (see PROGRESS M1-20); use it to hide
+  menus/buttons, never as a backend substitute. Note: the proposal marks STAFF ❌ for
+  fee/publish/collect, but the fee/billing API sections allow reads for all roles and
+  this file grants `FEE_READ`/`BILLING_READ` to all roles — confirmation pending (PROGRESS open decision 1).
 - `utils/formatters.js` — `formatVnd`, `formatDate`, `formatDateTime`, `toApiDate`,
   `toLocalIsoInstant`, `formatEnumLabel`, `ENUM_LABELS`; the rules behind them are in
   [04#chung](../../docs/knowledge-base/04-api-conventions.md#chung).
@@ -38,11 +41,16 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
 
 ## Core subfolders (condensed)
 
-- `authguard/AuthGuard.js` — wraps `/admin/*` and `/user/*`; checks
-  `localStorage.token` validity (`exp * 1000 >= Date.now()`) on mount and every
-  60 s, redirecting to `/auth/sign-in` with a warning toast on expiry. It checks
-  token presence/expiry only; target session rules are in
-  [04#xác-thực](../../docs/knowledge-base/04-api-conventions.md#xác-thực) (M1).
+- `authguard/AuthGuard.js` — wraps `/admin/*` and `/user/*`; bootstraps the
+  current user via `hooks/useMe.js:useMeQuery` (`GET /me`, which also syncs
+  the stored user). No token or a past stored `expiresAt`
+  (`services/session.js:isSessionExpired`, checked on mount and every 60 s)
+  clears the session (and query cache) and redirects to `/auth/sign-in`
+  (warning toast on mount only; the 60 s interval branch redirects silently);
+  `mustChangePassword` (from `/me` or the stored user) redirects with
+  `replace` to `/auth/change-password`. The JWT is never decoded (no `atob`
+  anywhere in app code); session rules are in
+  [04#xác-thực](../../docs/knowledge-base/04-api-conventions.md#xác-thực).
 - `contexts/SidebarContext.js` — UI-only context (`{ toggleSidebar, setToggleSidebar }`)
   provided by layouts. Keep contexts UI-only; server data belongs to TanStack Query.
 - `assets/` — `css/App.css` imports `Be Vietnam Pro` font and sets black `<option>`

@@ -18,15 +18,42 @@ call `fetch`. Current direct `api.*` calls in components are tracked as M5-05 in
 - Default export is the Axios instance (`api`).
 - Request interceptor attaches `Authorization: Bearer <token>` from
   `localStorage.getItem('token')`.
-- Response interceptor:
-  - `401` → remove `token` and `user`, clear the TanStack cache, redirect to
-    `/auth/sign-in` (unless already there).
-  - `403`/`500`/network errors → currently log only; it does not branch on
-    `error.response.data.code` yet (M1-06).
+- Response interceptor (branches on status + `error.response.data.code` via
+  `parseApiError`):
+  - `401` → clear the session (`token`/`user`/`expiresAt` via
+    `services/session.js:clearSession`), clear the TanStack cache, redirect to
+    `/auth/sign-in` (unless already there) — except a `401` from the login
+    request itself (`/auth/login`), which is rejected untouched so
+    `BAD_CREDENTIALS`/`ACCOUNT_LOCKED` stay on the form.
+  - `403` + `PASSWORD_CHANGE_REQUIRED` → redirect to `/auth/change-password`
+    without clearing the session (unless already there, or the failing
+    request is `/me/password` or `/auth/*`).
+  - other `403` → log and dispatch a `bluemoon:forbidden` window
+    `CustomEvent` (App root shows the permission toast).
+  - `500`/network errors → log only. Always rejects with the original error.
 - `getApiErrorMessage(error)` is re-exported from `services/apiErrors.js`, which
   parses the shared error contract; use `parseApiError`/`getFieldErrors`/
   `isApiErrorCode` for field mapping and `code` branching. Legacy payloads
   (string/array/field map) are still accepted.
+
+### `session.js`
+
+Session persistence over `localStorage` keys `token`, `user`, `expiresAt`:
+`setSession({token,expiresAt,user})`, `getStoredUser`/`setStoredUser`,
+`getTokenExpiresAt`, `clearSession`, `isSessionExpired(now)` (based only on
+the stored `expiresAt`; missing/unparseable → not expired by this check).
+The JWT is never decoded anywhere in app code.
+
+### `identityApi.js`
+
+Self-service identity transport per
+[identity.md](../../../docs/knowledge-base/modules/identity.md):
+`getMe()` → `GET /me`, `updateMe({fullName,email,phone})` → `PUT /me`
+(only those three fields), `changePassword({currentPassword,newPassword})`
+→ `PUT /me/password` (no `userId`). Also `validateNewPassword(pw)` (≥8 chars,
+letter+digit, ≤72 UTF-8 bytes) and `parsePasswordError(error)` mapping
+`WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/`VALIDATION_ERROR` onto form
+fields — shared by the forced-change screen and the profile modal.
 
 ### `apiErrors.js`
 
@@ -39,7 +66,9 @@ on `message` text.
 
 Server-pagination helpers per
 [04#response-thành-công](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công):
-`buildPageQuery`, `buildQueryParams`, `normalizePageResponse` and `getPageRange`. Do not paginate
+`buildPageQuery`, `buildQueryParams`, `normalizePageResponse` and `getPageRange`
+(main helpers; also `normalizePage`/`normalizePageSize`/`normalizeSort`/`emptyPage`
+and `DEFAULT_PAGE`/`DEFAULT_PAGE_SIZE`/`MAX_PAGE_SIZE`). Do not paginate
 client-side in migrated screens. Legacy exception: `normalizePageResponse` still accepts a bare
 array instead of the `{ content, page, size, totalElements, totalPages }` page.
 
