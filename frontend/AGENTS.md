@@ -4,7 +4,7 @@ Scope: everything under `frontend/`; repo rules in [`../AGENTS.md`](../AGENTS.md
 React SPA for the BlueMoon building's management board (problem statement: [`../docs/problem_statement.md`](../docs/problem_statement.md)); the backend is reached under `/api`. Branch `AGENTS.md` files describe today's code; [`PROGRESS.md`](PROGRESS.md)/[`TODO.md`](TODO.md) own sequencing.
 
 ## Stack and dependencies
-Versions as of 2026-12-10, per [`package.json`](package.json): React 18.3 + CRA; React Router 7; Chakra UI 2.6 + Emotion + Framer Motion; TanStack Query 5 (`src/queryClient.js`); TanStack Table 8 in the shared admin tables (`PaginatedTableModal` uses a raw Chakra table); Axios (`src/services/apiConfig.js`, `jwt-decode` legacy per M1-02); `react-icons`, `react-custom-scrollbars-2`; absolute imports via `jsconfig.json` (`baseUrl: "src"`).
+Versions as of 2026-12-10, per [`package.json`](package.json): React 18.3 + CRA; React Router 7; Chakra UI 2.6 + Emotion + Framer Motion; TanStack Query 5 (`src/queryClient.js`); TanStack Table 8 in the shared admin tables (`PaginatedTableModal` uses a raw Chakra table); Axios (`src/services/apiConfig.js`); `react-icons`, `react-custom-scrollbars-2`; absolute imports via `jsconfig.json` (`baseUrl: "src"`).
 Prettier settings in `prettier.config.js` are editor config only — no Prettier dependency or script exists.
 
 ## Commands (run in `frontend/`)

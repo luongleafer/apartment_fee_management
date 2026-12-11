@@ -1,10 +1,11 @@
 /* eslint-disable */
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom'; // Add this import
-import { jwtDecode } from 'jwt-decode';
+import { useNavigate } from 'react-router-dom';
 import { WarningIcon } from '@chakra-ui/icons'; // Import icon from Chakra UI
 import api from 'services/apiConfig';
+import { parseApiError } from 'services/apiErrors';
+import { isRole } from 'constants/roles';
 // Chakra imports
 import {
   Box,
@@ -23,6 +24,15 @@ import AuthInput from 'components/fields/AuthInput';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
 
+// Single landing page for every valid role. The docs define no per-role landing
+// page (M1-04), and the only live shell is the board app: the resident `/user/*`
+// shell is legacy and scheduled for removal (M5-01). Revisit if a landing-page
+// policy lands in docs/knowledge-base.
+const LANDING_PATH = '/admin/dashboard';
+
+const PASSWORD_CHANGE_NOTICE =
+  'Password change required: you must change your password before using the system.';
+
 // 🔹 Function to check if token is expired
 const isTokenExpired = (token) => {
   try {
@@ -33,6 +43,27 @@ const isTokenExpired = (token) => {
   }
 };
 
+// The role is read from the response `user`, never decoded from the JWT
+// (docs/knowledge-base/04-api-conventions.md, "Xác thực").
+const readLoginResponse = (data) => {
+  if (!data || typeof data !== 'object') return null;
+
+  const { token, user } = data;
+  if (typeof token !== 'string' || token.trim().length === 0) return null;
+  if (!user || typeof user !== 'object' || !isRole(user.role)) return null;
+
+  return { token, user };
+};
+
+// Stored session user, or null when absent/unreadable. Tokens are never decoded.
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+};
 
 function SignIn() {
   // Chakra color mode
@@ -43,38 +74,45 @@ function SignIn() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const token = localStorage.getItem('token');
-    if (token && !isTokenExpired(token)) {
-      try {
-        const tokenPayload = jwtDecode(token);
+    if (!token) return;
 
-        toast({
-          title: 'You are logged in before!',
-          description: 'You will be redirected shortly...',
-          status: 'info',
-          duration: 2000,
-          isClosable: true,
-        });
+    // Expiry check only: the role is never decoded from the JWT.
+    if (isTokenExpired(token)) {
+      localStorage.removeItem('token');
+      return;
+    }
 
-        // 🔹 Navigate based on user role
-        setTimeout(() => {
-          if (tokenPayload.role === 'ROLE_ADMIN') {
-            navigate('/admin/dashboard');
-          } else if (tokenPayload.role === 'ROLE_USER') {
-            navigate('/user/profile');
-          }
-        }, 2000);
-      } catch (error) {
-        console.error('Token decoding error:', error);
-        localStorage.removeItem('token'); // Remove token if error
-      }
+    // Honour the forced-password-change hold across reloads: a stored session
+    // that still needs a new password must not be sent to the dashboard.
+    const storedUser = readStoredUser();
+    if (storedUser && storedUser.mustChangePassword === true) {
+      setNotice(PASSWORD_CHANGE_NOTICE);
+      return;
+    }
+
+    try {
+      toast({
+        title: 'You are logged in before!',
+        description: 'You will be redirected shortly...',
+        status: 'info',
+        duration: 2000,
+        isClosable: true,
+      });
+
+      navigate(LANDING_PATH);
+    } catch (error) {
+      console.error('Token check error:', error);
+      localStorage.removeItem('token'); // Remove token if error
     }
   }, [navigate, toast]);
 
   const handleLogin = async () => {
     setError('');
+    setNotice('');
 
     // Check if name and password have values
     if (!name.trim() || !password.trim()) {
@@ -82,53 +120,45 @@ function SignIn() {
       return;
     }
 
-    const requestBody = { name, password };
+    const requestBody = { username: name.trim(), password };
 
     try {
       const response = await api.post('/auth/login', requestBody);
+      const session = readLoginResponse(response.data);
 
-      // Server có thể trả về JSON hoặc plain-text token
-      let data = response.data;
-      if (typeof data === 'string') {
-        try {
-          data = JSON.parse(data);
-        } catch (jsonError) {
-          data = { token: data };
-        }
+      if (!session) {
+        setError(
+          'Login response is invalid: the server did not return a token and a user with a known role.',
+        );
+        return;
       }
 
-      if (!data.token) {
-        throw new Error('Token does not exist in server response');
+      const { token, user } = session;
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+
+      toast({
+        title: 'Login succesful!',
+        description: 'You will be redirected shortly...',
+        status: 'success',
+        duration: 2000, // 2 giây
+        isClosable: true,
+      });
+
+      // Forced password change has no screen yet (M1-05/M1-10): keep the
+      // session, surface the requirement inline and stay off the dashboard. The
+      // mount effect applies the same hold on reload.
+      if (user.mustChangePassword) {
+        setNotice(PASSWORD_CHANGE_NOTICE);
+        return;
       }
 
-      localStorage.setItem('token', data.token);
-
-      try {
-        const tokenPayload = jwtDecode(data.token);
-        // 🔹 Hiển thị thông báo thành công
-        toast({
-          title: 'Login succesful!',
-          description: 'You will be redirected shortly...',
-          status: 'success',
-          duration: 2000, // 2 giây
-          isClosable: true,
-        });
-        setTimeout(() => {
-          if (tokenPayload.role === 'ROLE_ADMIN') {
-            navigate('/admin/dashboard');
-          } else if (tokenPayload.role === 'ROLE_USER') {
-            navigate('/user/profile');
-          } else {
-            setError('Invalid role');
-          }
-        }, 2000);
-      } catch (decodeError) {
-        setError('Token decoding error. Token may be invalid.');
-        console.error('Decode Error:', decodeError);
-      }
+      navigate(LANDING_PATH);
     } catch (err) {
-      const message = err.response?.data?.message || err.message;
-      setError(`Error: ${message}`);
+      // `BAD_CREDENTIALS`/`ACCOUNT_LOCKED` stay on the form; the interceptor
+      // already exempts sign-in from the 401 redirect.
+      setError(parseApiError(err).message);
       console.error('Login Error:', err);
     }
   };
@@ -223,6 +253,11 @@ function SignIn() {
               <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}
               {/* Icon cảnh báo */}
               {error}
+            </Text>
+          )}
+          {notice && (
+            <Text color="orange.500" mt="10px" fontSize="md" fontWeight="bold">
+              {notice}
             </Text>
           )}
         </Flex>

@@ -19,7 +19,7 @@ call `fetch`. Current direct `api.*` calls in components are tracked as M5-05 in
 - Request interceptor attaches `Authorization: Bearer <token>` from
   `localStorage.getItem('token')`.
 - Response interceptor:
-  - `401` → remove `token`, clear the TanStack cache, redirect to
+  - `401` → remove `token` and `user`, clear the TanStack cache, redirect to
     `/auth/sign-in` (unless already there).
   - `403`/`500`/network errors → currently log only; it does not branch on
     `error.response.data.code` yet (M1-06).

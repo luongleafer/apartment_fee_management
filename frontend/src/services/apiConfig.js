@@ -35,6 +35,7 @@ api.interceptors.response.use(
       if (status === 401) {
         // Token hết hạn hoặc không hợp lệ: xóa cache và quay về trang đăng nhập
         localStorage.removeItem('token');
+        localStorage.removeItem('user');
         queryClient.clear();
         if (window.location.pathname !== '/auth/sign-in') {
           window.location.href = '/auth/sign-in';

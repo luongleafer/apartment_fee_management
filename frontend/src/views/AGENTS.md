@@ -11,10 +11,18 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
   see [admin/AGENTS.md](admin/AGENTS.md).
 - `auth/signIn/index.jsx` — public sign-in page inside `layouts/auth/Default`
   (`auth.png` illustration, `AuthInput`, decorative "Keep me logged in").
-  - **Current legacy behavior:** posts `{ name, password }` to `/auth/login`,
-    accepts string or `{ token }`, decodes JWT for `ROLE_ADMIN` (`/admin/dashboard`)
-    or `ROLE_USER` (`/user/profile`). Failed login sets inline error without
-    triggering the global `401` redirect.
+  - **Current behavior:** posts `{ username, password }` to `/auth/login`, requires
+    the `{ token, user }` response shape and a role from `constants/roles.js:isRole`
+    before storing `token` + `user`; the role comes from `user`, never from the JWT.
+    Every valid role lands on `/admin/dashboard` (single landing page; docs define
+    no per-role rule). Server errors (`BAD_CREDENTIALS`/`ACCOUNT_LOCKED`) are shown
+    inline from `parseApiError` without triggering the global `401` redirect.
+    `user.mustChangePassword` keeps the session but only shows an inline notice —
+    the forced-change screen is still missing (M1-05/M1-10); the same hold applies
+    on reload, so a stored `user.mustChangePassword` session is not redirected.
+  - Remaining session work: `GET /me` bootstrap (M1-03), forced password-change
+    screen/gate (M1-05/M1-10). Covered by `index.test.jsx`; the guard is covered by
+    `../../authguard/AuthGuard.test.jsx`.
   - Target login/session contract: the login and `/me` sections of
     [identity.md](../../../docs/knowledge-base/modules/identity.md#api) plus
     [04#xác-thực](../../../docs/knowledge-base/04-api-conventions.md#xác-thực)

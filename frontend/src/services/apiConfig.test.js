@@ -89,6 +89,7 @@ describe('apiConfig', () => {
 
   it('clears the session, cache and redirects on 401', async () => {
     localStorage.setItem('token', 'expired-token');
+    localStorage.setItem('user', JSON.stringify({ id: 3, role: 'ACCOUNTANT' }));
     const clearCache = jest.spyOn(queryClient, 'clear');
     const error = httpError(401, unauthorizedError);
     api.defaults.adapter = () => Promise.reject(error);
@@ -96,6 +97,7 @@ describe('apiConfig', () => {
     await expect(api.get('/me')).rejects.toBe(error);
 
     expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
     expect(clearCache).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe('/auth/sign-in');
   });
