@@ -79,6 +79,11 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
 10. Một đường ghi duy nhất cho mật khẩu: mọi thao tác đổi/đặt lại mật khẩu (`PUT /me/password` và sau này là
     `POST /admin/users/{id}/reset-password`) đều phải đi qua `UserAccount#changePassword(newHash, changedAt)` để
     cập nhật đồng thời `password_hash` và `password_changed_at`.
+11. Mật khẩu tạm do server sinh, ADMIN không nhập ([ADR 0010](../decisions/0010-server-generated-temporary-password.md)):
+    12 ký tự sinh bằng `SecureRandom`, gồm chữ hoa, chữ thường, chữ số, bỏ các ký tự dễ nhầm `0`, `O`, `o`, `1`,
+    `I`, `l`; luôn có ít nhất một chữ hoa, một chữ thường, một chữ số. Mật khẩu tạm chỉ trả về **một lần** trong
+    response của `POST /admin/users` hoặc `POST /admin/users/{id}/reset-password`; server chỉ lưu bản băm, không
+    ghi log, không có endpoint xem lại. Không áp dụng cho tài khoản `admin` khởi tạo (quy tắc 8).
 
 ## API
 
@@ -200,12 +205,33 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
   "fullName": "Nguyễn Văn A",
   "email": "a@example.com",
   "phone": "0912345678",
-  "role": "ACCOUNTANT",
-  "temporaryPassword": "••••••••"
+  "role": "ACCOUNTANT"
 }
 ```
 
-`201` + tài khoản vừa tạo. Lỗi: `409 CONFLICT` (trùng username/email), `400 VALIDATION_ERROR`.
+Request **không** có mật khẩu: server tự sinh mật khẩu tạm (quy tắc 11).
+
+Response `201`: tài khoản vừa tạo (cùng dạng phần tử của `GET /admin/users`) kèm `temporaryPassword`:
+
+```json
+{
+  "id": 3,
+  "username": "ketoan01",
+  "fullName": "Nguyễn Văn A",
+  "email": "a@example.com",
+  "phone": "0912345678",
+  "role": "ACCOUNTANT",
+  "status": "ACTIVE",
+  "lastLoginAt": null,
+  "createdAt": "2026-12-12T09:00:00",
+  "temporaryPassword": "Xk7mPq2RtW9a"
+}
+```
+
+`temporaryPassword` chỉ có ở response này; `GET /admin/users` và `GET /admin/users/{id}` không bao
+giờ trả nó. FE hiển thị cho ADMIN sao chép ngay và báo rõ là không xem lại được.
+
+Lỗi: `409 CONFLICT` (trùng username/email), `400 VALIDATION_ERROR`.
 
 ### `PUT /admin/users/{id}/role` · `PUT /admin/users/{id}/status`
 
@@ -221,11 +247,15 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
 
 ### `POST /admin/users/{id}/reset-password`
 
+Không có body. Server sinh mật khẩu tạm mới (quy tắc 11).
+
+Response `200`:
+
 ```json
-{ "temporaryPassword": "••••••••" }
+{ "temporaryPassword": "Hn4vBz8KqTe3" }
 ```
 
-`204`. Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi toàn bộ token cũ của tài khoản đó.
+Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi toàn bộ token cũ của tài khoản đó. Mật khẩu tạm chỉ trả về một lần, như ở `POST /admin/users`.
 
 ## Luồng đăng nhập
 
