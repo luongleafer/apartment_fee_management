@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useToast, Box, Button, Flex, Heading, Spinner, Text, useColorModeValue } from '@chakra-ui/react';
+import {
+  useToast,
+  Box,
+  Button,
+  Flex,
+  Heading,
+  Spinner,
+  Text,
+  useColorModeValue,
+} from '@chakra-ui/react';
 import DefaultAuth from 'layouts/auth/Default';
 import FormInput from 'components/fields/FormInput';
 import FormErrors from 'components/errors/FormErrors';
@@ -13,6 +22,22 @@ import {
   validateNewPassword,
 } from 'services/identityApi';
 import { getStoredUser, getToken, setStoredUser } from 'services/session';
+import { clearSession } from 'services/session';
+import { setSession } from 'services/session';
+import { parseExpiresAt } from 'services/session';
+import { isRole } from 'constants/roles';
+
+const readLoginResponse = (data) => {
+  if (!data || typeof data !== 'object') return null;
+
+  const { token, expiresAt, user } = data;
+  if (typeof token !== 'string' || token.trim().length === 0) return null;
+  if (typeof expiresAt !== 'string' || parseExpiresAt(expiresAt) === null)
+    return null;
+  if (!user || typeof user !== 'object' || !isRole(user.role)) return null;
+
+  return { token, expiresAt, user };
+};
 
 function ChangePassword() {
   const navigate = useNavigate();
@@ -54,7 +79,8 @@ function ChangePassword() {
 
   const validate = () => {
     const errors = {};
-    if (!formData.currentPassword) errors.currentPassword = 'Current password is required.';
+    if (!formData.currentPassword)
+      errors.currentPassword = 'Current password is required.';
     if (!formData.newPassword) {
       errors.newPassword = 'New password is required.';
     } else {
@@ -81,10 +107,13 @@ function ChangePassword() {
     setSubmitting(true);
 
     try {
-      await changePassword({
+      const response = await changePassword({
         currentPassword: formData.currentPassword,
         newPassword: formData.newPassword,
       });
+      const session = readLoginResponse(response.data);
+      setSession({ ...session });
+
       const result = await refetch();
       const freshUser = result?.data;
       const stored = getStoredUser();
@@ -170,7 +199,13 @@ function ChangePassword() {
           <Heading color={textColor} fontSize="36px" mb="10px">
             Change Password
           </Heading>
-          <Text mb="36px" ms="4px" color={textColorSecondary} fontWeight="400" fontSize="md">
+          <Text
+            mb="36px"
+            ms="4px"
+            color={textColorSecondary}
+            fontWeight="400"
+            fontSize="md"
+          >
             You must change your password before using the system.
           </Text>
         </Box>
