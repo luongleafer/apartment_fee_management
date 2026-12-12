@@ -4,6 +4,8 @@ import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
 import com.bluemoon.identity.repository.UserAccountRepository;
+import com.bluemoon.identity.security.JwtProperties;
+import com.bluemoon.identity.security.JwtService;
 import com.bluemoon.support.TestUsers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +20,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -41,6 +45,12 @@ class ErrorContractTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
+    @Autowired
+    private Clock clock;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
@@ -266,6 +276,9 @@ class ErrorContractTest {
     void identityControllersStillWorkForNormalAcceptHeaders() throws Exception {
         UserAccount user = testUsers.create("b3_normal", Role.STAFF, AccountStatus.ACTIVE, false);
         String token = testUsers.tokenFor(user);
+        String oldToken = new JwtService(jwtProperties, Clock.offset(clock, Duration.ofMinutes(-1)))
+                .issue(user)
+                .token();
 
         for (String accept : new String[]{"*/*", "application/json"}) {
             HttpResponse<String> loginOk = sendRawRequest(
@@ -321,18 +334,35 @@ class ErrorContractTest {
                 "*/*",
                 "{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"NewPass123\"}"
         );
-        assertEquals(204, changePwWildcard.statusCode());
-        assertTrue(changePwWildcard.body().isEmpty());
+        assertEquals(200, changePwWildcard.statusCode());
+        assertJsonContentType(changePwWildcard);
+        JsonNode changePwWildcardJson = objectMapper.readTree(changePwWildcard.body());
+        String freshToken = changePwWildcardJson.get("token").asText();
+        assertFalse(freshToken.isEmpty());
+        assertFalse(changePwWildcardJson.get("expiresAt").asText().isEmpty());
+        assertEquals("b3_normal", changePwWildcardJson.get("user").get("username").asText());
+        assertFalse(changePwWildcardJson.get("user").get("mustChangePassword").asBoolean());
+
+        HttpResponse<String> revokedOldToken = sendRawGet("/api/me", oldToken, "application/json");
+        assertEquals(401, revokedOldToken.statusCode());
+        assertJsonContentType(revokedOldToken);
+        JsonNode revokedJson = objectMapper.readTree(revokedOldToken.body());
+        assertEquals("UNAUTHORIZED", revokedJson.get("code").asText());
+        assertEquals("Phiên đăng nhập không hợp lệ hoặc đã hết hạn", revokedJson.get("message").asText());
+        assertFalse(revokedJson.has("status"));
 
         HttpResponse<String> changePwJson = sendRawRequest(
                 "PUT",
                 "/api/me/password",
-                token,
+                freshToken,
                 "application/json",
                 "{\"currentPassword\":\"NewPass123\",\"newPassword\":\"NewPass456\"}"
         );
-        assertEquals(204, changePwJson.statusCode());
-        assertTrue(changePwJson.body().isEmpty());
+        assertEquals(200, changePwJson.statusCode());
+        assertJsonContentType(changePwJson);
+        JsonNode changePwJsonBody = objectMapper.readTree(changePwJson.body());
+        assertFalse(changePwJsonBody.get("token").asText().isEmpty());
+        assertFalse(changePwJsonBody.get("expiresAt").asText().isEmpty());
     }
 
     private void assertJsonContentType(HttpResponse<String> response) {
