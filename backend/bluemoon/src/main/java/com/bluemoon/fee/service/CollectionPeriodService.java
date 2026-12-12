@@ -104,7 +104,7 @@ public class CollectionPeriodService {
 
     @Transactional
     public CollectionPeriodResponse create(CreateCollectionPeriodRequest request) {
-        validateDateRange(request.startDate(), request.endDate());
+        validateDates(request.startDate(), request.endDate(), request.paymentDueDate());
 
         CollectionPeriod period = new CollectionPeriod();
         period.setName(request.name().trim());
@@ -134,7 +134,10 @@ public class CollectionPeriodService {
 
         LocalDate newStartDate = request.startDate() != null ? request.startDate() : period.getStartDate();
         LocalDate newEndDate = request.endDate() != null ? request.endDate() : period.getEndDate();
-        validateDateRange(newStartDate, newEndDate);
+        LocalDate newPaymentDueDate = request.paymentDueDate() != null
+                ? request.paymentDueDate()
+                : period.getPaymentDueDate();
+        validateDates(newStartDate, newEndDate, newPaymentDueDate);
 
         if (request.name() != null) {
             period.setName(request.name().trim());
@@ -144,9 +147,7 @@ public class CollectionPeriodService {
         }
         period.setStartDate(newStartDate);
         period.setEndDate(newEndDate);
-        if (request.paymentDueDate() != null) {
-            period.setPaymentDueDate(request.paymentDueDate());
-        }
+        period.setPaymentDueDate(newPaymentDueDate);
 
         return toResponse(collectionPeriodRepository.save(period));
     }
@@ -209,11 +210,17 @@ public class CollectionPeriodService {
                 .toList();
     }
 
-    private static void validateDateRange(LocalDate startDate, LocalDate endDate) {
+    private static void validateDates(LocalDate startDate, LocalDate endDate, LocalDate paymentDueDate) {
         if (!endDate.isAfter(startDate)) {
             throw new BusinessRuleException(
                     "INVALID_DATE_RANGE",
                     "Ngày kết thúc phải sau ngày bắt đầu"
+            );
+        }
+        if (paymentDueDate.isBefore(endDate)) {
+            throw new BusinessRuleException(
+                    "INVALID_PAYMENT_DUE_DATE",
+                    "Hạn nộp phải bằng hoặc sau ngày kết thúc"
             );
         }
     }

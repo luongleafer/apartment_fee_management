@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -27,6 +28,7 @@ import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -131,10 +133,55 @@ class CollectionPeriodControllerTest {
         mockMvc.perform(post("/api/periods")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Due before end",
+                                  "type": "MONTHLY",
+                                  "startDate": "2026-12-01",
+                                  "endDate": "2026-12-31",
+                                  "paymentDueDate": "2026-12-30"
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_PAYMENT_DUE_DATE"));
+
+        // Boundary: paymentDueDate == endDate is allowed
+        mockMvc.perform(post("/api/periods")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Due on end date",
+                                  "type": "MONTHLY",
+                                  "startDate": "2026-12-01",
+                                  "endDate": "2026-12-31",
+                                  "paymentDueDate": "2026-12-31"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentDueDate").value("2026-12-31"));
+
+        mockMvc.perform(post("/api/periods")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors", hasSize(5)));
+    }
+
+    @Test
+    void databaseCheckConstraintEnforcesPaymentDueDateNotBeforeEndDate() {
+        CollectionPeriod invalid = new CollectionPeriod();
+        invalid.setName("DB check test");
+        invalid.setType(PeriodType.MONTHLY);
+        invalid.setStartDate(LocalDate.of(2026, 12, 1));
+        invalid.setEndDate(LocalDate.of(2026, 12, 31));
+        invalid.setPaymentDueDate(LocalDate.of(2026, 12, 30));
+        invalid.setStatus(PeriodStatus.DRAFT);
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> collectionPeriodRepository.saveAndFlush(invalid));
     }
 
     @Test
@@ -223,6 +270,39 @@ class CollectionPeriodControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(patch("/api/periods/" + draft.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "paymentDueDate": "2026-12-30"
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_PAYMENT_DUE_DATE"));
+
+        mockMvc.perform(patch("/api/periods/" + draft.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "endDate": "2027-01-16"
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_PAYMENT_DUE_DATE"));
+
+        mockMvc.perform(patch("/api/periods/" + draft.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "paymentDueDate": "2026-12-31"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentDueDate").value("2026-12-31"));
 
         mockMvc.perform(patch("/api/periods/99999")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
