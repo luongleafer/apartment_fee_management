@@ -24,20 +24,6 @@ import {
 import { getStoredUser, getToken, setStoredUser } from 'services/session';
 import { clearSession } from 'services/session';
 import { setSession } from 'services/session';
-import { parseExpiresAt } from 'services/session';
-import { isRole } from 'constants/roles';
-
-const readLoginResponse = (data) => {
-  if (!data || typeof data !== 'object') return null;
-
-  const { token, expiresAt, user } = data;
-  if (typeof token !== 'string' || token.trim().length === 0) return null;
-  if (typeof expiresAt !== 'string' || parseExpiresAt(expiresAt) === null)
-    return null;
-  if (!user || typeof user !== 'object' || !isRole(user.role)) return null;
-
-  return { token, expiresAt, user };
-};
 
 function ChangePassword() {
   const navigate = useNavigate();
@@ -111,17 +97,13 @@ function ChangePassword() {
         currentPassword: formData.currentPassword,
         newPassword: formData.newPassword,
       });
-      const session = readLoginResponse(response.data);
-      setSession({ ...session });
+      const { token, expiresAt, user } = response;
+      clearSession();
+      setSession({ token, expiresAt, user });
 
       const result = await refetch();
       const freshUser = result?.data;
-      const stored = getStoredUser();
-      if (freshUser) {
-        setStoredUser({ ...freshUser, mustChangePassword: false });
-      } else if (stored) {
-        setStoredUser({ ...stored, mustChangePassword: false });
-      }
+      setStoredUser({ ...freshUser, mustChangePassword: false });
       // A successful PUT clears the flag even if a stale /me still reports it
       // (old tokens stay valid); patch the cache before navigating so the
       // guard cannot bounce back to this screen.
