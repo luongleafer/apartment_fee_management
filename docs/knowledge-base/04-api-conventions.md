@@ -56,8 +56,9 @@ request/response; tài liệu này giữ quy tắc chung.
   | `role` | `ADMIN` \| `ACCOUNTANT` \| `STAFF` — **không** có tiền tố `ROLE_` |
   | `iat`, `exp` | thời điểm phát hành, hết hạn (giây, Unix time) |
 
-- Backend kiểm tra lại trạng thái và vai trò hiện tại của tài khoản trong CSDL ở mỗi request,
-  nên khóa tài khoản hoặc đổi quyền có hiệu lực ngay.
+- Backend kiểm tra lại trạng thái, vai trò và `password_changed_at` của tài khoản trong CSDL ở mỗi
+  request, nên khóa tài khoản, đổi quyền hoặc đổi mật khẩu (thu hồi token cũ có `iat < password_changed_at`)
+  đều có hiệu lực ngay.
 - FE lấy vai trò từ `user` trong response đăng nhập, và gọi `GET /me` khi tải lại trang.
   **Không** decode JWT để quyết định menu/route: `role` trong token có thể đã cũ.
 - Đăng nhập trả `user.mustChangePassword = true` → FE chuyển ngay sang màn đổi mật khẩu.
@@ -65,7 +66,7 @@ request/response; tài liệu này giữ quy tắc chung.
 
   | Mã | Khi nào | FE làm gì |
   |---|---|---|
-  | `401` | Thiếu token, token sai, token hết hạn, tài khoản bị khóa | Xóa token, chuyển về trang đăng nhập |
+  | `401` | Thiếu token, token sai, token hết hạn, token đã bị thu hồi do đổi mật khẩu, tài khoản bị khóa | Xóa token, chuyển về trang đăng nhập |
   | `403` + `code = PASSWORD_CHANGE_REQUIRED` | Tài khoản chưa đổi mật khẩu lần đầu / sau khi được đặt lại | Chuyển sang màn đổi mật khẩu |
   | `403` (code khác) | Đã đăng nhập nhưng vai trò không đủ quyền | Báo "Bạn không có quyền thực hiện thao tác này" |
 
@@ -120,7 +121,7 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 | 201 | — | Tạo mới thành công |
 | 204 | — | Thành công, không có body |
 | 400 | `VALIDATION_ERROR` | Dữ liệu gửi lên sai định dạng hoặc thiếu |
-| 401 | `UNAUTHORIZED` | Chưa đăng nhập, token sai hoặc hết hạn |
+| 401 | `UNAUTHORIZED` | Chưa đăng nhập, token sai, hết hạn hoặc đã bị thu hồi sau khi đổi mật khẩu |
 | 401 | `ACCOUNT_LOCKED` | Tài khoản bị khóa |
 | 401 | `BAD_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu |
 | 403 | `FORBIDDEN` | Không đủ quyền |

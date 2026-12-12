@@ -21,6 +21,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -48,14 +49,16 @@ public class SecurityConfig {
             JwtService jwtService,
             UserAccountRepository userAccountRepository,
             ApiErrorWriter apiErrorWriter,
-            CorsProperties corsProperties
+            CorsProperties corsProperties,
+            Clock clock
     ) throws Exception {
         // Created with `new`, not as beans: Boot registers every Filter bean as a container-level filter too,
         // so a bean would run once outside the security chain and once inside it.
         JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(
                 jwtService,
                 userAccountRepository,
-                apiErrorWriter
+                apiErrorWriter,
+                clock
         );
         MustChangePasswordFilter mustChangePasswordFilter = new MustChangePasswordFilter(apiErrorWriter);
 
