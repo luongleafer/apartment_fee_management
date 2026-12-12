@@ -39,7 +39,7 @@ Response mẫu:
 		"opened": 0, // số đợt đã phát hành
 		"draft": 0, // số đợt chưa phát hành
 	},
-	"fees":{ // thống kê công nợ
+	"obligations":{ // thống kê công nợ
 		"total": 0, // tổng số công nợ
 		"unpaid": 0, // số công nợ chưa trả
 		"partial": 0, // số công nợ đang được trả một phần
@@ -75,29 +75,30 @@ Response
 ]
 ```
 
-### `GET /reports/periods/{pid}/fee-types/{fid}`
+### `GET /reports/payments`
 
-Thống kê các khoản nộp của loại phí nhất định trong đợt thu nhất định
+Thống kê các khoản nộp của các hộ dân
+
+Query parameter (tùy chọn):
+- `periodId`: mã đợt thu
+- `periodType`: loại đợt thu (`monthly` hoặc `campaign`)
+- `feeTypeId`: mã loại phí
+- `feeTypeCalcMethod`: cách tính phí ([[02-architecture#Bộ tính phí (Strategy)| bộ tính phí]])
+- `paidFrom`: nộp sau thời điểm này 
+- `paidTo`: nộp trước thời điểm này
+- `householdId`: hộ dân thực hiện nộp
 
 Response
 ```json
 {
 	"totalPaidAmount": 0, // tổng lượng tiền
-	"numberOfPaidHouseholds": 0, // số hộ đã đóng
+	"numberOfPaidHouseholds": 0, // số hộ (khác nhau) đã đóng
 	"payments": [
 		{
-			"household": {
-				"apartmentCode": "...", // mã căn hộ
-				"headResidentName": "...", // tên chủ hộ
-			},
-			"paidAmount": 0, // số tiền đã nộp
-			"paidAt": "yyyy-mm-dd", // thời gian nộp
-			"method": "...", // cách thức nộp
-			"note": "...", // ghi chú nộp
-			"isCancelled": true, // khoản nộp có bị hủy không
-			"cancelReason": "...", // lý do hủy khoản nộp
+			// ...
 		} 
 	]
 }
 ```
 
+Các đối tượng trong danh sách `payments` có cấu trúc giống với response của `GET /payments/{id}`.
