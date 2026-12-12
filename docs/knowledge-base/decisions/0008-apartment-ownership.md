@@ -61,5 +61,5 @@ căn trống**.
 - `03-erd.md` và `modules/residence.md` thêm `apartment_owner`, quan hệ với `apartment` và
   `resident`, cùng API quản lý chủ sở hữu.
 - Phí theo m² phải tính theo **căn hộ** và chủ sở hữu, không theo hộ. Thay đổi phía billing ở
-  [ADR 0009](0009-billing-by-apartment.md) (đề xuất, chờ Lượng).
+  [ADR 0009](0009-billing-by-apartment.md).
 - UC05 "Quản lý căn hộ" bao gồm cả chủ sở hữu.

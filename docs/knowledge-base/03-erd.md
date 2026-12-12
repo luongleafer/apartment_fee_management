@@ -126,7 +126,7 @@ erDiagram
         bigint id PK
         varchar name
         varchar category "MANDATORY | VOLUNTARY"
-        varchar calc_method "PER_M2 | FIXED | VOLUNTARY | PER_VEHICLE | IMPORTED"
+        varchar calc_method "PER_M2 | FIXED | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã dùng trong đợt đã phát hành"
         bigint unit_price
         boolean active
     }
@@ -150,9 +150,8 @@ erDiagram
     fee_obligation {
         bigint id PK
         bigint period_id FK
-        bigint apartment_id FK "ĐỀ XUẤT (ADR 0009) - mọi công nợ thuộc một căn"
-        bigint owner_id FK "ĐỀ XUẤT - snapshot chủ sở hữu đại diện lúc phát hành, bắt buộc với PER_M2"
-        bigint household_id FK "ĐỀ XUẤT đổi thành nullable - chỉ cho phí theo hộ (PER_VEHICLE, v2)"
+        bigint apartment_id FK "MỚI (ADR 0009) - NOT NULL; mọi công nợ gắn với một căn, không chỉ định ai đóng"
+        bigint household_id FK "ĐỔI (ADR 0009) - nullable; snapshot hộ đang ở lúc phát hành, NULL nếu căn trống"
         bigint fee_type_id FK
         decimal quantity
         bigint unit_price
@@ -164,11 +163,12 @@ erDiagram
     payment {
         bigint id PK
         bigint obligation_id FK "null nếu là đóng góp tự nguyện"
-        bigint apartment_id FK "ĐỀ XUẤT (ADR 0009) - tiền nộp cho căn nào"
-        bigint household_id FK "ĐỀ XUẤT đổi thành nullable - chỉ cho đóng góp tự nguyện"
+        bigint apartment_id FK "MỚI (ADR 0009) - NOT NULL; tiền nộp cho căn nào, kể cả đóng góp tự nguyện"
+        bigint household_id FK "ĐỔI (ADR 0009) - nullable; snapshot hộ đang ở lúc nộp, NULL nếu căn trống"
         bigint period_id FK
         bigint fee_type_id FK
         bigint amount
+        varchar payer_name "MỚI (ADR 0009) - nullable; người nộp thực tế, chỉ để in phiếu thu, không ràng buộc"
         varchar method "CASH | TRANSFER"
         varchar note "ghi chú khi thu, có thể null"
         datetime paid_at
@@ -199,12 +199,11 @@ erDiagram
     fee_type ||--o{ period_fee : "dùng trong"
     collection_period ||--o{ fee_obligation : "sinh"
     apartment ||--o{ fee_obligation : "phải nộp"
-    apartment_owner |o--o{ fee_obligation : "bên phải đóng (PER_M2)"
-    household |o--o{ fee_obligation : "phải nộp (PER_VEHICLE, v2)"
+    household |o--o{ fee_obligation : "snapshot hộ đang ở"
     fee_type ||--o{ fee_obligation : "loại"
     fee_obligation |o--o{ payment : "được trả bởi"
     apartment ||--o{ payment : "nộp"
-    household |o--o{ payment : "đóng góp tự nguyện"
+    household |o--o{ payment : "snapshot hộ đang ở"
     user_account ||--o{ payment : "thu"
     household ||--o{ utility_bill : "hóa đơn"
     collection_period ||--o{ utility_bill : "kỳ"
@@ -213,8 +212,24 @@ erDiagram
 `vehicle` và `utility_bill` thuộc v2.
 
 Chú thích trong sơ đồ: **MỚI** là bảng hoặc cột mới, **ĐỔI** là cột đổi enum hoặc ý nghĩa,
-**generated** là cột MySQL tự tính, không ghi tay. **ĐỀ XUẤT** (`fee_obligation`, `payment`) là
-phần billing đang chờ Lượng xác nhận ([ADR 0009](decisions/0009-billing-by-apartment.md)).
+**generated** là cột MySQL tự tính, không ghi tay. Từ điển dữ liệu chi tiết của
+`fee_type`, `fee_obligation`, `payment` nằm ở [fee](modules/fee.md) và [billing](modules/billing.md).
+
+Theo [ADR 0009](decisions/0009-billing-by-apartment.md), **không có `paid_by`**: hệ thống không quy định ai phải đóng (chủ sở hữu,
+chủ hộ hay người nhà nộp đều được). Mọi công nợ gắn với **căn hộ**.
+`household_id` trên công nợ và thanh toán chỉ là snapshot hộ đang ở, không phải bên nhận công nợ.
+
+Trong v1:
+
+| Loại phí | `calc_method` | Phát công nợ cho | Số lượng |
+|---|---|---|---|
+| Phí dịch vụ, phí quản lý | `PER_M2` | **mọi căn**, kể cả căn trống | `area_m2` |
+| Đóng góp tự nguyện | `VOLUNTARY` | không phát công nợ | mỗi lần đóng là một `payment` không có `obligation_id` |
+
+Thống kê đóng góp đếm theo căn (`apartment_id`), kèm thông tin hộ nếu có.
+
+Các khoản thu v2 không cần thêm trường phạm vi trên `fee_type`: gửi xe đếm xe của hộ đang ở nên
+căn trống tự bị bỏ qua; điện nước nhập từ `utility_bill` của hộ rồi chép sang `fee_obligation`.
 
 ## Thay đổi ngày 2026-12-11
 
@@ -227,7 +242,8 @@ phần billing đang chờ Lượng xác nhận ([ADR 0009](decisions/0009-billi
 | `resident` | `relation_to_head` thành enum có `HEAD`, `NOT NULL`; thêm `head_of_household_id` (generated) | Chủ hộ thuộc chính hộ của mình, tối đa một chủ hộ (ADR 0006) |
 | `resident` | Tách `status` cũ thành `residence_type` + `status`; bỏ `TEMPORARILY_ABSENT` | Không mất loại cư trú khi rời đi; tạm vắng tính từ `temp_absence` (ADR 0007) |
 | `residence_change` | Thêm `TRANSFER`, `HEAD_CHANGE`; thêm `household_id`, `from_household_id`, `previous_head_id`, `relation_to_head`, `created_at` | Lịch sử chuyển hộ và đổi chủ hộ (ADR 0007) |
-| `fee_obligation`, `payment` | **Đề xuất**: thêm `apartment_id`, `owner_id`; `household_id` thành nullable | Công nợ phí theo m² thuộc căn và chủ sở hữu (ADR 0009, chờ Lượng) |
+| `fee_type` | Khoá `calc_method` khi đã dùng trong đợt đã phát hành | Tránh đổi cách tính của loại phí đã sinh công nợ (ADR 0009) |
+| `fee_obligation`, `payment` | Thêm `apartment_id` NOT NULL; `household_id` thành snapshot nullable; `payment` thêm `payer_name` | Mọi công nợ gắn với căn, không chỉ định ai đóng (không có `paid_by`); căn trống vẫn có công nợ (ADR 0009) |
 
 ## Từ điển dữ liệu
 

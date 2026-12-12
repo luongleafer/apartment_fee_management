@@ -72,7 +72,7 @@ và nhân khẩu là dữ liệu do Ban quản trị quản lý (xem
 | 1 | Vai trò trong Ban quản trị | 3 vai trò `ADMIN` / `ACCOUNTANT` / `STAFF`, ma trận ở [identity.md](modules/identity.md#ma-trận-phân-quyền) | FE đồng ý; chờ Lượng xác nhận phần fee/billing |
 | 2 | Phiếu thu, thông báo thu tiền in ở đâu | FE in từ trình duyệt, không sinh PDF ở backend. BE trả JSON; file Excel vẫn do BE xuất | **Đã chốt** |
 | 3 | Đơn giá thay đổi giữa kỳ | Áp dụng từ đợt thu sau; công nợ đã sinh giữ nguyên (snapshot) | Chờ chốt |
-| 4 | Hộ chuyển đi giữa tháng | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ. Nếu chốt mục 6 thì chỉ còn áp dụng cho phí theo hộ: phí theo m² không dừng khi hộ chuyển đi | Chờ chốt |
+| 4 | Hộ chuyển đi giữa tháng | Vẫn thu trọn tháng đó; từ đợt sau không sinh công nợ. Theo mục 6, chỉ còn áp dụng cho phí theo hộ (v2): phí theo m² không dừng khi hộ chuyển đi | Chờ chốt |
 | 5 | Ai đóng phí dịch vụ, phí quản lý | Chủ sở hữu, kể cả khi căn trống. Quản lý chủ sở hữu bằng `apartment_owner` ([ADR 0008](decisions/0008-apartment-ownership.md)) | **Đã chốt** (Sơn) |
-| 6 | Công nợ gắn với hộ hay căn hộ | Phí theo m² gắn với căn hộ + snapshot chủ sở hữu; đóng góp và phí gửi xe gắn với hộ ([ADR 0009](decisions/0009-billing-by-apartment.md)) | Chờ Lượng xác nhận |
+| 6 | Công nợ gắn với hộ hay căn hộ | Mọi công nợ và thanh toán gắn với căn hộ, `household_id` chỉ là snapshot hộ đang ở; không quy định ai phải đóng; thống kê đóng góp theo căn ([ADR 0009](decisions/0009-billing-by-apartment.md)) | **Đã chốt** (Sơn, Lượng) |
 | 7 | Mô hình chủ hộ và lịch sử nhân khẩu | Chủ hộ là `relation_to_head = HEAD`, mỗi người một hộ; log chuyển hộ, đổi chủ hộ ([ADR 0006](decisions/0006-head-of-household-as-resident-relation.md), [ADR 0007](decisions/0007-residence-state-and-history.md)) | **Đã chốt** (Sơn) |

@@ -18,8 +18,9 @@
 - Cung cấp dữ liệu hộ cho `billing` qua `HouseholdQueryService`
   ([02-architecture.md](../02-architecture.md#điểm-nối-giữa-residence-và-billing)) — đã có interface
   `HouseholdQueryService` và `BillingHouseholdDTO` ở `residence/api/`, chưa có implementation.
-  Đề xuất thêm truy vấn theo căn hộ và chủ sở hữu cho phí theo m²
-  ([ADR 0009](../decisions/0009-billing-by-apartment.md), chờ Lượng).
+  Theo [ADR 0009](../decisions/0009-billing-by-apartment.md), v1 thay bằng truy vấn theo căn
+  `getApartmentsForBilling()` trả `BillingApartmentDTO(apartmentId, apartmentCode, areaM2,
+  activeHouseholdId)`; làm cùng implementation ở nhánh residence.
 
 ## Dữ liệu
 
@@ -268,8 +269,8 @@ kiểm tra khi thêm, vi phạm trả `409 CONFLICT`.
 9. Mỗi căn có ít nhất một chủ sở hữu đang hiệu lực và **đúng một** đại diện (`is_primary`).
    Sang tên: đóng `to_date` của chủ cũ, thêm dòng chủ mới.
 10. Phí theo m² do **chủ sở hữu** đóng, kể cả khi căn trống
-    ([ADR 0008](../decisions/0008-apartment-ownership.md)). Công nợ theo căn hộ: đề xuất ở
-    [ADR 0009](../decisions/0009-billing-by-apartment.md), chờ Lượng.
+    ([ADR 0008](../decisions/0008-apartment-ownership.md)). Công nợ và thanh toán gắn với căn hộ,
+    không quy định ai nộp ([ADR 0009](../decisions/0009-billing-by-apartment.md)).
 11. Không xóa căn hộ, hộ, nhân khẩu hoặc chủ sở hữu đã có lịch sử (công nợ, biến đổi nhân
     khẩu).
 
@@ -316,8 +317,6 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 
 - Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?).
 - Mẫu xuất thông tin cho cơ quan chức năng gồm những cột nào.
-- Công nợ phí theo m² gắn với căn hộ và chủ sở hữu ([ADR 0009](../decisions/0009-billing-by-apartment.md)),
-  chờ Lượng xác nhận. Kéo theo đổi `HouseholdQueryService` (thêm `BillingApartmentDTO`).
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.
 - Để sau v1: log `RELATION_CHANGE` (lịch sử quan hệ khi đổi chủ hộ), log `RESIDENCE_TYPE_CHANGE`
