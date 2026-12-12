@@ -127,7 +127,8 @@ class FeeTypeControllerTest {
                                 }
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("FEE_TYPE_EXISTS"));
+                .andExpect(jsonPath("$.code").value("FEE_TYPE_EXISTS"))
+                .andExpect(jsonPath("$.message").value("Tên loại phí đã tồn tại"));
     }
 
     @Test
@@ -135,7 +136,8 @@ class FeeTypeControllerTest {
         mockMvc.perform(get("/api/fee-types/99999")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí"));
     }
 
     @Test
@@ -242,7 +244,23 @@ class FeeTypeControllerTest {
                                 }
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("FEE_TYPE_EXISTS"));
+                .andExpect(jsonPath("$.code").value("FEE_TYPE_EXISTS"))
+                .andExpect(jsonPath("$.message").value("Tên loại phí đã tồn tại"));
+
+        // Non-existent fee type returns 404
+        mockMvc.perform(put("/api/fee-types/99999")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Không tồn tại",
+                                  "unitPrice": 7000,
+                                  "calcMethod": "PER_M2"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí"));
     }
 
     @Test

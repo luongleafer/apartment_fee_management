@@ -155,12 +155,12 @@ public class CollectionPeriodService {
     @Transactional
     public List<PeriodFeeResponse> addFees(Long periodId, AddPeriodFeesRequest request) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu phí với mã " + periodId));
 
         if (period.getStatus() != PeriodStatus.DRAFT) {
             throw new ConflictException(
-                    "PERIOD_NOT_EDITABLE",
-                    "Chỉ có thể chỉnh sửa danh sách phí khi đợt thu ở trạng thái nháp"
+                    "PERIOD_PUBLISHED",
+                    "Không thể chỉnh sửa đợt thu phí đã phát hành hoặc đã đóng"
             );
         }
 
@@ -174,7 +174,7 @@ public class CollectionPeriodService {
 
         for (Long feeTypeId : requestedByFeeTypeId.keySet()) {
             if (!feeTypesById.containsKey(feeTypeId)) {
-                throw new NotFoundException("Không tìm thấy loại phí với mã: " + feeTypeId);
+                throw new NotFoundException("Không tìm thấy loại phí với mã " + feeTypeId);
             }
         }
 
@@ -192,7 +192,7 @@ public class CollectionPeriodService {
             if (!feeType.isActive()) {
                 throw new BusinessRuleException(
                         "INACTIVE_FEE_TYPE",
-                        "Không thể thêm loại phí đã ngừng hoạt động: " + feeType.getName()
+                        "Không thể thêm loại phí với mã " + feeTypeId + " do đã ngừng thu"
                 );
             }
             long effectivePrice = entry.getValue().overrideUnitPrice() != null
@@ -214,13 +214,13 @@ public class CollectionPeriodService {
         if (!endDate.isAfter(startDate)) {
             throw new BusinessRuleException(
                     "INVALID_DATE_RANGE",
-                    "Ngày kết thúc phải sau ngày bắt đầu"
+                    "Ngày kết thúc đợt thu phải sau ngày bắt đầu đợt thu"
             );
         }
         if (paymentDueDate.isBefore(endDate)) {
             throw new BusinessRuleException(
-                    "INVALID_PAYMENT_DUE_DATE",
-                    "Hạn nộp phải bằng hoặc sau ngày kết thúc"
+                    "INVALID_DUE_DATE",
+                    "Hạn nộp phí phải ở sau hoặc trùng với ngày kết thúc đợt thu"
             );
         }
     }
