@@ -30,6 +30,7 @@ Không có tự đăng ký ([ADR 0002](../decisions/0002-admin-provisions-accoun
 | `created_by` | BIGINT | FK → `user_account.id`, NULL | ADMIN tạo tài khoản này |
 | `created_at` | DATETIME | NOT NULL | |
 | `last_login_at` | DATETIME | NULL | |
+| `password_changed_at` | DATETIME | NULL | Thời điểm đổi/đặt lại mật khẩu gần nhất (giờ Việt Nam, theo giây nguyên); token có `iat < password_changed_at` bị từ chối |
 
 ## Ma trận phân quyền
 
@@ -70,14 +71,14 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
    kế tiếp.
 8. Khởi tạo: lần chạy đầu, nếu chưa có ADMIN nào, tạo tài khoản `admin` với mật khẩu lấy từ
    biến môi trường `ADMIN_INIT_PASSWORD`, `mustChangePassword = true`.
-
-### Vấn đề đã biết
-
-- **Đổi mật khẩu chưa thu hồi token cũ** ([#6](https://github.com/luongleafer/apartment_fee_management/issues/6)).
-  Token cấp trước khi đổi mật khẩu (`PUT /me/password`) hoặc trước khi admin đặt lại mật khẩu vẫn
-  dùng được tới khi hết `exp` (8 giờ). Ví dụ: ai đó đăng nhập bằng `ADMIN_INIT_PASSWORD` bị lộ,
-  admin thật đổi mật khẩu xong thì token kia vẫn có toàn quyền ADMIN. Sẽ sửa trong
-  `feature/be-identity`; **phải sửa trước khi deploy thật**.
+9. Thu hồi token khi đổi mật khẩu: khi `password_changed_at` khác `NULL`, mọi JWT có `iat < password_changed_at`
+   (so sánh chặt theo giây nguyên, quy đổi theo múi giờ của bean `Clock`) đều bị `JwtAuthenticationFilter` từ chối
+   với `401 UNAUTHORIZED` (`"Phiên đăng nhập không hợp lệ hoặc đã hết hạn"`). Token mới cấp trong cùng thao tác đổi
+   mật khẩu có `iat == password_changed_at` nên vẫn hợp lệ. Giới hạn đã biết: token cũ được phát hành trong đúng
+   cùng một giây với thời điểm đổi mật khẩu sẽ không bị thu hồi ngay.
+10. Một đường ghi duy nhất cho mật khẩu: mọi thao tác đổi/đặt lại mật khẩu (`PUT /me/password` và sau này là
+    `POST /admin/users/{id}/reset-password`) đều phải đi qua `UserAccount#changePassword(newHash, changedAt)` để
+    cập nhật đồng thời `password_hash` và `password_changed_at`.
 
 ## API
 
@@ -145,12 +146,32 @@ Response `GET` (và body `PUT`, bỏ các trường chỉ đọc):
 
 ### `PUT /me/password`
 
+Request:
+
 ```json
 { "currentPassword": "••••••••", "newPassword": "••••••••" }
 ```
 
-`204`. Lỗi: `422 WRONG_CURRENT_PASSWORD` (kể cả khi `currentPassword` dài quá 72 byte UTF-8), `422 PASSWORD_UNCHANGED` (mật khẩu mới trùng mật khẩu hiện tại; nếu không chặn, tài khoản bị bắt đổi mật khẩu có thể "đổi" sang chính mật khẩu khởi tạo để bỏ qua bước này), `400 VALIDATION_ERROR` (mật khẩu mới yếu hoặc dài quá 72 byte UTF-8).
-Người dùng lấy từ JWT — request **không** gửi `userId`.
+Response `200` (cùng dạng `LoginResponse` như `POST /auth/login`):
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "expiresAt": "2026-12-08T17:30:00",
+  "user": {
+    "id": 3,
+    "username": "ketoan01",
+    "fullName": "Nguyễn Văn A",
+    "role": "ACCOUNTANT",
+    "mustChangePassword": false
+  }
+}
+```
+
+- Thành công: cập nhật `password_changed_at`, đặt `mustChangePassword = false`, và trả token mới cấp cùng thời điểm đó. Các token cấp trước thời điểm đổi mật khẩu sẽ bị từ chối với `401 UNAUTHORIZED`.
+- Thất bại (`422 WRONG_CURRENT_PASSWORD` kể cả khi `currentPassword` dài quá 72 byte UTF-8, `422 PASSWORD_UNCHANGED` khi mật khẩu mới trùng mật khẩu hiện tại, hoặc `400 VALIDATION_ERROR` khi mật khẩu mới yếu/dài quá 72 byte UTF-8): không thay đổi `password_changed_at`, token đang dùng không bị thu hồi.
+- Người dùng lấy từ JWT — request **không** gửi `userId`.
+- **Lưu ý cho FE:** sau khi `PUT /me/password` trả `200`, phải lưu ngay `token` mới từ response vào storage; nếu tiếp tục gửi token cũ ở request sau sẽ nhận `401 UNAUTHORIZED`.
 
 ### `GET /admin/users`
 
@@ -204,7 +225,7 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
 { "temporaryPassword": "••••••••" }
 ```
 
-`204`. Đặt `mustChangePassword = true`.
+`204`. Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi toàn bộ token cũ của tài khoản đó.
 
 ## Luồng đăng nhập
 
