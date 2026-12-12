@@ -25,6 +25,9 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
 
@@ -312,6 +315,87 @@ class SecurityPipelineTest {
         userAccountRepository.deleteAll();
 
         expectInvalidSession(token);
+    }
+
+    @Test
+    void tokenWorksWhenPasswordChangedAtIsNull() throws Exception {
+        UserAccount user = testUsers.create("pw_null", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(user);
+
+        mockMvc.perform(get("/api/test/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("pw_null"));
+    }
+
+    @Test
+    void tokenIssuedBeforePasswordChangedAtReturns401() throws Exception {
+        UserAccount user = testUsers.create("pw_revoked", Role.STAFF, AccountStatus.ACTIVE, false);
+        Instant changeInstant = clock.instant().truncatedTo(ChronoUnit.SECONDS).minusSeconds(60);
+        user.setPasswordChangedAt(LocalDateTime.ofInstant(changeInstant, clock.getZone()));
+        userAccountRepository.save(user);
+
+        JwtService beforeChangeJwt = new JwtService(
+                jwtProperties,
+                Clock.fixed(changeInstant.minusSeconds(1), clock.getZone())
+        );
+        String staleToken = beforeChangeJwt.issue(user).token();
+
+        expectInvalidSession(staleToken);
+    }
+
+    @Test
+    void tokenIssuedAtExactPasswordChangedAtIsAccepted() throws Exception {
+        UserAccount user = testUsers.create("pw_same_sec", Role.STAFF, AccountStatus.ACTIVE, false);
+        Instant changeInstant = clock.instant().truncatedTo(ChronoUnit.SECONDS).minusSeconds(60);
+        user.setPasswordChangedAt(LocalDateTime.ofInstant(changeInstant, clock.getZone()));
+        userAccountRepository.save(user);
+
+        JwtService atChangeJwt = new JwtService(
+                jwtProperties,
+                Clock.fixed(changeInstant, clock.getZone())
+        );
+        String tokenAtChange = atChangeJwt.issue(user).token();
+
+        mockMvc.perform(get("/api/test/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAtChange))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("pw_same_sec"));
+    }
+
+    @Test
+    void tokenIssuedAfterPasswordChangedAtIsAccepted() throws Exception {
+        UserAccount user = testUsers.create("pw_after", Role.STAFF, AccountStatus.ACTIVE, false);
+        Instant changeInstant = clock.instant().truncatedTo(ChronoUnit.SECONDS).minusSeconds(60);
+        user.setPasswordChangedAt(LocalDateTime.ofInstant(changeInstant, clock.getZone()));
+        userAccountRepository.save(user);
+
+        JwtService afterChangeJwt = new JwtService(
+                jwtProperties,
+                Clock.fixed(changeInstant.plusSeconds(1), clock.getZone())
+        );
+        String freshToken = afterChangeJwt.issue(user).token();
+
+        mockMvc.perform(get("/api/test/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + freshToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("pw_after"));
+    }
+
+    @Test
+    void revokedTokenOnLockedAccountReturns401() throws Exception {
+        UserAccount user = testUsers.create("pw_locked", Role.STAFF, AccountStatus.LOCKED, false);
+        Instant changeInstant = clock.instant().truncatedTo(ChronoUnit.SECONDS).minusSeconds(60);
+        user.setPasswordChangedAt(LocalDateTime.ofInstant(changeInstant, clock.getZone()));
+        userAccountRepository.save(user);
+
+        JwtService beforeChangeJwt = new JwtService(
+                jwtProperties,
+                Clock.fixed(changeInstant.minusSeconds(1), clock.getZone())
+        );
+        String staleToken = beforeChangeJwt.issue(user).token();
+
+        expectInvalidSession(staleToken);
     }
 
     @Test

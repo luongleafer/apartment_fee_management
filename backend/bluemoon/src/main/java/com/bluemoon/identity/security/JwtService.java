@@ -16,14 +16,16 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Issues and verifies the access token. Claims: {@code sub} = username, {@code uid} = account id,
  * {@code role}, {@code iat}, {@code exp}; signed with HS256.
- * <p>Verification only answers "which account is this": {@link #parseUserId(String)} returns empty for a bad
- * signature, another algorithm, an expired token or a malformed {@code uid}. Role and status are not trusted from
- * the token; {@code JwtAuthenticationFilter} reads them from the database. Time comes from the {@code Clock} bean.
+ * <p>Verification only answers "which account is this and when was the token issued": {@link #parseClaims(String)}
+ * (and {@link #parseUserId(String)}) return empty for a bad signature, another algorithm, an expired token,
+ * a missing {@code iat}, or a malformed {@code uid}. Role, status and password-change revocation are checked
+ * against the database in {@code JwtAuthenticationFilter}. Time comes from the {@code Clock} bean.
  */
 @Service
 public class JwtService {
@@ -51,14 +53,19 @@ public class JwtService {
     }
 
     public IssuedToken issue(UserAccount account) {
-        Instant issuedAt = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-        Instant expiresAtInstant = issuedAt.plus(expiration);
+        return issue(account, clock.instant());
+    }
+
+    public IssuedToken issue(UserAccount account, Instant issuedAt) {
+        Instant truncatedIssuedAt = Objects.requireNonNull(issuedAt, "issuedAt must not be null")
+                .truncatedTo(ChronoUnit.SECONDS);
+        Instant expiresAtInstant = truncatedIssuedAt.plus(expiration);
 
         String token = Jwts.builder()
                 .subject(account.getUsername())
                 .claim("uid", account.getId())
                 .claim("role", account.getRole().name())
-                .issuedAt(Date.from(issuedAt))
+                .issuedAt(Date.from(truncatedIssuedAt))
                 .expiration(Date.from(expiresAtInstant))
                 .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
@@ -68,7 +75,7 @@ public class JwtService {
         return new IssuedToken(token, expiresAt);
     }
 
-    public Optional<Long> parseUserId(String token) {
+    public Optional<TokenClaims> parseClaims(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
@@ -81,16 +88,28 @@ public class JwtService {
             if (!"HS256".equals(jws.getHeader().getAlgorithm())) {
                 return Optional.empty();
             }
-            Object rawUid = jws.getPayload().get("uid");
-            if (rawUid instanceof Integer i) {
-                return i > 0 ? Optional.of(i.longValue()) : Optional.empty();
+            Claims payload = jws.getPayload();
+            Date rawIssuedAt = payload.getIssuedAt();
+            if (rawIssuedAt == null) {
+                return Optional.empty();
             }
-            if (rawUid instanceof Long l) {
-                return l > 0L ? Optional.of(l) : Optional.empty();
+            Object rawUid = payload.get("uid");
+            Long userId = null;
+            if (rawUid instanceof Integer i && i > 0) {
+                userId = i.longValue();
+            } else if (rawUid instanceof Long l && l > 0L) {
+                userId = l;
             }
-            return Optional.empty();
+            if (userId == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new TokenClaims(userId, rawIssuedAt.toInstant().truncatedTo(ChronoUnit.SECONDS)));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }
+    }
+
+    public Optional<Long> parseUserId(String token) {
+        return parseClaims(token).map(TokenClaims::userId);
     }
 }
