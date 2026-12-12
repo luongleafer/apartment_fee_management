@@ -169,7 +169,7 @@ Response `200` (cùng dạng `LoginResponse` như `POST /auth/login`):
 ```
 
 - Thành công: cập nhật `password_changed_at`, đặt `mustChangePassword = false`, và trả token mới cấp cùng thời điểm đó. Các token cấp trước thời điểm đổi mật khẩu sẽ bị từ chối với `401 UNAUTHORIZED`.
-- Thất bại (`422 WRONG_CURRENT_PASSWORD` kể cả khi `currentPassword` dài quá 72 byte UTF-8, `422 PASSWORD_UNCHANGED` khi mật khẩu mới trùng mật khẩu hiện tại, hoặc `400 VALIDATION_ERROR` khi mật khẩu mới yếu/dài quá 72 byte UTF-8): không thay đổi `password_changed_at`, token đang dùng không bị thu hồi.
+- Thất bại (`422 WRONG_CURRENT_PASSWORD` kể cả khi `currentPassword` dài quá 72 byte UTF-8; `422 PASSWORD_UNCHANGED` khi mật khẩu mới trùng mật khẩu hiện tại — nếu không chặn, tài khoản bị bắt đổi mật khẩu có thể "đổi" sang chính mật khẩu khởi tạo để bỏ qua bước này; hoặc `400 VALIDATION_ERROR` khi mật khẩu mới yếu/dài quá 72 byte UTF-8): không thay đổi `password_changed_at`, token đang dùng không bị thu hồi.
 - Người dùng lấy từ JWT — request **không** gửi `userId`.
 - **Lưu ý cho FE:** sau khi `PUT /me/password` trả `200`, phải lưu ngay `token` mới từ response vào storage; nếu tiếp tục gửi token cũ ở request sau sẽ nhận `401 UNAUTHORIZED`.
 
