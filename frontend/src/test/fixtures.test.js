@@ -119,7 +119,18 @@ describe('fixture contract', () => {
 
   it('contains dummy credentials only', () => {
     expect(identity.loginRequest.password).toMatch(/^dummy/);
-    expect(identity.createAccountRequest.temporaryPassword).toMatch(/^dummy/);
     expect(identity.changePasswordRequest.currentPassword).toMatch(/^dummy/);
+  });
+
+  it('carries temporaryPassword only in create/reset responses, never in requests or GET shapes', () => {
+    expect(identity.createAccountRequest).not.toHaveProperty('temporaryPassword');
+    expect(identity.createdAccountResponse.temporaryPassword).toMatch(/^dummy/);
+    expect(identity.resetPasswordResponse).toEqual({
+      temporaryPassword: expect.stringMatching(/^dummy/),
+    });
+    expect(identity.account).not.toHaveProperty('temporaryPassword');
+    expect(identity.adminAccount).not.toHaveProperty('temporaryPassword');
+    expect(identity.meResponse).not.toHaveProperty('temporaryPassword');
+    expect(identity.resetPasswordRequest).toBeUndefined();
   });
 });

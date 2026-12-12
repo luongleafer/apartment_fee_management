@@ -4,6 +4,11 @@
 // 2026-12-09. Every payload here is copied from the documented examples; when
 // the contract changes, change the doc and this fixture in the same PR.
 //
+// The createdAccountResponse and resetPasswordResponse shapes (one-time
+// temporaryPassword in the response only) follow frontend/CONTRACT_CHANGE.md
+// (2026-12-13); docs/knowledge-base/modules/identity.md is intentionally not
+// updated here.
+//
 // Passwords are dummy values, never real credentials.
 
 export const loginRequest = {
@@ -72,7 +77,11 @@ export const createAccountRequest = {
   email: 'a@example.com',
   phone: '0912345678',
   role: 'ACCOUNTANT',
-  temporaryPassword: 'dummy-password',
+};
+
+export const createdAccountResponse = {
+  ...account,
+  temporaryPassword: 'dummy-temp-create',
 };
 
 export const updateAccountRequest = {
@@ -83,7 +92,7 @@ export const updateAccountRequest = {
 
 export const changeRoleRequest = { role: 'STAFF' };
 export const changeStatusRequest = { status: 'LOCKED' };
-export const resetPasswordRequest = { temporaryPassword: 'dummy-password' };
+export const resetPasswordResponse = { temporaryPassword: 'dummy-temp-reset' };
 
 export const changePasswordRequest = {
   currentPassword: 'dummy-password',

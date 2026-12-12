@@ -73,6 +73,15 @@ function seedSession(user = adminMe) {
   getMe.mockResolvedValue(user);
 }
 
+function mockClipboard() {
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText },
+    configurable: true,
+  });
+  return writeText;
+}
+
 async function renderScreen(content, overrides) {
   listAdminUsers.mockResolvedValue(pageOf(content, overrides));
   renderWithProviders(<Settings />);
@@ -92,9 +101,6 @@ function fillCreateForm() {
   fireEvent.change(screen.getByLabelText(/Phone/), {
     target: { value: '0911111111' },
   });
-  fireEvent.change(screen.getByLabelText(/Temporary Password/), {
-    target: { value: 'newpass123' },
-  });
   fireEvent.change(screen.getByLabelText(/Role/), {
     target: { value: 'STAFF' },
   });
@@ -105,11 +111,11 @@ describe('Account administration screen (contract-mocked)', () => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => {});
     seedSession();
-    createAdminUser.mockResolvedValue(identity.account);
+    createAdminUser.mockResolvedValue(identity.createdAccountResponse);
     updateAdminUser.mockResolvedValue(identity.account);
     changeAdminUserRole.mockResolvedValue(identity.account);
     changeAdminUserStatus.mockResolvedValue(identity.account);
-    resetAdminUserPassword.mockResolvedValue(undefined);
+    resetAdminUserPassword.mockResolvedValue(identity.resetPasswordResponse);
     getAdminUser.mockResolvedValue(identity.account);
   });
 
@@ -160,9 +166,10 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(screen.queryByLabelText(/select/i)).not.toBeInTheDocument();
   });
 
-  it('creates with exactly {username,fullName,email,phone,role,temporaryPassword}', async () => {
+  it('creates with exactly {username,fullName,email,phone,role} and reveals the one-time temporary password', async () => {
     await renderScreen([identity.account]);
     fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    expect(screen.queryByLabelText(/Temporary Password/)).not.toBeInTheDocument();
     fillCreateForm();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -173,8 +180,54 @@ describe('Account administration screen (contract-mocked)', () => {
       email: 'new@example.com',
       phone: '0911111111',
       role: 'STAFF',
-      temporaryPassword: 'newpass123',
     });
+    expect(createAdminUser.mock.calls[0][0]).not.toHaveProperty('temporaryPassword');
+
+    // Reveal box: password shown once, copy button, warning, stays open until Done.
+    expect(
+      await screen.findByText(identity.createdAccountResponse.temporaryPassword),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/shown only once/)).toBeInTheDocument();
+    const writeText = mockClipboard();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        identity.createdAccountResponse.temporaryPassword,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText(identity.createdAccountResponse.temporaryPassword),
+      ).not.toBeInTheDocument(),
+    );
+
+    // Reopening the create modal must not flash the old temporary password.
+    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    expect(screen.getByLabelText(/Username/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(identity.createdAccountResponse.temporaryPassword),
+    ).not.toBeInTheDocument();
+  });
+
+  it('create without a returned temporaryPassword shows a notice instead of closing silently', async () => {
+    createAdminUser.mockResolvedValue(identity.account);
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fillCreateForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/did not return a temporary password/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/did not return a temporary password/),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('creates without email, sending email:null', async () => {
@@ -191,7 +244,6 @@ describe('Account administration screen (contract-mocked)', () => {
       email: null,
       phone: '0911111111',
       role: 'STAFF',
-      temporaryPassword: 'newpass123',
     });
   });
 
@@ -316,29 +368,70 @@ describe('Account administration screen (contract-mocked)', () => {
     );
   });
 
-  it('resets password, blocking weak passwords client-side', async () => {
+  it('resets password with no input/body and reveals the returned temporary password', async () => {
     await renderScreen([identity.account]);
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Reset password' })[0],
     );
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
-    const input = await screen.findByLabelText(/Temporary Password/);
-    fireEvent.change(input, { target: { value: 'abc1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
     expect(
-      await screen.findByText(/at least 8 characters/),
+      screen.getByText(/existing sessions and tokens are revoked/),
     ).toBeInTheDocument();
-    expect(resetAdminUserPassword).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/Temporary Password/)).not.toBeInTheDocument();
 
-    fireEvent.change(input, { target: { value: 'newpass123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
+    fireEvent.click(resetSubmits[resetSubmits.length - 1]);
     await waitFor(() =>
       expect(resetAdminUserPassword).toHaveBeenCalledTimes(1),
     );
-    expect(resetAdminUserPassword).toHaveBeenCalledWith(3, {
-      temporaryPassword: 'newpass123',
-    });
+    expect(resetAdminUserPassword).toHaveBeenCalledWith(3);
+    expect(resetAdminUserPassword.mock.calls[0]).toHaveLength(1);
+
+    expect(
+      await screen.findByText(identity.resetPasswordResponse.temporaryPassword),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/shown only once/)).toBeInTheDocument();
+    const writeText = mockClipboard();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        identity.resetPasswordResponse.temporaryPassword,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText(identity.resetPasswordResponse.temporaryPassword),
+      ).not.toBeInTheDocument(),
+    );
+
+    // Reopening the reset modal must not flash the old temporary password.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(identity.resetPasswordResponse.temporaryPassword),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reset without a returned temporaryPassword shows a notice instead of closing silently', async () => {
+    resetAdminUserPassword.mockResolvedValue({});
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
+    const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
+    fireEvent.click(resetSubmits[resetSubmits.length - 1]);
+
+    expect(
+      await screen.findByText(/did not return a temporary password/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/did not return a temporary password/),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('disables lock/demote for the current user row (identity by id)', async () => {

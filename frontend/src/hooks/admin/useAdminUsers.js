@@ -41,8 +41,7 @@ export function useUserMutations() {
       onSuccess: invalidate,
     }),
     resetPassword: useMutation({
-      mutationFn: ({ id, temporaryPassword, payload }) =>
-        resetAdminUserPassword(id, payload ?? { temporaryPassword }),
+      mutationFn: ({ id }) => resetAdminUserPassword(id),
       onSuccess: invalidate,
     }),
   };

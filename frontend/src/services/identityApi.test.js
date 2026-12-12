@@ -116,13 +116,16 @@ describe('identityApi account administration', () => {
     expect(api.get).toHaveBeenCalledWith('/admin/users/3');
   });
 
-  it('createAdminUser sends exactly the create whitelist to POST /admin/users', async () => {
-    api.post.mockResolvedValue({ data: identity.account, status: 201 });
+  it('createAdminUser sends exactly the five-field whitelist (dropping stray temporaryPassword) and returns the 201 body', async () => {
+    api.post.mockResolvedValue({ data: identity.createdAccountResponse, status: 201 });
 
-    await createAdminUser({ ...identity.createAccountRequest, id: 9, status: 'ACTIVE' });
+    await expect(
+      createAdminUser({ ...identity.createAccountRequest, id: 9, status: 'ACTIVE', temporaryPassword: 'stray' }),
+    ).resolves.toEqual(identity.createdAccountResponse);
 
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(api.post).toHaveBeenCalledWith('/admin/users', identity.createAccountRequest);
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('temporaryPassword');
   });
 
   it('updateAdminUser sends exactly {fullName,email,phone} to PUT /admin/users/{id}', async () => {
@@ -153,18 +156,16 @@ describe('identityApi account administration', () => {
     expect(api.put).toHaveBeenLastCalledWith('/admin/users/3/status', { status: 'ACTIVE' });
   });
 
-  it('resetAdminUserPassword posts {temporaryPassword} and resolves undefined on 204', async () => {
-    api.post.mockResolvedValue({ data: undefined, status: 204 });
+  it('resetAdminUserPassword posts with no body and resolves {temporaryPassword} on 200', async () => {
+    api.post.mockResolvedValue({ data: identity.resetPasswordResponse, status: 200 });
 
-    await expect(
-      resetAdminUserPassword(3, { temporaryPassword: 'dummy-password', role: 'ADMIN' }),
-    ).resolves.toBeUndefined();
-    await expect(resetAdminUserPassword(3, 'dummy-password')).resolves.toBeUndefined();
+    await expect(resetAdminUserPassword(3)).resolves.toEqual(
+      identity.resetPasswordResponse,
+    );
 
-    expect(api.post).toHaveBeenCalledWith('/admin/users/3/reset-password', {
-      temporaryPassword: 'dummy-password',
-    });
-    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/admin/users/3/reset-password');
+    expect(api.post.mock.calls[0]).toHaveLength(1);
   });
 });
 

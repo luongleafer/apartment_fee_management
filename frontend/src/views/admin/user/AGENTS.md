@@ -29,10 +29,11 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   (`ResetPasswordModal`) modals, lock/unlock via `ConfirmModal`, errors via
   `parseApiError` (`fieldErrors` per field, server message otherwise).
 - `UserModal.js` — create sends exactly
-  `{username,fullName,email,phone,role,temporaryPassword}`; edit profile
-  sends exactly `{fullName,email,phone}`; view is read-only detail.
-  Email is optional (empty sends `null`); password fields use
-  `validateNewPassword`.
+  `{username,fullName,email,phone,role}` (server generates a one-time
+  temporary password, returned in the 201 response and revealed once);
+  edit profile sends exactly `{fullName,email,phone}`; view is read-only
+  detail; reset-password sends no body and reveals the 200 response's
+  one-time temporary password. Email is optional (empty sends `null`).
 - `FilterModal.js` — keyword/role/status filters for the server query.
 - `ColumnsData.js` — account columns (username, fullName, email, phone,
   role, status, lastLoginAt, createdAt).

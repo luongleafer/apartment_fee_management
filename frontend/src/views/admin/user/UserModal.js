@@ -1,11 +1,10 @@
-import { Box, Flex, Text, useColorModeValue } from '@chakra-ui/react';
+import { Box, Flex, Text, useClipboard, useColorModeValue } from '@chakra-ui/react';
 import * as React from 'react';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
 import FormErrors from 'components/errors/FormErrors';
-import { validateNewPassword } from 'services/identityApi';
 import { ROLE_VALUES } from 'constants/roles';
 import { formatDateTime, formatEnumLabel } from 'utils/formatters';
 
@@ -15,18 +14,93 @@ const emptyCreate = {
   email: '',
   phone: '',
   role: 'STAFF',
-  temporaryPassword: '',
 };
+
+function isFormError(result) {
+  return (
+    result &&
+    typeof result === 'object' &&
+    ('fieldErrors' in result || 'message' in result)
+  );
+}
+
+function TemporaryPasswordReveal({ temporaryPassword, missingNotice, onDone }) {
+  const { hasCopied, onCopy } = useClipboard(temporaryPassword || '');
+  const [copied, setCopied] = React.useState(false);
+  const boxBg = useColorModeValue('gray.50', 'gray.700');
+
+  React.useEffect(() => {
+    if (!copied) return undefined;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = async () => {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(temporaryPassword);
+        setCopied(true);
+        return;
+      } catch {
+        onCopy();
+        return;
+      }
+    }
+    onCopy();
+  };
+  if (!temporaryPassword) {
+    return (
+      <Flex direction="column" gap="12px">
+        <Text fontSize="sm">{missingNotice}</Text>
+        <Flex gap="8px" flexWrap="wrap">
+          <ActionButton type="button" onClick={onDone}>
+            Done
+          </ActionButton>
+        </Flex>
+      </Flex>
+    );
+  }
+  return (
+    <Flex direction="column" gap="12px">
+      <Text fontSize="sm">
+        Save this temporary password now — it is shown only once and cannot be
+        viewed again. If lost, reset the password again.
+      </Text>
+      <Box
+        borderWidth="1px"
+        borderRadius="8px"
+        px="12px"
+        py="8px"
+        bg={boxBg}
+      >
+        <Text fontSize="md" fontWeight="700" userSelect="all">
+          {temporaryPassword}
+        </Text>
+      </Box>
+      <Flex gap="8px" flexWrap="wrap">
+        <ActionButton type="button" variant="whiteBrand" onClick={handleCopy}>
+          {copied || hasCopied ? 'Copied' : 'Copy'}
+        </ActionButton>
+        <ActionButton type="button" onClick={onDone}>
+          Done
+        </ActionButton>
+      </Flex>
+    </Flex>
+  );
+}
 
 /**
  * Create / edit-profile / view account form.
- * - create submits exactly {username,fullName,email,phone,role,temporaryPassword}
+ * - create submits exactly {username,fullName,email,phone,role}
  * - edit submits exactly {fullName,email,phone} (built by the parent)
  * Email is optional (nullable UNIQUE in identity.md): empty sends null
  * (converted by the parent submit handler); format is checked only when
  * a non-empty value is entered.
  * `onSubmit(formData)` resolves to an error object {fieldErrors,message}
- * to keep the modal open, or null/true on success.
+ * to keep the modal open, a created account (carrying a one-time
+ * temporaryPassword to reveal), or — for create, a non-error result
+ * without a temporaryPassword — a notice view instead of closing silently.
+ * Edit success (null/true) still closes.
  */
 const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
@@ -34,12 +108,20 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
   const [fieldErrors, setFieldErrors] = React.useState({});
   const [summary, setSummary] = React.useState(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [revealedPassword, setRevealedPassword] = React.useState(null);
+  const [showMissingNotice, setShowMissingNotice] = React.useState(false);
 
   React.useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setRevealedPassword(null);
+      setShowMissingNotice(false);
+      return;
+    }
     setFieldErrors({});
     setSummary(null);
     setIsSubmitting(false);
+    setRevealedPassword(null);
+    setShowMissingNotice(false);
     if (mode === 'create') {
       setFormData(emptyCreate);
     } else {
@@ -49,7 +131,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
         email: userData?.email || '',
         phone: userData?.phone || '',
         role: userData?.role || 'STAFF',
-        temporaryPassword: '',
         status: userData?.status || '',
         lastLoginAt: userData?.lastLoginAt || '',
         createdAt: userData?.createdAt || '',
@@ -67,8 +148,6 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
     const errors = {};
     if (mode === 'create') {
       if (!formData.username.trim()) errors.username = 'Username is required.';
-      const pwError = validateNewPassword(formData.temporaryPassword);
-      if (pwError) errors.temporaryPassword = pwError;
     }
     if (!formData.fullName.trim()) errors.fullName = 'Full name is required.';
     // Email is optional (nullable); only validate format when non-empty.
@@ -88,9 +167,13 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
     setIsSubmitting(true);
     try {
       const result = await onSubmit(formData);
-      if (result && typeof result === 'object') {
+      if (mode === 'create' && result?.temporaryPassword) {
+        setRevealedPassword(result.temporaryPassword);
+      } else if (isFormError(result)) {
         setFieldErrors(result.fieldErrors || {});
         setSummary(result.message || null);
+      } else if (mode === 'create') {
+        setShowMissingNotice(true);
       } else {
         onClose();
       }
@@ -102,6 +185,24 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
   const title =
     mode === 'create' ? 'Create Account' : mode === 'edit' ? 'Edit Account' : 'Account Details';
   const readOnly = mode === 'view';
+
+  const handleRevealDone = () => {
+    setRevealedPassword(null);
+    setShowMissingNotice(false);
+    onClose();
+  };
+
+  if (revealedPassword || showMissingNotice) {
+    return (
+      <BaseModal isOpen={isOpen} onClose={onClose} title={title} size="md">
+        <TemporaryPasswordReveal
+          temporaryPassword={revealedPassword}
+          missingNotice="The account was created, but the server did not return a temporary password. Reset the password for this account to get a new one."
+          onDone={handleRevealDone}
+        />
+      </BaseModal>
+    );
+  }
 
   return (
     <BaseModal
@@ -126,27 +227,15 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         {mode === 'create' && (
-          <>
-            <FormInput
-              label="Username"
-              labelColor={textColor}
-              showRequired
-              name="username"
-              value={formData.username}
-              onChange={handleChange}
-              errorText={fieldErrors.username}
-            />
-            <FormInput
-              label="Temporary Password"
-              labelColor={textColor}
-              showRequired
-              type="password"
-              name="temporaryPassword"
-              value={formData.temporaryPassword}
-              onChange={handleChange}
-              errorText={fieldErrors.temporaryPassword}
-            />
-          </>
+          <FormInput
+            label="Username"
+            labelColor={textColor}
+            showRequired
+            name="username"
+            value={formData.username}
+            onChange={handleChange}
+            errorText={fieldErrors.username}
+          />
         )}
         {(mode === 'edit' || mode === 'view') && (
           <FormInput
@@ -290,39 +379,59 @@ export function ChangeRoleModal({ isOpen, onClose, userData, onSubmit }) {
 }
 
 export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
-  const textColor = useColorModeValue('secondaryGray.900', 'white');
-  const [temporaryPassword, setTemporaryPassword] = React.useState('');
   const [fieldErrors, setFieldErrors] = React.useState({});
   const [summary, setSummary] = React.useState(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [revealedPassword, setRevealedPassword] = React.useState(null);
+  const [showMissingNotice, setShowMissingNotice] = React.useState(false);
 
   React.useEffect(() => {
-    if (!isOpen) return;
-    setTemporaryPassword('');
+    if (!isOpen) {
+      setRevealedPassword(null);
+      setShowMissingNotice(false);
+      return;
+    }
     setFieldErrors({});
     setSummary(null);
+    setRevealedPassword(null);
+    setShowMissingNotice(false);
   }, [isOpen, userData]);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
-    const pwError = validateNewPassword(temporaryPassword);
-    if (pwError) {
-      setFieldErrors({ temporaryPassword: pwError });
-      return;
-    }
     setIsSubmitting(true);
     try {
-      const result = await onSubmit({ temporaryPassword });
-      if (result && typeof result === 'object') {
+      const result = await onSubmit({});
+      if (result?.temporaryPassword) {
+        setRevealedPassword(result.temporaryPassword);
+      } else if (isFormError(result)) {
         setFieldErrors(result.fieldErrors || {});
         setSummary(result.message || null);
       } else {
-        onClose();
+        setShowMissingNotice(true);
       }
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handleRevealDone = () => {
+    setRevealedPassword(null);
+    setShowMissingNotice(false);
+    onClose();
+  };
+
+  if (revealedPassword || showMissingNotice) {
+    return (
+      <BaseModal isOpen={isOpen} onClose={onClose} title="Reset Password" size="md">
+        <TemporaryPasswordReveal
+          temporaryPassword={revealedPassword}
+          missingNotice="The password was reset, but the server did not return a temporary password. Reset the password again to get a new one."
+          onDone={handleRevealDone}
+        />
+      </BaseModal>
+    );
+  }
 
   return (
     <BaseModal
@@ -334,7 +443,7 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
       footer={
         <>
           <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-            Save
+            Reset password
           </ActionButton>
           <ActionButton variant="whiteBrand" onClick={onClose} ml={3}>
             Close
@@ -343,19 +452,14 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
       }
     >
       <Text fontSize="sm" mb="12px">
-        Resetting the password sets mustChangePassword for this account.
+        The server will generate a one-time temporary password for this
+        account. The account must change it at next login
+        (mustChangePassword), and existing sessions and tokens are revoked.
       </Text>
       {summary && <FormErrors errors={summary} />}
-      <FormInput
-        label="Temporary Password"
-        labelColor={textColor}
-        showRequired
-        type="password"
-        name="temporaryPassword"
-        value={temporaryPassword}
-        onChange={(e) => setTemporaryPassword(e.target.value)}
-        errorText={fieldErrors.temporaryPassword}
-      />
+      {Object.keys(fieldErrors).length > 0 && (
+        <FormErrors errors={fieldErrors} />
+      )}
     </BaseModal>
   );
 }

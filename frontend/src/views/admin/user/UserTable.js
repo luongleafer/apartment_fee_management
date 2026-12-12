@@ -175,13 +175,12 @@ export default function ColumnTable({
   const handleAccountSubmit = async (formData) => {
     try {
       if (mode === 'create') {
-        await mutations.create.mutateAsync({
+        return await mutations.create.mutateAsync({
           username: formData.username?.trim(),
           fullName: formData.fullName?.trim(),
           email: formData.email?.trim() || null,
           phone: formData.phone?.trim() || null,
           role: formData.role,
-          temporaryPassword: formData.temporaryPassword,
         });
       } else if (mode === 'edit') {
         await mutations.update.mutateAsync({
@@ -208,13 +207,9 @@ export default function ColumnTable({
     }
   };
 
-  const handleResetSubmit = async ({ temporaryPassword }) => {
+  const handleResetSubmit = async () => {
     try {
-      await mutations.resetPassword.mutateAsync({
-        id: selected.id,
-        temporaryPassword,
-      });
-      return null;
+      return await mutations.resetPassword.mutateAsync({ id: selected.id });
     } catch (error) {
       return toFormError(error);
     }
