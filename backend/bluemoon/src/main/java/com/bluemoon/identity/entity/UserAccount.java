@@ -14,10 +14,12 @@ import lombok.Setter;
 import lombok.ToString;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 
 /**
- * A board member account (table {@code user_account}, migration {@code V20261209_1}). Residents are not
- * accounts. Accounts are never deleted, only locked. Entity only: controllers return DTOs, and
+ * A board member account (table {@code user_account}, migrations {@code V20261209_1}, {@code V20261212_1}).
+ * Residents are not accounts. Accounts are never deleted, only locked. Entity only: controllers return DTOs, and
  * {@code toString} leaves out the password hash so it never reaches a log.
  */
 @Entity
@@ -66,4 +68,18 @@ public class UserAccount {
 
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
+
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
+    /**
+     * Replaces the password hash and records the change timestamp (truncated to whole seconds) so tokens issued
+     * earlier are rejected. Every password write (self-service change and the future admin reset-password flow)
+     * must go through this method instead of setting {@code passwordHash} directly.
+     */
+    public void changePassword(String newPasswordHash, LocalDateTime changedAt) {
+        this.passwordHash = Objects.requireNonNull(newPasswordHash, "newPasswordHash must not be null");
+        this.passwordChangedAt = Objects.requireNonNull(changedAt, "changedAt must not be null")
+                .truncatedTo(ChronoUnit.SECONDS);
+    }
 }
