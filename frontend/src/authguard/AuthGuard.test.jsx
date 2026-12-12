@@ -63,6 +63,17 @@ describe('AuthGuard', () => {
     expect(getMe).not.toHaveBeenCalled();
   });
 
+  it('clears stale session keys in the no-token branch before redirecting', async () => {
+    localStorage.setItem('user', JSON.stringify(identity.meResponse));
+    localStorage.setItem('expiresAt', futureExpiresAt());
+    renderWithProviders(<GuardedApp />);
+
+    expect(await screen.findByText(SIGNIN)).toBeInTheDocument();
+    expect(localStorage.getItem('user')).toBeNull();
+    expect(localStorage.getItem('expiresAt')).toBeNull();
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
   it('redirects to sign-in and clears the session for a past expiresAt', async () => {
     seedSession({
       expiresAt: new Date(Date.now() - 60000).toISOString(),

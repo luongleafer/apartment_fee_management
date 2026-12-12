@@ -83,6 +83,30 @@ describe('SignIn', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it('renders the username field as text (not email) inside a form', () => {
+    renderSignIn();
+
+    const username = screen.getByPlaceholderText('Username');
+    expect(username).toHaveAttribute('type', 'text');
+    expect(username.closest('form')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign In' })).toHaveAttribute(
+      'type',
+      'submit',
+    );
+  });
+
+  it('submits via form submission (Enter key path)', async () => {
+    const data = loginResponse('ADMIN');
+    api.post.mockResolvedValue({ data });
+    renderSignIn();
+
+    typeCredentials();
+    fireEvent.submit(screen.getByPlaceholderText('Username').closest('form'));
+
+    await screen.findByText(DASHBOARD_MARKER);
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
   it('treats whitespace-only credentials as empty', () => {
     renderSignIn();
 

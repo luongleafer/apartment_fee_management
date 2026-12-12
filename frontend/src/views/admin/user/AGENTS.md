@@ -19,7 +19,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   (`keyword`/`role`/`status`/`page`/`size`/`sort`), calls `useUsersQuery`,
   current user from `useMeQuery` (fallback stored user) for the guards.
 - `UserTable.js` (`ColumnTable`) — server page table (no client slicing),
-  prev/next/page-number controls via `getPageRange`, create/edit/view
+  prev/next + windowed page-number controls (current ±2 with ellipsis,
+  first/last reachable; `getPageRange` only for the from–to label) plus an
+  empty-state row, create/edit/view
   (`UserModal`), separate role (`ChangeRoleModal`) and reset-password
   (`ResetPasswordModal`) modals, lock/unlock via `ConfirmModal`, errors via
   `parseApiError` (`fieldErrors` per field, server message otherwise).

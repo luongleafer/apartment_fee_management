@@ -43,7 +43,7 @@ export const adminRoutes = [
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile job="You are admin" />,
+    component: <Profile />,
   },
   {
     name: 'Apartment Management',
@@ -76,7 +76,7 @@ export const userRoutes = [
     layout: '/user',
     path: '/profile-user',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile job="Your are User" />,
+    component: <Profile />,
   },
   {
     name: 'User Homepage',

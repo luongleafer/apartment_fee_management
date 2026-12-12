@@ -37,6 +37,7 @@ export default function Settings() {
           queryLoading={isLoading}
           queryError={error}
           currentUser={currentUser}
+          currentFilters={filters}
           onParamsChange={handleParamsChange}
           onFilterChange={handleFilterChange}
         />

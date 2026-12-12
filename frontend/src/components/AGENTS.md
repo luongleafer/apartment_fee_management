@@ -31,8 +31,8 @@ preserve `default` exports.
   (see [modals/AGENTS.md](modals/AGENTS.md)).
 - `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking)
   and `NavbarLinksAdmin.js` (`SidebarResponsive`, color-mode toggle, logout that
-  clears all `localStorage` and `queryClient`, navigating to `/auth/sign-in`
-  after 2 s).
+  immediately calls `clearSession()` + `queryClient.clear()` and navigates to
+  `/auth/sign-in`).
 - `scrollbar/Scrollbar.js` — presentational `renderTrack`/`renderThumb`/`renderView`
   for `react-custom-scrollbars-2`.
 - `sidebar/` — `Sidebar.js` (`Sidebar` fixed desktop + `SidebarResponsive`

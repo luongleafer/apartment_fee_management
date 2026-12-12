@@ -51,8 +51,33 @@ function toFormError(error) {
     // Field errors render per-field; otherwise surface the server message
     // (incl. 409 CONFLICT and 422 SELF_MODIFICATION_NOT_ALLOWED / LAST_ADMIN).
     message: hasFields ? null : parsed.message,
-    parsed,
   };
+}
+
+// Windowed page list: first/last plus current ±2, with ellipsis markers for
+// gaps. Keeps the control count bounded for large totalPages.
+function getPaginationItems(currentPage, totalPages) {
+  if (!totalPages || totalPages <= 1) {
+    return totalPages === 1 ? [0] : [];
+  }
+  const pages = new Set([
+    0,
+    totalPages - 1,
+    currentPage - 2,
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    currentPage + 2,
+  ]);
+  const sorted = [...pages]
+    .filter((p) => p >= 0 && p < totalPages)
+    .sort((a, b) => a - b);
+  const items = [];
+  sorted.forEach((p, index) => {
+    if (index > 0 && p - sorted[index - 1] > 1) items.push('ellipsis');
+    items.push(p);
+  });
+  return items;
 }
 
 export default function ColumnTable({
@@ -62,6 +87,7 @@ export default function ColumnTable({
   queryLoading = false,
   queryError = null,
   currentUser = null,
+  currentFilters = {},
   onParamsChange,
   onFilterChange,
 }) {
@@ -76,6 +102,7 @@ export default function ColumnTable({
   const [searchTerm, setSearchTerm] = React.useState('');
   const [statusTarget, setStatusTarget] = React.useState(null);
   const [statusError, setStatusError] = React.useState(null);
+  const [detailError, setDetailError] = React.useState(null);
 
   const accountModal = useDisclosure();
   const filterModal = useDisclosure();
@@ -93,17 +120,24 @@ export default function ColumnTable({
     onParamsChange?.({ page: nextPage });
   };
 
+  const searchTimer = React.useRef(null);
+
+  React.useEffect(() => {
+    return () => clearTimeout(searchTimer.current);
+  }, []);
+
   const handleFilterSuccess = (filters = {}) => {
+    clearTimeout(searchTimer.current);
     const picked = {
       keyword: filters.keyword || '',
       role: filters.role || '',
       status: filters.status || '',
     };
+    // Keep the search box in sync with the applied query (incl. reset/empty).
+    setSearchTerm(picked.keyword);
     if (onFilterChange) onFilterChange(picked);
     else onParamsChange?.({ ...picked, page: 0 });
   };
-
-  const searchTimer = React.useRef(null);
   const debouncedSearch = (value) => {
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
@@ -121,6 +155,7 @@ export default function ColumnTable({
   const openWithDetail = async (account, nextMode) => {
     try {
       const detail = await getAdminUser(account.id);
+      setDetailError(null);
       setSelected(detail || account);
       setMode(nextMode);
       accountModal.onOpen();
@@ -133,7 +168,7 @@ export default function ColumnTable({
         duration: 3000,
         isClosable: true,
       });
-      setStatusError(parsed.message);
+      setDetailError(parsed.message);
     }
   };
 
@@ -185,8 +220,10 @@ export default function ColumnTable({
     }
   };
 
+  const statusInFlight = React.useRef(false);
   const confirmStatusToggle = async () => {
-    if (!statusTarget) return;
+    if (!statusTarget || mutations.changeStatus.isPending || statusInFlight.current) return;
+    statusInFlight.current = true;
     const nextStatus = statusTarget.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
     try {
       await mutations.changeStatus.mutateAsync({
@@ -205,6 +242,8 @@ export default function ColumnTable({
         duration: 3000,
         isClosable: true,
       });
+    } finally {
+      statusInFlight.current = false;
     }
   };
 
@@ -243,6 +282,11 @@ export default function ColumnTable({
         />
       </Flex>
 
+      {detailError && (
+        <Flex px="25px" mb="8px">
+          <FormErrors errors={detailError} />
+        </Flex>
+      )}
       {statusError && (
         <Flex px="25px" mb="8px">
           <FormErrors errors={statusError} />
@@ -278,6 +322,15 @@ export default function ColumnTable({
               </Tr>
             </Thead>
             <Tbody>
+              {tableData.length === 0 && (
+                <Tr>
+                  <Td colSpan={columnsConfig.length + 1} textAlign="center">
+                    <Text color={textColor} fontSize="sm" py="16px">
+                      No accounts found.
+                    </Text>
+                  </Td>
+                </Tr>
+              )}
               {tableData.map((account) => (
                 <Tr key={account.id}>
                   {columnsConfig.map(({ accessor }) => (
@@ -327,16 +380,30 @@ export default function ColumnTable({
             >
               Previous
             </Button>
-            {Array.from({ length: totalPages }, (_, index) => (
-              <Button
-                key={index}
-                onClick={() => changePage(index)}
-                variant={page === index ? 'solid' : 'outline'}
-                size="sm"
-              >
-                {index + 1}
-              </Button>
-            ))}
+            {getPaginationItems(page, totalPages).map((item, index) =>
+              item === 'ellipsis' ? (
+                <Button
+                  key={`ellipsis-${index}`}
+                  isDisabled
+                  size="sm"
+                  variant="outline"
+                  aria-label="More pages"
+                >
+                  …
+                </Button>
+              ) : (
+                <Button
+                  key={item}
+                  onClick={() => changePage(item)}
+                  variant={page === item ? 'solid' : 'outline'}
+                  size="sm"
+                  aria-label={`Page ${item + 1}`}
+                  aria-current={page === item ? 'page' : undefined}
+                >
+                  {item + 1}
+                </Button>
+              ),
+            )}
             <Button
               onClick={() => changePage(Math.min(page + 1, Math.max(totalPages - 1, 0)))}
               isDisabled={totalPages === 0 || page >= totalPages - 1}
@@ -369,9 +436,15 @@ export default function ColumnTable({
         onSubmit={handleResetSubmit}
       />
       <UserFilterModal
+        key={String(filterModal.isOpen)}
         isOpen={filterModal.isOpen}
         onClose={filterModal.onClose}
         onFilterSuccess={handleFilterSuccess}
+        initialValues={{
+          keyword: searchTerm || currentFilters.keyword || '',
+          role: currentFilters.role || '',
+          status: currentFilters.status || '',
+        }}
       />
       <ConfirmModal
         isOpen={statusModal.isOpen}
@@ -384,6 +457,7 @@ export default function ColumnTable({
         }
         confirmLabel={statusTarget?.status === 'ACTIVE' ? 'Lock' : 'Unlock'}
         onConfirm={confirmStatusToggle}
+        isConfirming={mutations.changeStatus.isPending}
       />
     </Card>
   );

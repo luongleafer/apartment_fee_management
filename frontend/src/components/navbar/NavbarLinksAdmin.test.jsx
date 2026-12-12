@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from 'test/renderWithProviders';
 import HeaderLinks from './NavbarLinksAdmin';
 
@@ -43,6 +43,22 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
     expect(screen.getByTestId('mobile-routes').textContent).toContain(
       'Account Management',
     );
+  });
+
+  it('clears the session immediately on logout (no delayed clear)', async () => {
+    seedStoredUser('ADMIN');
+    localStorage.setItem('expiresAt', new Date(Date.now() + 3600000).toISOString());
+    localStorage.setItem('unrelated', 'keep-me');
+    renderWithProviders(<HeaderLinks />);
+
+    fireEvent.click(screen.getByText('Log out'));
+
+    // Session keys are gone synchronously (no 2s token-valid window);
+    // unrelated localStorage keys are preserved (no localStorage.clear()).
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+    expect(localStorage.getItem('expiresAt')).toBeNull();
+    expect(localStorage.getItem('unrelated')).toBe('keep-me');
   });
 
   it('prefers the authorized routes prop when the layout supplies it', () => {

@@ -1,11 +1,3 @@
-export {
-  columnsDataDevelopment,
-  columnsDataCheck,
-  columnsAppartmentDataColumns,
-  columnsBillDataColumns,
-  columnsDataComplex,
-} from 'variables/columnsData';
-
 export const columnsDataColumns = [
   { Header: 'Username', accessor: 'username' },
   { Header: 'Full Name', accessor: 'fullName' },

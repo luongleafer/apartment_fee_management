@@ -30,17 +30,45 @@ jest.mock('services/identityApi', () => {
   };
 });
 
-const adminMe = { id: 99, username: 'root', fullName: 'Root', email: 'root@example.com', phone: '0900', role: 'ADMIN', mustChangePassword: false };
-const otherAdmin = { id: 2, username: 'admin2', fullName: 'Second Admin', email: 'admin2@example.com', phone: '0900000002', role: 'ADMIN', status: 'ACTIVE', lastLoginAt: '2026-12-08T08:00:00', createdAt: '2026-01-01T08:00:00' };
+const adminMe = {
+  id: 99,
+  username: 'root',
+  fullName: 'Root',
+  email: 'root@example.com',
+  phone: '0900',
+  role: 'ADMIN',
+  mustChangePassword: false,
+};
+const otherAdmin = {
+  id: 2,
+  username: 'admin2',
+  fullName: 'Second Admin',
+  email: 'admin2@example.com',
+  phone: '0900000002',
+  role: 'ADMIN',
+  status: 'ACTIVE',
+  lastLoginAt: '2026-12-08T08:00:00',
+  createdAt: '2026-01-01T08:00:00',
+};
 
 function pageOf(content, overrides = {}) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1, ...overrides };
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: 1,
+    ...overrides,
+  };
 }
 
 function seedSession(user = adminMe) {
   localStorage.clear();
   localStorage.setItem('token', 'dummy-token');
-  localStorage.setItem('expiresAt', new Date(Date.now() + 3600000).toISOString());
+  localStorage.setItem(
+    'expiresAt',
+    new Date(Date.now() + 3600000).toISOString(),
+  );
   localStorage.setItem('user', JSON.stringify(user));
   getMe.mockResolvedValue(user);
 }
@@ -52,12 +80,24 @@ async function renderScreen(content, overrides) {
 }
 
 function fillCreateForm() {
-  fireEvent.change(screen.getByLabelText(/Username/), { target: { value: 'newuser' } });
-  fireEvent.change(screen.getByLabelText(/Full Name/), { target: { value: 'New User' } });
-  fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'new@example.com' } });
-  fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0911111111' } });
-  fireEvent.change(screen.getByLabelText(/Temporary Password/), { target: { value: 'newpass123' } });
-  fireEvent.change(screen.getByLabelText(/Role/), { target: { value: 'STAFF' } });
+  fireEvent.change(screen.getByLabelText(/Username/), {
+    target: { value: 'newuser' },
+  });
+  fireEvent.change(screen.getByLabelText(/Full Name/), {
+    target: { value: 'New User' },
+  });
+  fireEvent.change(screen.getByLabelText(/Email/), {
+    target: { value: 'new@example.com' },
+  });
+  fireEvent.change(screen.getByLabelText(/Phone/), {
+    target: { value: '0911111111' },
+  });
+  fireEvent.change(screen.getByLabelText(/Temporary Password/), {
+    target: { value: 'newpass123' },
+  });
+  fireEvent.change(screen.getByLabelText(/Role/), {
+    target: { value: 'STAFF' },
+  });
 }
 
 describe('Account administration screen (contract-mocked)', () => {
@@ -80,8 +120,22 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('renders the server page and pagination calls with the next page params', async () => {
     listAdminUsers
-      .mockResolvedValueOnce(pageOf([identity.account, identity.adminAccount], { page: 0, size: 2, totalElements: 3, totalPages: 2 }))
-      .mockResolvedValue(pageOf([otherAdmin], { page: 1, size: 2, totalElements: 3, totalPages: 2 }));
+      .mockResolvedValueOnce(
+        pageOf([identity.account, identity.adminAccount], {
+          page: 0,
+          size: 2,
+          totalElements: 3,
+          totalPages: 2,
+        }),
+      )
+      .mockResolvedValue(
+        pageOf([otherAdmin], {
+          page: 1,
+          size: 2,
+          totalElements: 3,
+          totalPages: 2,
+        }),
+      );
     renderWithProviders(<Settings />);
     expect(await screen.findByText('ketoan01')).toBeInTheDocument();
     expect(screen.getByText('bqt@example.com')).toBeInTheDocument();
@@ -90,14 +144,18 @@ describe('Account administration screen (contract-mocked)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     await waitFor(() =>
-      expect(listAdminUsers).toHaveBeenCalledWith(expect.objectContaining({ page: 1 })),
+      expect(listAdminUsers).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1 }),
+      ),
     );
     expect(await screen.findByText('admin2')).toBeInTheDocument();
   });
 
   it('renders no delete or batch-delete controls', async () => {
     await renderScreen([identity.account]);
-    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /delete/i }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/batch/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/select/i)).not.toBeInTheDocument();
   });
@@ -139,7 +197,11 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('keeps the create form open with the message on 409 CONFLICT', async () => {
     createAdminUser.mockRejectedValue(
-      axiosError(409, { code: 'CONFLICT', message: 'Username đã tồn tại', errors: [] }),
+      axiosError(409, {
+        code: 'CONFLICT',
+        message: 'Username đã tồn tại',
+        errors: [],
+      }),
     );
     await renderScreen([identity.account]);
     fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
@@ -174,9 +236,15 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(await screen.findByDisplayValue('Nguyễn Văn A')).toBeInTheDocument();
     expect(getAdminUser).toHaveBeenCalledWith(3);
 
-    fireEvent.change(screen.getByLabelText(/Full Name/), { target: { value: 'Edited Name' } });
-    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'edited@example.com' } });
-    fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0922222222' } });
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Edited Name' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email/), {
+      target: { value: 'edited@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Phone/), {
+      target: { value: '0922222222' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(updateAdminUser).toHaveBeenCalledTimes(1));
@@ -214,7 +282,9 @@ describe('Account administration screen (contract-mocked)', () => {
     await renderScreen([identity.account]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Change role' })[0]);
     const roleSelects = await screen.findAllByLabelText(/Role/);
-    fireEvent.change(roleSelects[roleSelects.length - 1], { target: { value: 'STAFF' } });
+    fireEvent.change(roleSelects[roleSelects.length - 1], {
+      target: { value: 'STAFF' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(changeAdminUserRole).toHaveBeenCalledTimes(1));
@@ -239,24 +309,36 @@ describe('Account administration screen (contract-mocked)', () => {
     const unlocks = await screen.findAllByRole('button', { name: 'Unlock' });
     fireEvent.click(unlocks[unlocks.length - 1]);
 
-    await waitFor(() => expect(changeAdminUserStatus).toHaveBeenCalledWith(3, { status: 'ACTIVE' }));
+    await waitFor(() =>
+      expect(changeAdminUserStatus).toHaveBeenCalledWith(3, {
+        status: 'ACTIVE',
+      }),
+    );
   });
 
   it('resets password, blocking weak passwords client-side', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Reset password' })[0],
+    );
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
     const input = await screen.findByLabelText(/Temporary Password/);
     fireEvent.change(input, { target: { value: 'abc1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/at least 8 characters/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/at least 8 characters/),
+    ).toBeInTheDocument();
     expect(resetAdminUserPassword).not.toHaveBeenCalled();
 
     fireEvent.change(input, { target: { value: 'newpass123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(resetAdminUserPassword).toHaveBeenCalledTimes(1));
-    expect(resetAdminUserPassword).toHaveBeenCalledWith(3, { temporaryPassword: 'newpass123' });
+    await waitFor(() =>
+      expect(resetAdminUserPassword).toHaveBeenCalledTimes(1),
+    );
+    expect(resetAdminUserPassword).toHaveBeenCalledWith(3, {
+      temporaryPassword: 'newpass123',
+    });
   });
 
   it('disables lock/demote for the current user row (identity by id)', async () => {
@@ -264,19 +346,27 @@ describe('Account administration screen (contract-mocked)', () => {
     await renderScreen([identity.account, identity.adminAccount]);
     const lockButtons = screen.getAllByRole('button', { name: 'Lock' });
     expect(lockButtons[0]).toBeDisabled();
-    expect(screen.getAllByRole('button', { name: 'Change role' })[0]).toBeDisabled();
+    expect(
+      screen.getAllByRole('button', { name: 'Change role' })[0],
+    ).toBeDisabled();
   });
 
   it('surfaces 422 SELF_MODIFICATION_NOT_ALLOWED without corrupting the table', async () => {
     changeAdminUserStatus.mockRejectedValue(
-      axiosError(422, { code: 'SELF_MODIFICATION_NOT_ALLOWED', message: 'Không thể tự khóa hoặc tự hạ quyền', errors: [] }),
+      axiosError(422, {
+        code: 'SELF_MODIFICATION_NOT_ALLOWED',
+        message: 'Không thể tự khóa hoặc tự hạ quyền',
+        errors: [],
+      }),
     );
     await renderScreen([identity.account]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
     const locks = await screen.findAllByRole('button', { name: 'Lock' });
     fireEvent.click(locks[locks.length - 1]);
 
-    expect((await screen.findAllByText('Không thể tự khóa hoặc tự hạ quyền')).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText('Không thể tự khóa hoặc tự hạ quyền')).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText('ketoan01')).toBeInTheDocument();
     expect(screen.getByText('a@example.com')).toBeInTheDocument();
   });
@@ -284,27 +374,207 @@ describe('Account administration screen (contract-mocked)', () => {
   it('disables lock/demote for the sole ACTIVE ADMIN row', async () => {
     await renderScreen([identity.adminAccount, identity.account]);
     expect(screen.getAllByRole('button', { name: 'Lock' })[0]).toBeDisabled();
-    expect(screen.getAllByRole('button', { name: 'Change role' })[0]).toBeDisabled();
+    expect(
+      screen.getAllByRole('button', { name: 'Change role' })[0],
+    ).toBeDisabled();
   });
 
   it('surfaces 422 LAST_ADMIN when another active ADMIN exists but the server rejects', async () => {
     changeAdminUserStatus.mockRejectedValue(
-      axiosError(422, { code: 'LAST_ADMIN', message: 'Hệ thống phải còn ít nhất một ADMIN đang hoạt động', errors: [] }),
+      axiosError(422, {
+        code: 'LAST_ADMIN',
+        message: 'Hệ thống phải còn ít nhất một ADMIN đang hoạt động',
+        errors: [],
+      }),
     );
     await renderScreen([identity.adminAccount, otherAdmin]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[1]);
     const locks = await screen.findAllByRole('button', { name: 'Lock' });
     fireEvent.click(locks[locks.length - 1]);
 
-    expect((await screen.findAllByText('Hệ thống phải còn ít nhất một ADMIN đang hoạt động')).length).toBeGreaterThan(0);
+    expect(
+      (
+        await screen.findAllByText(
+          'Hệ thống phải còn ít nhất một ADMIN đang hoạt động',
+        )
+      ).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText('admin2')).toBeInTheDocument();
   });
 
   it('hides write actions when the current user cannot manage accounts', async () => {
     seedSession({ ...adminMe, id: 7, role: 'ACCOUNTANT' });
     await renderScreen([identity.account]);
-    expect(screen.queryByRole('button', { name: /New Account/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Lock' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /New Account/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Lock' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('M3: applying a filter keeps the typed keyword in both query and search box', async () => {
+    await renderScreen([identity.account]);
+    fireEvent.change(screen.getByLabelText('Search accounts'), {
+      target: { value: 'abc' },
+    });
+    await waitFor(() =>
+      expect(listAdminUsers).toHaveBeenCalledWith(
+        expect.objectContaining({ keyword: 'abc' }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    // Modal is seeded from the applied search term.
+    expect(
+      await screen.findByPlaceholderText('Search username or full name'),
+    ).toHaveValue('abc');
+    const roleSelects = screen.getAllByLabelText(/Role/);
+    fireEvent.change(roleSelects[roleSelects.length - 1], {
+      target: { value: 'ADMIN' },
+    });
+    const filterButtons = screen.getAllByRole('button', { name: 'Filter' });
+    fireEvent.click(filterButtons[filterButtons.length - 1]);
+
+    await waitFor(() =>
+      expect(listAdminUsers).toHaveBeenCalledWith(
+        expect.objectContaining({ keyword: 'abc', role: 'ADMIN', page: 0 }),
+      ),
+    );
+    expect(screen.getByLabelText('Search accounts')).toHaveValue('abc');
+  });
+
+  it('M3: reset+apply in the filter modal clears both query and search box', async () => {
+    await renderScreen([identity.account]);
+    fireEvent.change(screen.getByLabelText('Search accounts'), {
+      target: { value: 'abc' },
+    });
+    await waitFor(() =>
+      expect(listAdminUsers).toHaveBeenCalledWith(
+        expect.objectContaining({ keyword: 'abc' }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset' }));
+    const callsBeforeApply = listAdminUsers.mock.calls.length;
+    const filterButtons = screen.getAllByRole('button', { name: 'Filter' });
+    fireEvent.click(filterButtons[filterButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(listAdminUsers.mock.calls.length).toBeGreaterThan(
+        callsBeforeApply,
+      );
+    });
+
+    await waitFor(() => {
+      const lastParams =
+        listAdminUsers.mock.calls[listAdminUsers.mock.calls.length - 1][0];
+      expect(lastParams).toEqual(
+        expect.objectContaining({ keyword: '', role: '', status: '', page: 0 }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Search accounts')).toHaveValue('');
+    });
+  });
+
+  it('M4: pagination is windowed for large totalPages and page clicks work', async () => {
+    listAdminUsers.mockResolvedValue(
+      pageOf([identity.account], {
+        page: 0,
+        size: 20,
+        totalElements: 1000,
+        totalPages: 50,
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText('ketoan01');
+
+    const pageButtons = screen.getAllByRole('button', { name: /^Page \d+$/ });
+    expect(pageButtons.length).toBeLessThanOrEqual(7);
+    expect(screen.getByRole('button', { name: 'Page 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Page 50' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page 3' }));
+    await waitFor(() =>
+      expect(listAdminUsers).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 2 }),
+      ),
+    );
+  });
+
+  it('M4: Next is disabled on the last page', async () => {
+    listAdminUsers.mockResolvedValue(
+      pageOf([identity.account], {
+        page: 49,
+        size: 20,
+        totalElements: 1000,
+        totalPages: 50,
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText('ketoan01');
+
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous' })).not.toBeDisabled();
+  });
+
+  it('M4: empty result renders an empty state and no page buttons', async () => {
+    listAdminUsers.mockResolvedValue(
+      pageOf([], { page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+    );
+    renderWithProviders(<Settings />);
+
+    expect(await screen.findByText('No accounts found.')).toBeInTheDocument();
+    expect(screen.getByText('0 of 0')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Page \d+$/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+  });
+
+  it('L1: detail-fetch failure uses detailError and survives opening the lock modal', async () => {
+    getAdminUser.mockRejectedValue(
+      axiosError(404, {
+        code: 'NOT_FOUND',
+        message: 'Account not found',
+        errors: [],
+      }),
+    );
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+
+    expect(
+      (await screen.findAllByText('Account not found')).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
+    expect(await screen.findByText(/Confirm Lock/)).toBeInTheDocument();
+    expect(screen.getAllByText('Account not found').length).toBeGreaterThan(0);
+  });
+
+  it('L2: lock confirmation cannot double-submit while pending', async () => {
+    let resolveStatus;
+    changeAdminUserStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStatus = resolve;
+        }),
+    );
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
+    const locks = await screen.findAllByRole('button', { name: 'Lock' });
+    fireEvent.click(locks[locks.length - 1]);
+    fireEvent.click(locks[locks.length - 1]);
+
+    await waitFor(() => expect(changeAdminUserStatus).toHaveBeenCalledTimes(1));
+    resolveStatus(identity.account);
   });
 });

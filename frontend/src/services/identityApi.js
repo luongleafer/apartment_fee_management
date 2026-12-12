@@ -69,7 +69,14 @@ export function parsePasswordError(error) {
 // Payloads are whitelisted by destructuring so stray form fields (role or
 // status piggybacked on an edit, resident fields, ...) are dropped.
 
-export function listAdminUsers({ keyword, role, status, page, size, sort } = {}) {
+export function listAdminUsers({
+  keyword,
+  role,
+  status,
+  page,
+  size,
+  sort,
+} = {}) {
   const params = buildPageQuery({
     page,
     size,
@@ -94,7 +101,14 @@ export function createAdminUser({
   temporaryPassword,
 } = {}) {
   return api
-    .post('/admin/users', { username, fullName, email, phone, role, temporaryPassword })
+    .post('/admin/users', {
+      username,
+      fullName,
+      email,
+      phone,
+      role,
+      temporaryPassword,
+    })
     .then((response) => response.data);
 }
 
@@ -105,7 +119,8 @@ export function updateAdminUser(id, { fullName, email, phone } = {}) {
 }
 
 export function changeAdminUserRole(id, roleOrPayload) {
-  const role = typeof roleOrPayload === 'string' ? roleOrPayload : roleOrPayload?.role;
+  const role =
+    typeof roleOrPayload === 'string' ? roleOrPayload : roleOrPayload?.role;
   return api
     .put(`/admin/users/${id}/role`, { role })
     .then((response) => response.data);
@@ -113,7 +128,9 @@ export function changeAdminUserRole(id, roleOrPayload) {
 
 export function changeAdminUserStatus(id, statusOrPayload) {
   const status =
-    typeof statusOrPayload === 'string' ? statusOrPayload : statusOrPayload?.status;
+    typeof statusOrPayload === 'string'
+      ? statusOrPayload
+      : statusOrPayload?.status;
   return api
     .put(`/admin/users/${id}/status`, { status })
     .then((response) => response.data);

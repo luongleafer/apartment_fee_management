@@ -37,6 +37,27 @@ describe('Profile (GET /me)', () => {
     expect(getMe).toHaveBeenCalledTimes(1);
   });
 
+  it('renders an error state (not fake data) when GET /me fails', async () => {
+    getMe.mockRejectedValue(
+      axiosError(500, { code: 'INTERNAL_ERROR', message: 'Failed to load profile', errors: [] }),
+    );
+    renderWithProviders(<Profile />);
+
+    expect(await screen.findByText('Failed to load profile')).toBeInTheDocument();
+    expect(screen.queryByText(identity.meResponse.email)).not.toBeInTheDocument();
+  });
+
+  it('shows a role-aware subtitle instead of "You are admin" for non-admins', async () => {
+    getMe.mockResolvedValue({ ...identity.meResponse, role: 'ACCOUNTANT' });
+    renderWithProviders(<Profile />);
+
+    expect(await screen.findByText('You are accountant')).toBeInTheDocument();
+    expect(screen.queryByText('You are admin')).not.toBeInTheDocument();
+    // No fake social counts are rendered.
+    expect(screen.queryByText('9.7k')).not.toBeInTheDocument();
+    expect(screen.queryByText('274')).not.toBeInTheDocument();
+  });
+
   it('edits via PUT /me with only {fullName,email,phone} and updates the UI', async () => {
     const updated = {
       ...identity.meResponse,

@@ -21,7 +21,7 @@ import routes from 'routes';
 import queryClient from 'queryClient';
 import { filterAuthorizedRoutes } from 'constants/policy';
 import { useMeQuery } from 'hooks/useMe';
-import { getStoredUser } from 'services/session';
+import { clearSession, getStoredUser } from 'services/session';
 
 export default function HeaderLinks(props) {
   const { secondary, routes: routesProp } = props;
@@ -49,6 +49,10 @@ export default function HeaderLinks(props) {
 
   const handleLogout = async () => {
     try {
+      // Clear the session immediately so the token is not usable during a
+      // delayed window; never wipe unrelated localStorage keys.
+      clearSession();
+      queryClient.clear();
       toast({
         title: 'Logout successful!',
         description: 'You will be redirected shortly...',
@@ -56,11 +60,7 @@ export default function HeaderLinks(props) {
         duration: 2000,
         isClosable: true,
       });
-      setTimeout(() => {
-        localStorage.clear();
-        queryClient.clear();
-        navigate('/auth/sign-in');
-      }, 2000);
+      navigate('/auth/sign-in');
     } catch (error) {
       console.error('Logout Error:', error);
     }

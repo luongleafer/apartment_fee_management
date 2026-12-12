@@ -21,6 +21,8 @@ const AuthGuard = ({ children }) => {
   useEffect(() => {
     const token = getToken();
     if (!token) {
+      clearSession();
+      queryClient.clear();
       if (!warnedRef.current) {
         warnedRef.current = true;
         toast({

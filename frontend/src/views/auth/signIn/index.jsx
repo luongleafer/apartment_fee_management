@@ -1,4 +1,3 @@
-/* eslint-disable */
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
@@ -99,7 +98,8 @@ function SignIn() {
     }
   }, [navigate, toast]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (e) => {
+    if (e) e.preventDefault();
     setError('');
     setFieldErrors([]);
 
@@ -182,6 +182,8 @@ function SignIn() {
           </Text>
         </Box>
         <Flex
+          as="form"
+          onSubmit={handleLogin}
           zIndex="2"
           direction="column"
           w={{ base: '100%', md: '420px' }}
@@ -195,7 +197,7 @@ function SignIn() {
           <AuthInput
             label="Username"
             isRequired
-            type="email"
+            type="text"
             placeholder="Username"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -227,13 +229,13 @@ function SignIn() {
             </FormControl>
           </Flex>
           <Button
+            type="submit"
             fontSize="sm"
             variant="brand"
             fontWeight="500"
             w="100%"
             h="50"
             mb="24px"
-            onClick={handleLogin}
           >
             Sign In
           </Button>

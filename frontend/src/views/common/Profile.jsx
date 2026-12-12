@@ -2,14 +2,34 @@ import { Box, Grid } from "@chakra-ui/react";
 import Banner from "components/profile/Banner";
 import General from "components/profile/General";
 import ApartmentList from "components/profile/ApartmentList";
+import FormErrors from "components/errors/FormErrors";
 import banner from "assets/img/auth/banner.png";
 import avatar from "assets/img/avatars/avatar-default.png";
 import { useMeQuery } from "hooks/useMe";
 import { getStoredUser } from "services/session";
+import { parseApiError } from "services/apiErrors";
+
+const ROLE_SUBTITLES = {
+  ADMIN: "You are admin",
+  ACCOUNTANT: "You are accountant",
+  STAFF: "You are staff",
+};
 
 export default function Profile({ job }) {
-  const { data } = useMeQuery();
+  const { data, error } = useMeQuery();
   const user = data || getStoredUser() || {};
+
+  if (error && !data) {
+    return (
+      <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
+        <FormErrors errors={parseApiError(error).message} />
+      </Box>
+    );
+  }
+
+  // Role-aware subtitle derived from the loaded /me user, not the static
+  // route registry (which cannot know the current role).
+  const subtitle = ROLE_SUBTITLES[user.role] || job || "";
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
@@ -23,10 +43,7 @@ export default function Profile({ job }) {
           banner={banner}
           avatar={avatar}
           name={user.fullName || user.username || "Resident of BlueMoon Apartment"}
-          job={job}
-          posts="17"
-          followers="9.7k"
-          following="274"
+          job={subtitle}
         />
         <General
           user={user}

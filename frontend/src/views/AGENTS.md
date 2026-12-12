@@ -50,8 +50,9 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 
 1. `index.jsx` — owns `filters` state, calls `useXQuery(filters)`, renders table.
 2. `XTable.js` — table state, sorting, 300 ms debounced search, pagination
-   (currently client-side, 5 rows/page; the server-pagination move is tracked by
-   M1-11/M2-02/M4-03 in [PROGRESS.md](../../PROGRESS.md)),
+   (user table: server-paginated since M1-11 with windowed page controls;
+   apartment/bill still client-side, 5 rows/page, until M2-02/M4-03 in
+   [PROGRESS.md](../../PROGRESS.md)),
    selection, modals, and `useXMutations()` (`mutateAsync` + local toasts).
 3. `XModal.js` — create/edit/view form driven by `mode` and `userData`.
 4. `FilterModal.js` — thin config wrapper around `components/modals/FilterModal`.

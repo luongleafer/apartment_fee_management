@@ -1,9 +1,7 @@
 import {
   canChangeRole,
-  canDemoteUser,
   canLockUser,
   canToggleLock,
-  countActiveAdmins,
   isSelfUser,
   isSoleActiveAdmin,
 } from './guards';
@@ -26,13 +24,11 @@ describe('account guards', () => {
     expect(isSoleActiveAdmin(admin1, [admin1, admin2])).toBe(false);
     expect(isSoleActiveAdmin({ ...admin1, status: 'LOCKED' }, [admin1])).toBe(false);
     expect(isSoleActiveAdmin(accountant, [accountant])).toBe(false);
-    expect(countActiveAdmins([admin1, admin2, accountant])).toBe(2);
   });
 
   it('blocks locking/demoting self', () => {
     const me = { id: 3, role: 'ACCOUNTANT' };
     expect(canLockUser(accountant, me, [accountant])).toBe(false);
-    expect(canDemoteUser(accountant, me, [accountant])).toBe(false);
     expect(canChangeRole(accountant, me, [accountant])).toBe(false);
     expect(canChangeRole(accountant, me, [accountant], 'STAFF')).toBe(false);
   });
@@ -40,7 +36,6 @@ describe('account guards', () => {
   it('blocks locking/demoting the sole active ADMIN', () => {
     const rows = [admin1, accountant];
     expect(canLockUser(admin1, meAdmin, rows)).toBe(false);
-    expect(canDemoteUser(admin1, meAdmin, rows)).toBe(false);
     expect(canChangeRole(admin1, meAdmin, rows, 'STAFF')).toBe(false);
     expect(canToggleLock(admin1, meAdmin, rows)).toBe(false);
   });

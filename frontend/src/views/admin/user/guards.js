@@ -8,11 +8,6 @@ export function isSelfUser(currentUser, account) {
   return Boolean(currentUser && account && sameId(currentUser.id, account.id));
 }
 
-export function countActiveAdmins(rows = []) {
-  return (rows || []).filter((row) => row.role === 'ADMIN' && row.status === 'ACTIVE')
-    .length;
-}
-
 // Page-local limitation: this evaluates only the currently loaded rows, so
 // it can miss ACTIVE ADMIN accounts on other pages. The server 422
 // LAST_ADMIN response is the authoritative backstop.
@@ -30,11 +25,6 @@ export function canLockUser(account, currentUser, rows = []) {
   if (isSelfUser(currentUser, account)) return false;
   if (isSoleActiveAdmin(account, rows)) return false;
   return true;
-}
-
-/** Demotion (to a non-ADMIN role) is blocked for self / sole active ADMIN. */
-export function canDemoteUser(account, currentUser, rows = []) {
-  return canLockUser(account, currentUser, rows);
 }
 
 export function canChangeRole(account, currentUser, rows = [], nextRole) {

@@ -38,6 +38,8 @@ Config-driven filter form shared by the user/apartment/bill screens.
 - `pipeFields` — comma-separated input values converted to pipe-separated
   (`a,b` → `a|b`).
 - `valueMap` — optional per-field transform before sending.
+- `initialValues` — optional currently-applied params used to seed the fields
+  (reseeded each time the modal opens) so search/filter state stays in sync.
 - `filterLogicColumn`/`errorColumn` place the AND/OR control and error block.
 - On submit it drops empty/`None` values, shows a 300 ms fake progress state,
   then calls `onFilterSuccess(filterParams)` and closes. **It does not call the

@@ -81,7 +81,17 @@ export function canAccessRoute(role, path) {
  */
 export function filterAuthorizedRoutes(role, routes = []) {
   return routes.filter((route) => {
-    const action = route.action ?? getRouteAction(route.path);
+    // Route entries store layout-relative paths (layout `/admin`, path
+    // `/dashboard`); ROUTE_POLICIES keys are absolute (`/admin/dashboard`).
+    // Normalize to the absolute shape, falling back to the raw path so
+    // full-path entries (and legacy tests) still resolve.
+    const absolutePath = route.layout
+      ? `${route.layout.startsWith('/') ? route.layout : `/${route.layout}`}${
+          route.path?.startsWith('/') ? route.path : `/${route.path ?? ''}`
+        }`
+      : route.path;
+    const action =
+      route.action ?? getRouteAction(absolutePath) ?? getRouteAction(route.path);
     return !action || can(role, action);
   });
 }
