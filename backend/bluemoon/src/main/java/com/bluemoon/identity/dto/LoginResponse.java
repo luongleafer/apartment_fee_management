@@ -3,7 +3,8 @@ package com.bluemoon.identity.dto;
 import java.time.LocalDateTime;
 
 /**
- * Login result: the JWT, its expiry (Vietnam time) and a summary of the account.
+ * Authentication result returned on login and password change: the JWT, its expiry (Vietnam time) and a summary of
+ * the account.
  */
 public record LoginResponse(
         String token,

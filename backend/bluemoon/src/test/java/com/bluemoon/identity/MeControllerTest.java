@@ -4,7 +4,10 @@ import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
 import com.bluemoon.identity.repository.UserAccountRepository;
+import com.bluemoon.identity.security.JwtProperties;
+import com.bluemoon.identity.security.JwtService;
 import com.bluemoon.support.TestUsers;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,13 +18,20 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -45,6 +55,15 @@ class MeControllerTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
+    @Autowired
+    private Clock clock;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
@@ -151,28 +170,47 @@ class MeControllerTest {
     @Test
     void firstLoginFlow() throws Exception {
         UserAccount staff = testUsers.create("first01", Role.STAFF, AccountStatus.ACTIVE, true);
-        String token = testUsers.tokenFor(staff);
+        String oldToken = tokenIssuedInPast(staff, Duration.ofMinutes(1));
 
         mockMvc.perform(get("/api/test/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
 
         mockMvc.perform(get("/api/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mustChangePassword").value(true));
 
-        mockMvc.perform(put("/api/me/password")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+        MvcResult changeResult = mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"BrandNew1\"}"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.expiresAt", matchesPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$")))
+                .andExpect(jsonPath("$.user.id").value(staff.getId()))
+                .andExpect(jsonPath("$.user.username").value("first01"))
+                .andExpect(jsonPath("$.user.role").value("STAFF"))
+                .andExpect(jsonPath("$.user.mustChangePassword").value(false))
+                .andExpect(content().string(not(containsString("passwordHash"))))
+                .andReturn();
+
+        String newToken = objectMapper.readTree(changeResult.getResponse().getContentAsString())
+                .get("token")
+                .asText();
 
         mockMvc.perform(get("/api/test/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mustChangePassword").value(false));
+
+        mockMvc.perform(get("/api/test/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Phiên đăng nhập không hợp lệ hoặc đã hết hạn"))
+                .andExpect(jsonPath("$.status").doesNotExist());
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -202,5 +240,124 @@ class MeControllerTest {
 
         UserAccount reloaded = userAccountRepository.findById(fresh.getId()).orElseThrow();
         assertTrue(reloaded.isMustChangePassword());
+    }
+
+    @Test
+    void changePasswordRevokesOldTokenAndReturnsWorkingNewToken() throws Exception {
+        UserAccount staff = testUsers.create("pw_revoke", Role.STAFF, AccountStatus.ACTIVE, false);
+        String oldToken = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+
+        MvcResult result = mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"FreshPass1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.expiresAt", matchesPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$")))
+                .andExpect(jsonPath("$.user.username").value("pw_revoke"))
+                .andExpect(jsonPath("$.user.mustChangePassword").value(false))
+                .andReturn();
+
+        String newToken = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("token")
+                .asText();
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Phiên đăng nhập không hợp lệ hoặc đã hết hạn"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("pw_revoke"));
+    }
+
+    @Test
+    void failedPasswordChangesKeepPasswordChangedAtAndOldTokenValid() throws Exception {
+        UserAccount staff = testUsers.create("pw_fail_noop", Role.STAFF, AccountStatus.ACTIVE, false);
+        LocalDateTime initialChangedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS).minusMinutes(5);
+        staff.setPasswordChangedAt(initialChangedAt);
+        staff = userAccountRepository.save(staff);
+
+        String oldToken = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+
+        mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"WrongPass1\",\"newPassword\":\"ValidNew1\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("WRONG_CURRENT_PASSWORD"));
+        assertEquals(initialChangedAt, userAccountRepository.findById(staff.getId()).orElseThrow().getPasswordChangedAt());
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"weak\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
+        assertEquals(initialChangedAt, userAccountRepository.findById(staff.getId()).orElseThrow().getPasswordChangedAt());
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD
+                                + "\",\"newPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PASSWORD_UNCHANGED"));
+        assertEquals(initialChangedAt, userAccountRepository.findById(staff.getId()).orElseThrow().getPasswordChangedAt());
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void changePasswordTwiceInARowWithReturnedToken() throws Exception {
+        UserAccount staff = testUsers.create("pw_twice", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token1 = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+
+        MvcResult firstResult = mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"SecondPass1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andReturn();
+        String token2 = objectMapper.readTree(firstResult.getResponse().getContentAsString())
+                .get("token")
+                .asText();
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Phiên đăng nhập không hợp lệ hoặc đã hết hạn"));
+
+        MvcResult secondResult = mockMvc.perform(put("/api/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token2)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"SecondPass1\",\"newPassword\":\"ThirdPass2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andReturn();
+        String token3 = objectMapper.readTree(secondResult.getResponse().getContentAsString())
+                .get("token")
+                .asText();
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token3))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("pw_twice"));
+    }
+
+    private String tokenIssuedInPast(UserAccount account, Duration age) {
+        JwtService pastJwtService = new JwtService(jwtProperties, Clock.offset(clock, age.negated()));
+        return pastJwtService.issue(account).token();
     }
 }

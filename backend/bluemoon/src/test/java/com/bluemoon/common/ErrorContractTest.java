@@ -321,18 +321,27 @@ class ErrorContractTest {
                 "*/*",
                 "{\"currentPassword\":\"" + TestUsers.DEFAULT_PASSWORD + "\",\"newPassword\":\"NewPass123\"}"
         );
-        assertEquals(204, changePwWildcard.statusCode());
-        assertTrue(changePwWildcard.body().isEmpty());
+        assertEquals(200, changePwWildcard.statusCode());
+        assertJsonContentType(changePwWildcard);
+        JsonNode changePwWildcardJson = objectMapper.readTree(changePwWildcard.body());
+        String freshToken = changePwWildcardJson.get("token").asText();
+        assertFalse(freshToken.isEmpty());
+        assertFalse(changePwWildcardJson.get("expiresAt").asText().isEmpty());
+        assertEquals("b3_normal", changePwWildcardJson.get("user").get("username").asText());
+        assertFalse(changePwWildcardJson.get("user").get("mustChangePassword").asBoolean());
 
         HttpResponse<String> changePwJson = sendRawRequest(
                 "PUT",
                 "/api/me/password",
-                token,
+                freshToken,
                 "application/json",
                 "{\"currentPassword\":\"NewPass123\",\"newPassword\":\"NewPass456\"}"
         );
-        assertEquals(204, changePwJson.statusCode());
-        assertTrue(changePwJson.body().isEmpty());
+        assertEquals(200, changePwJson.statusCode());
+        assertJsonContentType(changePwJson);
+        JsonNode changePwJsonBody = objectMapper.readTree(changePwJson.body());
+        assertFalse(changePwJsonBody.get("token").asText().isEmpty());
+        assertFalse(changePwJsonBody.get("expiresAt").asText().isEmpty());
     }
 
     private void assertJsonContentType(HttpResponse<String> response) {
