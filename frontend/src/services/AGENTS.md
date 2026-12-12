@@ -78,12 +78,10 @@ Transport-only functions grouped by resource (no Chakra, toasts, state, or
 navigation; return `response.data`). Legacy exceptions vs the
 [04 target](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công) (direct
 body, no envelope) — do not copy into new services: the shared `unwrap` tolerates
-`response.data?.data ?? response.data` for wrapped lists, and `usersApi.editDetail`
-returns `response.data.resident`.
+`response.data?.data ?? response.data` for wrapped lists.
 
-- `usersApi` — legacy `/admin/users/*` + `/residents/admin/filter`; target
-  [identity.md](../../../docs/knowledge-base/modules/identity.md) (accounts) and
-  [residence.md](../../../docs/knowledge-base/modules/residence.md) (residents).
+Account administration moved to `identityApi.js` (`/admin/users*` per
+[identity.md](../../../docs/knowledge-base/modules/identity.md)); `usersApi` was removed in M1.
 - `billsApi` — legacy `/admin/bills/*` + `/bills/filter`; target
   [billing.md](../../../docs/knowledge-base/modules/billing.md) and
   [fee.md](../../../docs/knowledge-base/modules/fee.md).

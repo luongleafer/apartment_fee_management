@@ -26,9 +26,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   [00-overview.md#các-điểm-cần-chốt](../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)).
   `isRole` from this file is consumed by sign-in; do not harden fee/billing gating yet.
 - `constants/policy.js` — `ACTIONS`, `ACTION_POLICIES`, `ROUTE_POLICIES`, `can`, `canAccessRoute`,
-  `filterAuthorizedRoutes`, derived from the same proposed matrix. `policy.js` has no
-  app-code consumers yet (test-only; unlike `roles.js:isRole`, which sign-in consumes)
-  and `routes.js` has no role filtering yet (see PROGRESS M1-20); use it to hide
+  `filterAuthorizedRoutes`, derived from the same proposed matrix. Since M1-20 the admin
+  layout consumes `filterAuthorizedRoutes` (and `routes.js` tags the account route with
+  `action: ACTIONS.ACCOUNT_MANAGE`); `roles.js:isRole` is consumed by sign-in. Use policy to hide
   menus/buttons, never as a backend substitute. Note: the proposal marks STAFF ❌ for
   fee/publish/collect, but the fee/billing API sections allow reads for all roles and
   this file grants `FEE_READ`/`BILLING_READ` to all roles — confirmation pending (PROGRESS open decision 1).
@@ -48,8 +48,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   clears the session (and query cache) and redirects to `/auth/sign-in`
   (warning toast on mount only; the 60 s interval branch redirects silently);
   `mustChangePassword` (from `/me` or the stored user) redirects with
-  `replace` to `/auth/change-password`. The JWT is never decoded (no `atob`
-  anywhere in app code); session rules are in
+  `replace` to `/auth/change-password`. The JWT is never decoded anywhere
+  in app code; session rules are in
   [04#xác-thực](../../docs/knowledge-base/04-api-conventions.md#xác-thực).
 - `contexts/SidebarContext.js` — UI-only context (`{ toggleSidebar, setToggleSidebar }`)
   provided by layouts. Keep contexts UI-only; server data belongs to TanStack Query.

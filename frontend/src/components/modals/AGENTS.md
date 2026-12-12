@@ -25,8 +25,8 @@ Generic confirmation dialog built on `BaseModal`.
   `children` (custom body such as a status `Select`), `confirmLabel`,
   `cancelLabel`, `onConfirm`, `isConfirming`, `confirmProps`, `cancelProps`,
   `size` (default `md`).
-- Used for batch activate/delete/notify, status updates, and payment
-  verification.
+- Used for batch status updates (apartment/bill), account lock/unlock, and
+  payment verification.
 
 ## `FilterModal.js`
 

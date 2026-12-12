@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminKeys } from 'services/adminKeys';
-import { usersApi } from 'services/adminApi';
+import {
+  changeAdminUserRole,
+  changeAdminUserStatus,
+  createAdminUser,
+  listAdminUsers,
+  resetAdminUserPassword,
+  updateAdminUser,
+} from 'services/identityApi';
 
-export function useUsersQuery(filters) {
+export function useUsersQuery(params) {
   return useQuery({
-    queryKey: adminKeys.users.list(filters),
-    queryFn: () => usersApi.list(filters),
+    queryKey: adminKeys.users.list(params),
+    queryFn: () => listAdminUsers(params),
   });
 }
 
@@ -15,25 +22,28 @@ export function useUserMutations() {
     queryClient.invalidateQueries({ queryKey: adminKeys.users.root });
 
   return {
-    create: useMutation({ mutationFn: usersApi.create, onSuccess: invalidate }),
+    create: useMutation({
+      mutationFn: (payload) => createAdminUser(payload),
+      onSuccess: invalidate,
+    }),
     update: useMutation({
-      mutationFn: ({ id, payload }) => usersApi.update(id, payload),
+      mutationFn: ({ id, payload }) => updateAdminUser(id, payload),
       onSuccess: invalidate,
     }),
-    remove: useMutation({ mutationFn: usersApi.remove, onSuccess: invalidate }),
-    activate: useMutation({ mutationFn: usersApi.activate, onSuccess: invalidate }),
-    deactivate: useMutation({
-      mutationFn: usersApi.deactivate,
+    changeRole: useMutation({
+      mutationFn: ({ id, role, payload }) =>
+        changeAdminUserRole(id, payload ?? { role }),
       onSuccess: invalidate,
     }),
-    batchActivate: useMutation({
-      mutationFn: usersApi.batchActivate,
+    changeStatus: useMutation({
+      mutationFn: ({ id, status, payload }) =>
+        changeAdminUserStatus(id, payload ?? { status }),
       onSuccess: invalidate,
     }),
-    batchDelete: useMutation({
-      mutationFn: usersApi.batchDelete,
+    resetPassword: useMutation({
+      mutationFn: ({ id, temporaryPassword, payload }) =>
+        resetAdminUserPassword(id, payload ?? { temporaryPassword }),
       onSuccess: invalidate,
     }),
-    notify: useMutation({ mutationFn: usersApi.notify }),
   };
 }

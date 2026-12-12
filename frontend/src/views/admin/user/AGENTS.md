@@ -1,59 +1,52 @@
-# src/views/admin/user/ — resident and account management
+# src/views/admin/user/ — account administration
 
 Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
-`services/adminApi.js` (`usersApi`), `hooks/admin/useAdminUsers.js`.
+`services/identityApi.js` (`listAdminUsers`, `getAdminUser`, `createAdminUser`,
+`updateAdminUser`, `changeAdminUserRole`, `changeAdminUserStatus`,
+`resetAdminUserPassword`), `hooks/admin/useAdminUsers.js`.
 
-> **Legacy baseline:** This folder mixes board-account and resident fields and
-> still includes delete/notification flows. M1-11..M1-20 and M2-14 split
-> account administration (`/admin/users`, lock-not-delete, self/last-admin
-> guards) from resident management (`/households`, `/residents`) and remove
-> `NotifModal` (M5-02). The values shown below are current-code values; the
-> target account status/roles are defined in
-> [identity.md](../../../../../docs/knowledge-base/modules/identity.md).
+> Account administration only (M1-11..M1-20): server-paginated
+> `GET /admin/users`, detail/create/edit/role/status/reset-password against
+> the frozen identity contract. The backend `/admin/users*` endpoints are
+> 🟡 planned, so this screen is verified against contract mocks, not a real
+> endpoint yet. Resident fields and delete/batch/notify flows were removed
+> (locking replaces deletion); `NotifModal.js` is orphaned and untouched
+> (removal is M5-02).
 
 ## Files
 
-- `index.jsx` — page. Holds `filters`, calls `useUsersQuery`, renders
-  `UserTable` with `columnsDataColumns`.
-- `UserTable.js` — the largest admin screen:
-  - search (300 ms debounce), sorting, 5 rows/page, selection;
-  - create/edit/view through `UserModal`;
-  - inline account activation toggle per row (`activate`/`deactivate`);
-  - batch activate, batch delete, and notify flows with `ConfirmModal`;
-  - notification flow stores selected ids in `localStorage.ids`, then opens
-    `NotifModal`;
-  - uses `useUserMutations`.
-- `UserModal.js` — create/edit/view form. Create adds username, password,
-  email, phone, role (`ADMIN`/`USER`); edit/view show phone, role, full name,
-  age, resident status (`THUONGTRU`/`TAMTRU`/`TAMVANG`), and apartment numbers
-  (comma-separated string). Client-side validation disables Save until valid.
-- `FilterModal.js` — shared-filter config: full name, username, apartments,
-  floors, status (`ACTIVATED`/`UNACTIVATED`, mapped to `true`/`false`), role.
-  `apartment` and `floors` are pipe fields.
-- `ColumnsData.js` — re-exports shared configs and defines the 7-column admin
-  user table (id, username, role, phone, email, resident status, account
-  status).
-- `IconButton.js` — action column: view, edit (blocked for admin), delete
-  (blocked for admin, loading/success states).
-- `NotifModal.js` — notification composer. Fetches `/admin/users`, filters out
-  the admin account, lets the user search/select recipients, then posts
-  `/admin/send-noti` with `{ residentIds, message }`. Reads initial ids from
-  `localStorage.ids` and clears them after success.
-  It ignores the `tableData` prop that `UserTable` passes.
+- `index.jsx` — page. Holds server list params
+  (`keyword`/`role`/`status`/`page`/`size`/`sort`), calls `useUsersQuery`,
+  current user from `useMeQuery` (fallback stored user) for the guards.
+- `UserTable.js` (`ColumnTable`) — server page table (no client slicing),
+  prev/next/page-number controls via `getPageRange`, create/edit/view
+  (`UserModal`), separate role (`ChangeRoleModal`) and reset-password
+  (`ResetPasswordModal`) modals, lock/unlock via `ConfirmModal`, errors via
+  `parseApiError` (`fieldErrors` per field, server message otherwise).
+- `UserModal.js` — create sends exactly
+  `{username,fullName,email,phone,role,temporaryPassword}`; edit profile
+  sends exactly `{fullName,email,phone}`; view is read-only detail.
+  Email is optional (empty sends `null`); password fields use
+  `validateNewPassword`.
+- `FilterModal.js` — keyword/role/status filters for the server query.
+- `ColumnsData.js` — account columns (username, fullName, email, phone,
+  role, status, lastLoginAt, createdAt).
+- `IconButton.js` — per-row actions (view/edit/change-role/lock|unlock/
+  reset-password; no delete). Write actions hidden when the role cannot
+  `ACCOUNT_MANAGE`.
+- `guards.js` — pure self/last-admin guards (`isSelfUser` by id,
+  `isSoleActiveAdmin`, `canLockUser`, `canChangeRole`, …); lock/demote are
+  disabled for the current user and the sole active ADMIN.
+- `NotifModal.js` — orphaned legacy notification composer, not mounted here.
 
-## Legacy admin protection
+## Protections
 
-In the current legacy UI, the `admin` account must not be selected, edited,
-deactivated, or deleted. Guards exist in `UserTable` (selection/status/edit),
-`IconButton` (edit/delete), and `NotifModal` (filtered out); keep them intact
-until replaced by M1-18/M1-19 (`self-modification` / `last-admin` + lock-not-delete).
-
-## Gotchas
-
-- `UserTable`'s `handleSubmit` (`UserTable.js`) converts `apartmentNumbers` from a
-  comma-separated string to a trimmed array (or `null`) before calling
-  create/update; `UserModal.handleSubmit` forwards the raw `formData`.
-- The status filter maps `ACTIVATED` → `'true'` and everything else →
-  `'false'`; `None` is dropped by the shared filter modal.
-- Batch operations re-filter selected ids to exclude admin before calling the
-  API.
+Self-modification (`422 SELF_MODIFICATION_NOT_ALLOWED`) and last-admin
+(`422 LAST_ADMIN`) are enforced in `guards.js` (by account id, never by the
+username string `admin`) and surfaced from server error codes via
+`parseApiError` without corrupting the table/form. Routing is ADMIN-only:
+`routes.js` tags `/admin/resident` with `ACTIONS.ACCOUNT_MANAGE` and
+`constants/policy.js:ROUTE_POLICIES` maps it to `ACCOUNT_MANAGE`;
+`layouts/admin/index.js` filters the desktop sidebar and `<Route>`s, and
+passes the same authorized routes through `Navbar` to the mobile drawer
+(`NavbarLinksAdmin`/`SidebarResponsive`).

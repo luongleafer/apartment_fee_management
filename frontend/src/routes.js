@@ -20,6 +20,7 @@ import ChangePassword from 'views/auth/changePassword';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
 import HomePage from 'views/common/HomePage';
+import { ACTIONS } from 'constants/policy';
 // Admin routes
 export const adminRoutes = [
   {
@@ -52,11 +53,12 @@ export const adminRoutes = [
     component: <AdminApartment />,
   },
   {
-    name: 'Resident Management',
+    name: 'Account Management',
     layout: '/admin',
     path: '/resident',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
     component: <UserTable />,
+    action: ACTIONS.ACCOUNT_MANAGE,
   },
   {
     name: 'Bill Management',

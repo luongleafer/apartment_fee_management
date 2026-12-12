@@ -7,32 +7,12 @@ export {
 } from 'variables/columnsData';
 
 export const columnsDataColumns = [
-  {
-    Header: "ID",
-    accessor: "id",
-  },
-  {
-    Header: "USERNAME",
-    accessor: "name",
-  },
-  {
-    Header: "ROLE",
-    accessor: "role",
-  },
-  {
-    Header: "PHONE",
-    accessor: "phone",
-  },
-  {
-    Header: "EMAIL",
-    accessor: "email",
-  },
-  {
-    Header: "RESIDENT STATUS",
-    accessor: "status",
-  },
-  {
-    Header: "ACCOUNT STATUS",
-    accessor: "activation",
-  },
+  { Header: 'Username', accessor: 'username' },
+  { Header: 'Full Name', accessor: 'fullName' },
+  { Header: 'Email', accessor: 'email' },
+  { Header: 'Phone', accessor: 'phone' },
+  { Header: 'Role', accessor: 'role' },
+  { Header: 'Status', accessor: 'status' },
+  { Header: 'Last Login', accessor: 'lastLoginAt' },
+  { Header: 'Created At', accessor: 'createdAt' },
 ];

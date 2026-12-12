@@ -1,40 +1,31 @@
-/*
- * Characterization tests for `useAdminUsers`. The hook and the legacy
- * `/admin/users/*` transport it wraps are being migrated in M1 (see
- * `frontend/src/hooks/AGENTS.md`, `frontend/src/services/AGENTS.md`).
- * `notify` is removal-slated (M5-02) and deliberately does not invalidate.
- */
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from 'test/renderWithProviders';
 import { adminKeys } from 'services/adminKeys';
-import { usersApi } from 'services/adminApi';
-import { useUsersQuery, useUserMutations } from './useAdminUsers';
+import {
+  changeAdminUserRole,
+  changeAdminUserStatus,
+  createAdminUser,
+  getAdminUser,
+  listAdminUsers,
+  resetAdminUserPassword,
+  updateAdminUser,
+} from 'services/identityApi';
+import { useUserMutations, useUsersQuery } from './useAdminUsers';
 
-jest.mock('services/adminApi', () => {
-  const resource = () => ({
-    list: jest.fn(),
-    view: jest.fn(),
-    editDetail: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    remove: jest.fn(),
-    activate: jest.fn(),
-    deactivate: jest.fn(),
-    batchActivate: jest.fn(),
-    batchDelete: jest.fn(),
-    notify: jest.fn(),
-    exportFile: jest.fn(),
-  });
-
-  return {
-    __esModule: true,
-    usersApi: resource(),
-    billsApi: resource(),
-    apartmentsApi: resource(),
-  };
-});
+jest.mock('services/identityApi', () => ({
+  __esModule: true,
+  getMe: jest.fn(),
+  listAdminUsers: jest.fn(),
+  getAdminUser: jest.fn(),
+  createAdminUser: jest.fn(),
+  updateAdminUser: jest.fn(),
+  changeAdminUserRole: jest.fn(),
+  changeAdminUserStatus: jest.fn(),
+  resetAdminUserPassword: jest.fn(),
+  validateNewPassword: (pw) => (pw && pw.length >= 8 ? null : 'weak'),
+}));
 
 function renderHookWithClient(callback, queryClient) {
   return renderHook(callback, {
@@ -46,137 +37,91 @@ function renderHookWithClient(callback, queryClient) {
 
 describe('useUsersQuery', () => {
   let queryClient;
-
   beforeEach(() => {
     jest.clearAllMocks();
     queryClient = createTestQueryClient();
   });
 
-  it('calls usersApi.list with the exact filters and exposes the result', async () => {
-    const filters = { keyword: 'an', role: 'RESIDENT' };
-    const residents = [{ id: 1 }, { id: 2 }];
-    usersApi.list.mockResolvedValue(residents);
+  it('passes list params through to listAdminUsers and exposes the normalized page', async () => {
+    const params = { keyword: 'an', role: 'ACCOUNTANT', status: '', page: 1, size: 20, sort: 'createdAt,desc' };
+    const page = { content: [{ id: 3 }], page: 1, size: 20, totalElements: 21, totalPages: 2 };
+    listAdminUsers.mockResolvedValue(page);
 
-    const { result } = renderHookWithClient(
-      () => useUsersQuery(filters),
-      queryClient,
-    );
+    const { result } = renderHookWithClient(() => useUsersQuery(params), queryClient);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(usersApi.list).toHaveBeenCalledWith(filters);
-    expect(result.current.data).toEqual(residents);
-    expect(queryClient.getQueryData(adminKeys.users.list(filters))).toEqual(
-      residents,
-    );
+    expect(listAdminUsers).toHaveBeenCalledWith(params);
+    expect(result.current.data).toEqual(page);
+    expect(queryClient.getQueryData(adminKeys.users.list(params))).toEqual(page);
   });
 
   it('exposes the query error without retrying', async () => {
     const error = new Error('boom');
-    usersApi.list.mockRejectedValue(error);
-
+    listAdminUsers.mockRejectedValue(error);
     const { result } = renderHookWithClient(
-      () => useUsersQuery({ keyword: 'an' }),
+      () => useUsersQuery({ keyword: 'an', page: 0 }),
       queryClient,
     );
-
     await waitFor(() => expect(result.current.isError).toBe(true));
-
     expect(result.current.error).toBe(error);
-    expect(usersApi.list).toHaveBeenCalledTimes(1);
+    expect(listAdminUsers).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('useUserMutations', () => {
   let queryClient;
-
   beforeEach(() => {
     jest.clearAllMocks();
     queryClient = createTestQueryClient();
   });
 
-  const invalidationCases = [
-    { name: 'create', args: { fullName: 'An' }, calledWith: [{ fullName: 'An' }] },
-    {
-      name: 'update',
-      args: { id: 4, payload: { fullName: 'An' } },
-      calledWith: [4, { fullName: 'An' }],
-    },
-    { name: 'remove', args: 4, calledWith: [4] },
-    { name: 'activate', args: 4, calledWith: [4] },
-    { name: 'deactivate', args: 4, calledWith: [4] },
-    { name: 'batchActivate', args: [1, 2], calledWith: [[1, 2]] },
-    { name: 'batchDelete', args: [1, 2], calledWith: [[1, 2]] },
+  const cases = [
+    { name: 'create', fn: createAdminUser, args: { username: 'a' }, calledWith: [{ username: 'a' }] },
+    { name: 'update', fn: updateAdminUser, args: { id: 4, payload: { fullName: 'An' } }, calledWith: [4, { fullName: 'An' }] },
+    { name: 'changeRole', fn: changeAdminUserRole, args: { id: 4, role: 'STAFF' }, calledWith: [4, { role: 'STAFF' }] },
+    { name: 'changeStatus', fn: changeAdminUserStatus, args: { id: 4, status: 'LOCKED' }, calledWith: [4, { status: 'LOCKED' }] },
+    { name: 'resetPassword', fn: resetAdminUserPassword, args: { id: 4, temporaryPassword: 'newpass123' }, calledWith: [4, { temporaryPassword: 'newpass123' }] },
   ];
 
-  it.each(invalidationCases)(
-    '$name calls the service and invalidates the users root',
-    async ({ name, args, calledWith }) => {
-      usersApi[name].mockResolvedValue({ ok: true });
-      const invalidate = jest
-        .spyOn(queryClient, 'invalidateQueries')
-        .mockResolvedValue(undefined);
-      const { result } = renderHookWithClient(
-        () => useUserMutations(),
-        queryClient,
-      );
+  it.each(cases)('$name calls the service and invalidates the users root', async ({ name, fn, args, calledWith }) => {
+    fn.mockResolvedValue({ ok: true });
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    const { result } = renderHookWithClient(() => useUserMutations(), queryClient);
 
-      await act(async () => {
-        await result.current[name].mutateAsync(args);
-      });
+    await act(async () => {
+      await result.current[name].mutateAsync(args);
+    });
 
-      // TanStack Query v5 appends a context argument after the variables.
-      expect(usersApi[name]).toHaveBeenCalledTimes(1);
-      expect(usersApi[name].mock.calls[0].slice(0, calledWith.length)).toEqual(
-        calledWith,
-      );
-      expect(invalidate).toHaveBeenCalledWith({
-        queryKey: adminKeys.users.root,
-      });
-    },
-  );
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn.mock.calls[0].slice(0, calledWith.length)).toEqual(calledWith);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.users.root });
+    expect(getAdminUser).not.toHaveBeenCalled();
+  });
 
   it('does not invalidate when a mutation fails', async () => {
-    const error = new Error('forbidden');
-    usersApi.remove.mockRejectedValueOnce(error);
-    const invalidate = jest
-      .spyOn(queryClient, 'invalidateQueries')
-      .mockResolvedValue(undefined);
-    const { result } = renderHookWithClient(
-      () => useUserMutations(),
-      queryClient,
-    );
+    const error = new Error('nope');
+    changeAdminUserStatus.mockRejectedValueOnce(error);
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    const { result } = renderHookWithClient(() => useUserMutations(), queryClient);
 
     let rejected;
     await act(async () => {
-      rejected = await result.current.remove.mutateAsync(9).catch((err) => err);
+      rejected = await result.current.changeStatus
+        .mutateAsync({ id: 9, status: 'LOCKED' })
+        .catch((err) => err);
     });
 
     expect(rejected).toBe(error);
-    expect(usersApi.remove).toHaveBeenCalledTimes(1);
-    expect(usersApi.remove.mock.calls[0][0]).toBe(9);
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('sends notify without invalidating (removal-slated, M5-02)', async () => {
-    usersApi.notify.mockResolvedValue({ ok: true });
-    const invalidate = jest
-      .spyOn(queryClient, 'invalidateQueries')
-      .mockResolvedValue(undefined);
-    const { result } = renderHookWithClient(
-      () => useUserMutations(),
-      queryClient,
-    );
-
-    await act(async () => {
-      await result.current.notify.mutateAsync({ ids: [1, 2], message: 'hello' });
-    });
-
-    expect(usersApi.notify).toHaveBeenCalledTimes(1);
-    expect(usersApi.notify.mock.calls[0][0]).toEqual({
-      ids: [1, 2],
-      message: 'hello',
-    });
-    expect(invalidate).not.toHaveBeenCalled();
+  it('exposes no legacy remove/activate/batch/notify mutations', () => {
+    const { result } = renderHookWithClient(() => useUserMutations(), queryClient);
+    expect(result.current.remove).toBeUndefined();
+    expect(result.current.activate).toBeUndefined();
+    expect(result.current.deactivate).toBeUndefined();
+    expect(result.current.batchActivate).toBeUndefined();
+    expect(result.current.batchDelete).toBeUndefined();
+    expect(result.current.notify).toBeUndefined();
   });
 });

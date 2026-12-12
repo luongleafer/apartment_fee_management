@@ -19,9 +19,21 @@ import PropTypes from 'prop-types';
 import { SidebarResponsive } from 'components/sidebar/Sidebar';
 import routes from 'routes';
 import queryClient from 'queryClient';
+import { filterAuthorizedRoutes } from 'constants/policy';
+import { useMeQuery } from 'hooks/useMe';
+import { getStoredUser } from 'services/session';
 
 export default function HeaderLinks(props) {
-  const { secondary } = props;
+  const { secondary, routes: routesProp } = props;
+  // Mobile drawer must not leak ADMIN-only routes (e.g. account admin) to
+  // ACCOUNTANT/STAFF. The admin layout passes its already-filtered
+  // `authorizedRoutes` down as `routesProp`; when mounted without it, filter
+  // the full registry here using GET /me (fallback: stored user) — never
+  // decode the JWT. Mirrors layouts/admin/index.js:Dashboard.
+  const { data: me } = useMeQuery();
+  const currentUser = me || getStoredUser();
+  const authorizedRoutes =
+    routesProp ?? filterAuthorizedRoutes(currentUser?.role, routes);
   const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
   const toast = useToast();
@@ -64,7 +76,7 @@ export default function HeaderLinks(props) {
       p='10px'
       borderRadius='30px'
       boxShadow={shadow}>
-      <SidebarResponsive routes={routes} />
+      <SidebarResponsive routes={authorizedRoutes} />
       <Button
         variant='no-hover'
         bg='transparent'
@@ -124,4 +136,5 @@ HeaderLinks.propTypes = {
   fixed: PropTypes.bool,
   secondary: PropTypes.bool,
   onOpen: PropTypes.func,
+  routes: PropTypes.arrayOf(PropTypes.object),
 };

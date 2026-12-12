@@ -103,8 +103,28 @@ describe('permission matrix', () => {
 describe('route policy', () => {
   it('maps the current admin routes', () => {
     expect(canAccessRoute(ROLES.STAFF, '/admin/bill')).toBe(true);
-    expect(canAccessRoute(ROLES.STAFF, '/admin/resident')).toBe(true);
     expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/apartment')).toBe(true);
+  });
+
+  it('keeps account administration (/admin/resident) ADMIN-only', () => {
+    expect(getRouteAction('/admin/resident')).toBe(ACTIONS.ACCOUNT_MANAGE);
+    expect(canAccessRoute(ROLES.ADMIN, '/admin/resident')).toBe(true);
+    expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/resident')).toBe(false);
+    expect(canAccessRoute(ROLES.STAFF, '/admin/resident')).toBe(false);
+
+    const routes = [
+      { path: '/admin/resident' },
+      { path: '/admin/dashboard' },
+    ];
+    expect(
+      filterAuthorizedRoutes(ROLES.ADMIN, routes).map((route) => route.path),
+    ).toEqual(['/admin/resident', '/admin/dashboard']);
+    expect(
+      filterAuthorizedRoutes(ROLES.ACCOUNTANT, routes).map((route) => route.path),
+    ).toEqual(['/admin/dashboard']);
+    expect(
+      filterAuthorizedRoutes(ROLES.STAFF, routes).map((route) => route.path),
+    ).toEqual(['/admin/dashboard']);
   });
 
   it('leaves unmapped routes untouched during migration', () => {

@@ -1,9 +1,13 @@
 import api from 'services/apiConfig';
 import { parseApiError } from 'services/apiErrors';
+import { buildPageQuery, normalizePageResponse } from 'services/pagination';
 
-// Transport for the identity self-service endpoints in
-// docs/knowledge-base/modules/identity.md: GET /me, PUT /me, PUT /me/password.
-// The user is taken from the JWT by the backend, so no userId is ever sent.
+// Transport for the identity endpoints in
+// docs/knowledge-base/modules/identity.md: self-service GET /me, PUT /me,
+// PUT /me/password, plus account administration under /admin/users*
+// (planned backend endpoints, built against the frozen contract).
+// The user is taken from the JWT by the backend, so no userId is ever sent
+// for self-service calls.
 
 export function getMe() {
   return api.get('/me').then((response) => response.data);
@@ -59,4 +63,68 @@ export function passwordErrorToFieldErrors(parsed) {
 
 export function parsePasswordError(error) {
   return passwordErrorToFieldErrors(parseApiError(error));
+}
+
+// --- Account administration (ADMIN only) ------------------------------------
+// Payloads are whitelisted by destructuring so stray form fields (role or
+// status piggybacked on an edit, resident fields, ...) are dropped.
+
+export function listAdminUsers({ keyword, role, status, page, size, sort } = {}) {
+  const params = buildPageQuery({
+    page,
+    size,
+    sort,
+    filters: { keyword, role, status },
+  });
+  return api
+    .get('/admin/users', { params })
+    .then((response) => normalizePageResponse(response.data, params));
+}
+
+export function getAdminUser(id) {
+  return api.get(`/admin/users/${id}`).then((response) => response.data);
+}
+
+export function createAdminUser({
+  username,
+  fullName,
+  email,
+  phone,
+  role,
+  temporaryPassword,
+} = {}) {
+  return api
+    .post('/admin/users', { username, fullName, email, phone, role, temporaryPassword })
+    .then((response) => response.data);
+}
+
+export function updateAdminUser(id, { fullName, email, phone } = {}) {
+  return api
+    .put(`/admin/users/${id}`, { fullName, email, phone })
+    .then((response) => response.data);
+}
+
+export function changeAdminUserRole(id, roleOrPayload) {
+  const role = typeof roleOrPayload === 'string' ? roleOrPayload : roleOrPayload?.role;
+  return api
+    .put(`/admin/users/${id}/role`, { role })
+    .then((response) => response.data);
+}
+
+export function changeAdminUserStatus(id, statusOrPayload) {
+  const status =
+    typeof statusOrPayload === 'string' ? statusOrPayload : statusOrPayload?.status;
+  return api
+    .put(`/admin/users/${id}/status`, { status })
+    .then((response) => response.data);
+}
+
+export function resetAdminUserPassword(id, passwordOrPayload) {
+  const temporaryPassword =
+    typeof passwordOrPayload === 'string'
+      ? passwordOrPayload
+      : passwordOrPayload?.temporaryPassword;
+  return api
+    .post(`/admin/users/${id}/reset-password`, { temporaryPassword })
+    .then((response) => response.data);
 }

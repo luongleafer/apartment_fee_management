@@ -13,7 +13,6 @@
     "@tanstack/react-table": "^8.19.3",
     "axios": "^1.8.4",
     "framer-motion": "^11.3.7",
-    "jwt-decode": "^4.0.0",
     "npm-force-resolutions": "^0.0.10",
     "react": "^18.3.1",
     "react-custom-scrollbars-2": "^4.5.0",

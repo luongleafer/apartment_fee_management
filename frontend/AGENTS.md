@@ -38,7 +38,7 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/views/admin/`           | [src/views/admin/AGENTS.md](src/views/admin/AGENTS.md)                   | Board screens index + cross-cutting rules                       |
 | `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and residents (legacy until M2)                  |
 | `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4)            |
-| `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Mixed account/resident screen (legacy until M1/M2)              |
+| `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Account-administration screen (ADMIN-only via policy)           |
 | `src/views/admin/utilities/` | [AGENTS.md](src/views/admin/utilities/AGENTS.md)                         | Batch bill creation screens (not routed)                        |
 
 Covered via [src/AGENTS.md](src/AGENTS.md) (no separate branch file): `src/authguard/`, `src/constants/`, `src/contexts/`, `src/utils/`, `src/variables/`, `src/test/`, `src/assets/`, `src/views/auth/`, `src/views/common/` and `src/views/user/` — see the *Top-level files* / *Core subfolders* sections there (and [views/AGENTS.md](src/views/AGENTS.md) for the view folders).
@@ -57,7 +57,7 @@ Frontend-local facts only; each rule's contract is owned by the linked doc.
 | 7  | Use theme tokens; compose modals from `BaseModal`/`ConfirmModal`/`FilterModal` | [theme/AGENTS.md](src/theme/AGENTS.md), [modals/AGENTS.md](src/components/modals/AGENTS.md) |
 | 8  | Register pages in `src/routes.js` | [src/AGENTS.md](src/AGENTS.md) |
 | 9  | Exports are backend files (Excel exports: [reporting API](../docs/knowledge-base/modules/reporting.md#api-nháp)); receipt/notice endpoints return JSON that the FE renders and prints in the browser ([00-overview item 2](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)) | [04#đặt-tên-endpoint](../docs/knowledge-base/04-api-conventions.md#đặt-tên-endpoint), [00-overview item 2](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt), [billing API](../docs/knowledge-base/modules/billing.md#api-nháp) |
-| 10 | The hardcoded `admin` guard in `views/admin/user` stays until M1-18/M1-19 (see [user/AGENTS.md](src/views/admin/user/AGENTS.md)) | [identity rules](../docs/knowledge-base/modules/identity.md#quy-tắc-nghiệp-vụ) |
+| 10 | Account administration in `views/admin/user` is ADMIN-only via `constants/policy.js`; self/last-admin guards are by account id in `views/admin/user/guards.js` (see [user/AGENTS.md](src/views/admin/user/AGENTS.md)). The remaining hardcoded `admin` string guard + direct calls live only in orphaned `NotifModal.js`, slated for removal in M5-02 | [identity rules](../docs/knowledge-base/modules/identity.md#quy-tắc-nghiệp-vụ) |
 
 Language boundary: these frontend files stay English (code-adjacent); `docs/knowledge-base` stays Vietnamese per [`../AGENTS.md`](../AGENTS.md) — link to it, never restate or translate it here.
 

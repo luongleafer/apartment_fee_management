@@ -20,11 +20,7 @@ jest.mock('services/adminApi', () => {
     create: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
-    activate: jest.fn(),
-    deactivate: jest.fn(),
     batchActivate: jest.fn(),
-    batchDelete: jest.fn(),
-    notify: jest.fn(),
     confirmPayment: jest.fn(),
     batchUpdateStatus: jest.fn(),
     viewResidents: jest.fn(),
@@ -33,7 +29,6 @@ jest.mock('services/adminApi', () => {
 
   return {
     __esModule: true,
-    usersApi: resource(),
     billsApi: resource(),
     apartmentsApi: resource(),
   };

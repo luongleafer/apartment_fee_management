@@ -1,15 +1,22 @@
 import api from 'services/apiConfig';
 import { identity } from 'test/fixtures';
 import {
+  changeAdminUserRole,
+  changeAdminUserStatus,
   changePassword,
+  createAdminUser,
+  getAdminUser,
   getMe,
+  listAdminUsers,
+  resetAdminUserPassword,
+  updateAdminUser,
   updateMe,
   validateNewPassword,
 } from './identityApi';
 
 jest.mock('services/apiConfig', () => ({
   __esModule: true,
-  default: { get: jest.fn(), put: jest.fn() },
+  default: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
 }));
 
 describe('identityApi', () => {
@@ -51,6 +58,99 @@ describe('identityApi', () => {
     });
     const body = api.put.mock.calls[0][1];
     expect(body).not.toHaveProperty('userId');
+  });
+});
+
+describe('identityApi account administration', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('listAdminUsers sends page/size/sort/filters as query params and normalizes the page', async () => {
+    api.get.mockResolvedValue({ data: identity.accountPage });
+
+    await expect(
+      listAdminUsers({ keyword: ' an ', role: 'ACCOUNTANT', status: 'ACTIVE', page: 1, size: 20, sort: 'createdAt,desc', extra: 'drop' }),
+    ).resolves.toEqual(identity.accountPage);
+
+    expect(api.get).toHaveBeenCalledWith('/admin/users', {
+      params: {
+        page: 1,
+        size: 20,
+        sort: 'createdAt,desc',
+        keyword: 'an',
+        role: 'ACCOUNTANT',
+        status: 'ACTIVE',
+      },
+    });
+  });
+
+  it('listAdminUsers drops blank filters and defaults paging', async () => {
+    api.get.mockResolvedValue({ data: identity.accountPage });
+
+    await listAdminUsers({ keyword: '', role: undefined, status: null });
+
+    expect(api.get).toHaveBeenCalledWith('/admin/users', {
+      params: { page: 0, size: 20 },
+    });
+  });
+
+  it('getAdminUser calls GET /admin/users/{id}', async () => {
+    api.get.mockResolvedValue({ data: identity.account });
+
+    await expect(getAdminUser(3)).resolves.toEqual(identity.account);
+    expect(api.get).toHaveBeenCalledWith('/admin/users/3');
+  });
+
+  it('createAdminUser sends exactly the create whitelist to POST /admin/users', async () => {
+    api.post.mockResolvedValue({ data: identity.account, status: 201 });
+
+    await createAdminUser({ ...identity.createAccountRequest, id: 9, status: 'ACTIVE' });
+
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/admin/users', identity.createAccountRequest);
+  });
+
+  it('updateAdminUser sends exactly {fullName,email,phone} to PUT /admin/users/{id}', async () => {
+    api.put.mockResolvedValue({ data: identity.account });
+
+    await updateAdminUser(3, { ...identity.updateAccountRequest, role: 'ADMIN', status: 'LOCKED', username: 'x' });
+
+    expect(api.put).toHaveBeenCalledWith('/admin/users/3', identity.updateAccountRequest);
+  });
+
+  it('changeAdminUserRole sends exactly {role} to PUT /admin/users/{id}/role', async () => {
+    api.put.mockResolvedValue({ data: { ...identity.account, role: 'STAFF' } });
+
+    await changeAdminUserRole(3, { role: 'STAFF', status: 'LOCKED' });
+    await changeAdminUserRole(3, 'ADMIN');
+
+    expect(api.put).toHaveBeenCalledWith('/admin/users/3/role', { role: 'STAFF' });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/users/3/role', { role: 'ADMIN' });
+  });
+
+  it('changeAdminUserStatus sends exactly {status} to PUT /admin/users/{id}/status', async () => {
+    api.put.mockResolvedValue({ data: { ...identity.account, status: 'LOCKED' } });
+
+    await changeAdminUserStatus(3, { status: 'LOCKED', role: 'ADMIN' });
+    await changeAdminUserStatus(3, 'ACTIVE');
+
+    expect(api.put).toHaveBeenCalledWith('/admin/users/3/status', { status: 'LOCKED' });
+    expect(api.put).toHaveBeenLastCalledWith('/admin/users/3/status', { status: 'ACTIVE' });
+  });
+
+  it('resetAdminUserPassword posts {temporaryPassword} and resolves undefined on 204', async () => {
+    api.post.mockResolvedValue({ data: undefined, status: 204 });
+
+    await expect(
+      resetAdminUserPassword(3, { temporaryPassword: 'dummy-password', role: 'ADMIN' }),
+    ).resolves.toBeUndefined();
+    await expect(resetAdminUserPassword(3, 'dummy-password')).resolves.toBeUndefined();
+
+    expect(api.post).toHaveBeenCalledWith('/admin/users/3/reset-password', {
+      temporaryPassword: 'dummy-password',
+    });
+    expect(api.post).toHaveBeenCalledTimes(2);
   });
 });
 
