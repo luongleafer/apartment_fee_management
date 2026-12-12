@@ -83,4 +83,120 @@ class AccountServiceTest {
         assertEquals(Role.ACCOUNTANT, response.user().role());
         assertFalse(response.user().mustChangePassword());
     }
+
+    @Test
+    void changeOwnPasswordUsesOneInstantForPasswordChangedAtAndTokenIssuedAt() {
+        UserAccountRepository repo = mock(UserAccountRepository.class);
+        PasswordEncoder encoder = new BCryptPasswordEncoder();
+        JwtProperties props = new JwtProperties(
+                Base64.getEncoder().encodeToString(KEY_64_BYTES),
+                Duration.ofHours(8)
+        );
+        Clock steppingClock = new SteppingClock(
+                Instant.parse("2026-12-12T08:00:00.987Z"),
+                VIETNAM_ZONE,
+                Duration.ofSeconds(1)
+        );
+        JwtService issuingJwtService = new JwtService(props, steppingClock);
+
+        UserAccount account = new UserAccount();
+        account.setId(43L);
+        account.setUsername("ketoan02");
+        account.setFullName("Trần Thị B");
+        account.setRole(Role.ACCOUNTANT);
+        account.setStatus(AccountStatus.ACTIVE);
+        account.setMustChangePassword(true);
+        account.setPasswordHash(encoder.encode("OldPass123"));
+        when(repo.findById(43L)).thenReturn(Optional.of(account));
+
+        AccountService accountService = new AccountService(repo, encoder, issuingJwtService, steppingClock);
+        LoginResponse response = accountService.changeOwnPassword(
+                43L,
+                new ChangePasswordRequest("OldPass123", "BrandNew9")
+        );
+
+        JwtService verifyingJwtService = new JwtService(
+                props,
+                Clock.fixed(Instant.parse("2026-12-12T08:00:05Z"), VIETNAM_ZONE)
+        );
+        TokenClaims claims = verifyingJwtService.parseClaims(response.token()).orElseThrow();
+        Instant expectedInstant = Instant.parse("2026-12-12T08:00:00Z");
+
+        assertEquals(expectedInstant, claims.issuedAt());
+        assertEquals(account.getPasswordChangedAt().atZone(VIETNAM_ZONE).toInstant(), claims.issuedAt());
+        assertEquals(
+                LocalDateTime.ofInstant(expectedInstant.plus(Duration.ofHours(8)), VIETNAM_ZONE),
+                response.expiresAt()
+        );
+    }
+
+    @Test
+    void changeOwnPasswordConvertsPasswordChangedAtUsingClockZone() {
+        ZoneId kiritimatiZone = ZoneId.of("Pacific/Kiritimati");
+        Clock kiritimatiClock = Clock.fixed(Instant.parse("2026-12-12T08:00:00.456Z"), kiritimatiZone);
+
+        UserAccountRepository repo = mock(UserAccountRepository.class);
+        PasswordEncoder encoder = new BCryptPasswordEncoder();
+        JwtService jwtService = new JwtService(
+                new JwtProperties(Base64.getEncoder().encodeToString(KEY_64_BYTES), Duration.ofHours(8)),
+                kiritimatiClock
+        );
+
+        UserAccount account = new UserAccount();
+        account.setId(44L);
+        account.setUsername("staff_zone");
+        account.setFullName("Lê Văn C");
+        account.setRole(Role.STAFF);
+        account.setStatus(AccountStatus.ACTIVE);
+        account.setMustChangePassword(false);
+        account.setPasswordHash(encoder.encode("OldPass123"));
+        when(repo.findById(44L)).thenReturn(Optional.of(account));
+
+        AccountService accountService = new AccountService(repo, encoder, jwtService, kiritimatiClock);
+        LoginResponse response = accountService.changeOwnPassword(
+                44L,
+                new ChangePasswordRequest("OldPass123", "BrandNew9")
+        );
+
+        Instant expectedInstant = Instant.parse("2026-12-12T08:00:00Z");
+        LocalDateTime expectedChangedAt = LocalDateTime.ofInstant(expectedInstant, kiritimatiZone);
+        TokenClaims claims = jwtService.parseClaims(response.token()).orElseThrow();
+
+        assertEquals(expectedChangedAt, account.getPasswordChangedAt());
+        assertEquals(expectedInstant, claims.issuedAt());
+        assertEquals(account.getPasswordChangedAt().atZone(kiritimatiZone).toInstant(), claims.issuedAt());
+        assertEquals(
+                LocalDateTime.ofInstant(expectedInstant.plus(Duration.ofHours(8)), kiritimatiZone),
+                response.expiresAt()
+        );
+    }
+
+    private static final class SteppingClock extends Clock {
+        private final ZoneId zone;
+        private final Duration step;
+        private Instant current;
+
+        private SteppingClock(Instant initial, ZoneId zone, Duration step) {
+            this.current = initial;
+            this.zone = zone;
+            this.step = step;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new SteppingClock(current, zone, step);
+        }
+
+        @Override
+        public Instant instant() {
+            Instant value = current;
+            current = current.plus(step);
+            return value;
+        }
+    }
 }

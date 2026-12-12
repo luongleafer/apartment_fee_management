@@ -1,12 +1,16 @@
 package com.bluemoon.identity;
 
+import com.bluemoon.common.exception.ApiErrorWriter;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
 import com.bluemoon.identity.repository.UserAccountRepository;
+import com.bluemoon.identity.security.JwtAuthenticationFilter;
 import com.bluemoon.identity.security.JwtProperties;
 import com.bluemoon.identity.security.JwtService;
 import com.bluemoon.support.TestUsers;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -18,6 +22,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -27,14 +35,17 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -63,6 +74,12 @@ class SecurityPipelineTest {
 
     @Autowired
     private Clock clock;
+
+    @Autowired
+    private ApiErrorWriter apiErrorWriter;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
@@ -396,6 +413,58 @@ class SecurityPipelineTest {
         String staleToken = beforeChangeJwt.issue(user).token();
 
         expectInvalidSession(staleToken);
+    }
+
+    @Test
+    void revocationCheckUsesClockZoneNotDefaultOrVietnamZone() throws Exception {
+        ZoneId kiritimatiZone = ZoneId.of("Pacific/Kiritimati");
+        Instant changeInstant = Instant.parse("2026-12-12T08:00:00Z");
+        Clock kiritimatiClock = Clock.fixed(changeInstant, kiritimatiZone);
+
+        UserAccount user = testUsers.create("pw_zone", Role.STAFF, AccountStatus.ACTIVE, false);
+        user.setPasswordChangedAt(LocalDateTime.ofInstant(changeInstant, kiritimatiZone));
+        userAccountRepository.save(user);
+
+        JwtService kiritimatiJwt = new JwtService(jwtProperties, kiritimatiClock);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                kiritimatiJwt,
+                userAccountRepository,
+                apiErrorWriter,
+                kiritimatiClock
+        );
+
+        String tokenAtChange = kiritimatiJwt.issue(user, changeInstant).token();
+        String tokenBeforeChange = kiritimatiJwt.issue(user, changeInstant.minusSeconds(1)).token();
+
+        try {
+            SecurityContextHolder.clearContext();
+            MockHttpServletRequest acceptedReq = new MockHttpServletRequest("GET", "/api/test/me");
+            acceptedReq.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAtChange);
+            MockHttpServletResponse acceptedRes = new MockHttpServletResponse();
+            MockFilterChain acceptedChain = new MockFilterChain();
+
+            filter.doFilter(acceptedReq, acceptedRes, acceptedChain);
+
+            assertNotNull(acceptedChain.getRequest());
+            assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+
+            SecurityContextHolder.clearContext();
+            MockHttpServletRequest revokedReq = new MockHttpServletRequest("GET", "/api/test/me");
+            revokedReq.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + tokenBeforeChange);
+            MockHttpServletResponse revokedRes = new MockHttpServletResponse();
+            MockFilterChain revokedChain = new MockFilterChain();
+
+            filter.doFilter(revokedReq, revokedRes, revokedChain);
+
+            assertNull(revokedChain.getRequest());
+            assertEquals(401, revokedRes.getStatus());
+            JsonNode body = objectMapper.readTree(revokedRes.getContentAsString(StandardCharsets.UTF_8));
+            assertEquals("UNAUTHORIZED", body.get("code").asText());
+            assertEquals("Phiên đăng nhập không hợp lệ hoặc đã hết hạn", body.get("message").asText());
+            assertFalse(body.has("status"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test
