@@ -252,12 +252,12 @@ class CollectionPeriodControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].id").value(serviceFee.getId()))
-                .andExpect(jsonPath("$[0].unitPrice").value(10000))
-                .andExpect(jsonPath("$[0].overrideUnitPrice").value(12000))
+                .andExpect(jsonPath("$[0].unitPrice").value(12000))
+                .andExpect(jsonPath("$[0].overrideUnitPrice").doesNotExist())
                 .andExpect(jsonPath("$[0].isActive").value(true))
                 .andExpect(jsonPath("$[1].id").value(mgmtFee.getId()))
                 .andExpect(jsonPath("$[1].unitPrice").value(7000))
-                .andExpect(jsonPath("$[1].overrideUnitPrice").value(7000));
+                .andExpect(jsonPath("$[1].overrideUnitPrice").doesNotExist());
 
         // Re-adding an existing fee skips it without overwriting overrideUnitPrice
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
@@ -272,9 +272,10 @@ class CollectionPeriodControllerTest {
                                 """.formatted(serviceFee.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].overrideUnitPrice").value(12000));
+                .andExpect(jsonPath("$[0].unitPrice").value(12000))
+                .andExpect(jsonPath("$[0].overrideUnitPrice").doesNotExist());
 
-        // Changing fee type default unitPrice later does NOT change period's overrideUnitPrice
+        // Changing fee type default unitPrice later does NOT change period's effective unitPrice
         mockMvc.perform(put("/api/fee-types/" + mgmtFee.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -290,8 +291,10 @@ class CollectionPeriodControllerTest {
         mockMvc.perform(get("/api/periods/" + draft.getId() + "/fees")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[1].unitPrice").value(9500))
-                .andExpect(jsonPath("$[1].overrideUnitPrice").value(7000));
+                .andExpect(jsonPath("$[0].unitPrice").value(12000))
+                .andExpect(jsonPath("$[0].overrideUnitPrice").doesNotExist())
+                .andExpect(jsonPath("$[1].unitPrice").value(7000))
+                .andExpect(jsonPath("$[1].overrideUnitPrice").doesNotExist());
     }
 
     @Test

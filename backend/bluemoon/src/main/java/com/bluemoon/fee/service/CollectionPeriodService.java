@@ -247,7 +247,6 @@ public class CollectionPeriodService {
         return new PeriodFeeResponse(
                 feeType.getId(),
                 feeType.getName(),
-                feeType.getUnitPrice(),
                 periodFee.getUnitPriceOverride(),
                 feeType.getCalcMethod(),
                 feeType.isActive()
