@@ -10,7 +10,7 @@
 | UC02 | Đăng ký (cấp) tài khoản | ADMIN | identity | v1 |
 | UC03 | Phân quyền, khóa/mở tài khoản, đặt lại mật khẩu | ADMIN | identity | v1 |
 | UC04 | Đổi mật khẩu, sửa thông tin cá nhân | Tất cả | identity | v1 |
-| UC05 | Quản lý căn hộ | ADMIN, STAFF | residence | v1 |
+| UC05 | Quản lý căn hộ và chủ sở hữu | ADMIN, STAFF | residence | v1 |
 | UC06 | Quản lý hộ gia đình | ADMIN, STAFF | residence | v1 |
 | UC07 | Quản lý nhân khẩu, biến đổi nhân khẩu | ADMIN, STAFF | residence | v1 |
 | UC08 | Quản lý tạm trú, tạm vắng | ADMIN, STAFF | residence | v1 |

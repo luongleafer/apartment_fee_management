@@ -20,6 +20,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,7 +31,8 @@ import java.util.Optional;
  * Turns a {@code Bearer} token into a {@link com.bluemoon.common.security.CurrentUser} principal.
  * <ul>
  *   <li>No Bearer header: passes through; a protected endpoint then gets 401 from the entry point.</li>
- *   <li>Invalid or expired token, or deleted account: 401 {@code UNAUTHORIZED}. Locked account: 401 {@code ACCOUNT_LOCKED}.</li>
+ *   <li>Invalid or expired token, deleted account, or token issued before {@code passwordChangedAt}:
+ *       401 {@code UNAUTHORIZED}. Locked account: 401 {@code ACCOUNT_LOCKED}.</li>
  *   <li>Role and {@code mustChangePassword} come from the database row, so locking an account or changing its role
  *       takes effect on the very next request.</li>
  *   <li>Skips {@code POST /api/auth/login}: the frontend always attaches its stored token, even a stale one.</li>
@@ -43,15 +48,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserAccountRepository userAccountRepository;
     private final ApiErrorWriter apiErrorWriter;
+    private final Clock clock;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserAccountRepository userAccountRepository,
-            ApiErrorWriter apiErrorWriter
+            ApiErrorWriter apiErrorWriter,
+            Clock clock
     ) {
         this.jwtService = jwtService;
         this.userAccountRepository = userAccountRepository;
         this.apiErrorWriter = apiErrorWriter;
+        this.clock = clock;
     }
 
     @Override
@@ -73,8 +81,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(BEARER_PREFIX.length()).trim();
-        Optional<Long> userIdOpt = jwtService.parseUserId(token);
-        if (userIdOpt.isEmpty()) {
+        Optional<TokenClaims> claimsOpt = jwtService.parseClaims(token);
+        if (claimsOpt.isEmpty()) {
             apiErrorWriter.write(
                     response,
                     HttpStatus.UNAUTHORIZED,
@@ -83,10 +91,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             );
             return;
         }
+        TokenClaims claims = claimsOpt.get();
 
         Optional<UserAccount> accountOpt;
         try {
-            accountOpt = userAccountRepository.findById(userIdOpt.get());
+            accountOpt = userAccountRepository.findById(claims.userId());
         } catch (DataAccessException ex) {
             // Must not escape the chain: a database outage has to reach the client as 500, never as 401,
             // which the frontend treats as "logged out".
@@ -110,6 +119,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         UserAccount account = accountOpt.get();
+        if (isRevokedByPasswordChange(claims, account)) {
+            apiErrorWriter.write(
+                    response,
+                    HttpStatus.UNAUTHORIZED,
+                    "UNAUTHORIZED",
+                    "Phiên đăng nhập không hợp lệ hoặc đã hết hạn"
+            );
+            return;
+        }
+
         if (account.getStatus() == AccountStatus.LOCKED) {
             apiErrorWriter.write(
                     response,
@@ -134,5 +153,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isRevokedByPasswordChange(TokenClaims claims, UserAccount account) {
+        LocalDateTime passwordChangedAt = account.getPasswordChangedAt();
+        if (passwordChangedAt == null) {
+            return false;
+        }
+        Instant changedAt = passwordChangedAt.truncatedTo(ChronoUnit.SECONDS)
+                .atZone(clock.getZone())
+                .toInstant();
+        return claims.issuedAt().isBefore(changedAt);
     }
 }
