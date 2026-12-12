@@ -125,12 +125,6 @@ public class CollectionPeriodService {
         if (period.getStatus() == PeriodStatus.CLOSED) {
             throw new ConflictException("PERIOD_CLOSED", "Đợt thu đã đóng, không thể chỉnh sửa");
         }
-        if (request.status() != null) {
-            throw new BusinessRuleException(
-                    "PERIOD_STATUS_NOT_EDITABLE",
-                    "Không thể thay đổi trạng thái đợt thu trực tiếp"
-            );
-        }
 
         LocalDate newStartDate = request.startDate() != null ? request.startDate() : period.getStartDate();
         LocalDate newEndDate = request.endDate() != null ? request.endDate() : period.getEndDate();

@@ -28,6 +28,7 @@ import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -248,8 +249,10 @@ class CollectionPeriodControllerTest {
                                   "status": "OPEN"
                                 }
                                 """))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("PERIOD_STATUS_NOT_EDITABLE"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        assertEquals(PeriodStatus.DRAFT, collectionPeriodRepository.findById(draft.getId()).orElseThrow().getStatus());
 
         mockMvc.perform(patch("/api/periods/" + closed.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
