@@ -35,11 +35,17 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
   runs before `identityApi.changePassword`; server codes map onto fields
   (`WRONG_CURRENT_PASSWORD`→current, `PASSWORD_UNCHANGED`→new,
   `VALIDATION_ERROR`→`errors[]`) and the form is never cleared on error. On
-  success it refetches `/me`, clears the stored flag and lands on the dashboard.
+  success it stores the fresh `LoginResponse` token via
+  `identityApi.storeFreshSession` BEFORE refetching `/me` (pre-change tokens
+  are revoked with `401 UNAUTHORIZED`; an empty/malformed body falls back to
+  refetching with the existing token), clears the stored flag and lands on
+  the dashboard.
 - `common/` — shared across admin/user shells (`HomePage.jsx` static intro
   mapped to `/admin/dashboard` and `/user/profile`; `Profile.jsx` reads the
   current user via `hooks/useMe.js:useMeQuery` (`GET /me`) and passes it to
-  `components/profile/*`; `PUT /me` editing lives in `General.js`). The legacy
+  `components/profile/*`; `PUT /me` editing lives in `General.js` — `PUT /me`
+  is 🟡 planned in identity.md (backend not yet implemented; FE is
+  contract/mock-verified)). The legacy
   resident payment screen still calls the old home endpoint until M5-01.
 - `user/` & `user/payment/` **(legacy — scheduled for removal in M5-01/M5-03)** —
   resident shell (`/user/profile`, `/user/payment`). `ColumnsTable.js` maps

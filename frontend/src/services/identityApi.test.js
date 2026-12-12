@@ -10,6 +10,8 @@ import {
   listAdminUsers,
   resetAdminUserPassword,
   updateAdminUser,
+  readFreshSession,
+  storeFreshSession,
   updateMe,
   validateNewPassword,
 } from './identityApi';
@@ -42,6 +44,18 @@ describe('identityApi', () => {
       email: identity.updateAccountRequest.email,
       phone: identity.updateAccountRequest.phone,
     });
+  });
+
+  it('changePassword returns the fresh LoginResponse body on 200', async () => {
+    const fresh = {
+      ...identity.loginResponse,
+      user: { ...identity.loginResponse.user, mustChangePassword: false },
+    };
+    api.put.mockResolvedValue({ data: fresh, status: 200 });
+
+    await expect(
+      changePassword(identity.changePasswordRequest),
+    ).resolves.toEqual(fresh);
   });
 
   it('changePassword sends exactly {currentPassword,newPassword} to PUT /me/password (no userId)', async () => {
@@ -151,6 +165,44 @@ describe('identityApi account administration', () => {
       temporaryPassword: 'dummy-password',
     });
     expect(api.post).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('storeFreshSession / readFreshSession', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const freshBody = {
+    token: 'fresh-token',
+    expiresAt: '2999-01-01T00:00:00',
+    user: { ...identity.meResponse, mustChangePassword: false },
+  };
+
+  it('stores a valid fresh {token,expiresAt,user} via the session keys', () => {
+    expect(storeFreshSession(freshBody)).toEqual(freshBody);
+    expect(localStorage.getItem('token')).toBe('fresh-token');
+    expect(localStorage.getItem('expiresAt')).toBe('2999-01-01T00:00:00');
+    expect(JSON.parse(localStorage.getItem('user')).username).toBe(
+      identity.meResponse.username,
+    );
+  });
+
+  it.each([
+    ['undefined body', undefined],
+    ['null body', null],
+    ['empty object', {}],
+    ['missing token', { expiresAt: freshBody.expiresAt, user: freshBody.user }],
+    ['blank token', { ...freshBody, token: '  ' }],
+    ['unparseable expiresAt', { ...freshBody, expiresAt: 'not-a-date' }],
+    ['unknown role', { ...freshBody, user: { ...freshBody.user, role: 'ROOT' } }],
+    ['missing user', { token: freshBody.token, expiresAt: freshBody.expiresAt }],
+  ])('returns null and stores nothing for %s', (_label, body) => {
+    localStorage.setItem('token', 'old-token');
+    expect(readFreshSession(body)).toBeNull();
+    expect(storeFreshSession(body)).toBeNull();
+    // Existing session is left untouched so callers can fall back to /me.
+    expect(localStorage.getItem('token')).toBe('old-token');
   });
 });
 

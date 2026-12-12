@@ -24,7 +24,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   proposed [permission matrix](../../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền)
   (marked *Đề xuất* in identity.md and item 1 of
   [00-overview.md#các-điểm-cần-chốt](../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)).
-  `isRole` from this file is consumed by sign-in; do not harden fee/billing gating yet.
+  `isRole` from this file is consumed by sign-in and by `services/identityApi.js:readFreshSession` (fresh-token validation after a password change); do not harden fee/billing gating yet.
 - `constants/policy.js` — `ACTIONS`, `ACTION_POLICIES`, `ROUTE_POLICIES`, `can`, `canAccessRoute`,
   `filterAuthorizedRoutes`, derived from the same proposed matrix. Since M1-20 the admin
   layout consumes `filterAuthorizedRoutes` (and `routes.js` tags the account route with

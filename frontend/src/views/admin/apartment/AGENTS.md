@@ -7,7 +7,10 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > endpoints and editable status/kiosk fields until M2-01..M2-05 migrate it to
 > [residence.md](../../../../../docs/knowledge-base/modules/residence.md)
 > (`STANDARD`/`PENTHOUSE`, derived `VACANT`/`OCCUPIED`, server pagination,
-> `/apartments/export`).
+> `/apartments/export`). The target contract also covers apartment ownership
+> per ADR 0008 (`GET/POST /apartments/{id}/owners`, `PUT /apartment-owners/{id}`,
+> all 🟡 planned) — ledger rows M2-16/M2-17 in
+> [PROGRESS.md](../../../../PROGRESS.md); the backend endpoints do not exist yet.
 
 ## Files
 

@@ -19,11 +19,10 @@ import { ME_QUERY_KEY, useMeQuery } from 'hooks/useMe';
 import {
   changePassword,
   parsePasswordError,
+  storeFreshSession,
   validateNewPassword,
 } from 'services/identityApi';
 import { getStoredUser, getToken, setStoredUser } from 'services/session';
-import { clearSession } from 'services/session';
-import { setSession } from 'services/session';
 
 function ChangePassword() {
   const navigate = useNavigate();
@@ -97,16 +96,33 @@ function ChangePassword() {
         currentPassword: formData.currentPassword,
         newPassword: formData.newPassword,
       });
-      const { token, expiresAt, user } = response;
-      clearSession();
-      setSession({ token, expiresAt, user });
+      // PUT /me/password returns a fresh LoginResponse and revokes tokens
+      // issued before the change (401 UNAUTHORIZED); store the new token
+      // BEFORE refetching /me. An empty/malformed body (legacy mocks/stubs
+      // only — on a real backend the old token is already revoked, so the
+      // fallback refetch 401s and the interceptor clears the session) falls
+      // back to refetching with the existing token.
+      const fresh = storeFreshSession(response);
 
-      const result = await refetch();
-      const freshUser = result?.data;
-      setStoredUser({ ...freshUser, mustChangePassword: false });
-      // A successful PUT clears the flag even if a stale /me still reports it
-      // (old tokens stay valid); patch the cache before navigating so the
-      // guard cannot bounce back to this screen.
+      let freshUser = fresh ? fresh.user : null;
+      // TanStack Query v5 refetch() resolves with {data, error} (it rejects
+      // only under throwOnError, not configured here), so inspect
+      // result.error rather than relying on catch. The .catch is a cheap
+      // guard for any other refetch implementation.
+      const result = await refetch().catch((err) => ({ error: err }));
+      if (result?.error) {
+        // Keep the freshly stored session; do not surface a refetch failure
+        // as a password-change failure. Without a fresh session, surface it
+        // instead of patching the cache and navigating on a failed /me.
+        if (!fresh) throw result.error;
+      } else if (result?.data) {
+        freshUser = result.data;
+      }
+      if (freshUser) {
+        setStoredUser({ ...freshUser, mustChangePassword: false });
+      }
+      // A successful PUT clears the flag even if a stale /me still reports it;
+      // patch the cache before navigating so the guard cannot bounce back.
       queryClient.setQueryData(ME_QUERY_KEY, (prev) =>
         prev ? { ...prev, mustChangePassword: false } : prev,
       );

@@ -26,7 +26,9 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
   `resetPassword`) via `services/identityApi.js` (`listAdminUsers`/
   `createAdminUser`/`updateAdminUser`/`changeAdminUserRole`/
   `changeAdminUserStatus`/`resetAdminUserPassword`). All mutations
-  invalidate `adminKeys.users.root`. Account detail is fetched directly
+  invalidate `adminKeys.users.root`. The `/admin/users*` backend endpoints are
+  🟡 planned (not yet implemented) — this hook is contract/mock-verified only.
+  Account detail is fetched directly
   via `identityApi.getAdminUser` in `UserTable.openWithDetail`
   (view/edit prefill); there is no detail-query hook.
 

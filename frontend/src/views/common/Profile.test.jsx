@@ -180,6 +180,40 @@ describe('Profile (GET /me)', () => {
     expect(body).not.toHaveProperty('userId');
   });
 
+  it('stores the fresh token from PUT /me/password and clears the stored mustChangePassword flag', async () => {
+    // Response user deliberately still carries mustChangePassword:true; the
+    // stored user must be patched to false regardless (AuthGuard interval).
+    const fresh = {
+      token: 'fresh-token',
+      expiresAt: '2999-01-01T00:00:00',
+      user: { ...identity.meResponse, mustChangePassword: true },
+    };
+    changePassword.mockResolvedValue(fresh);
+    renderWithProviders(<Profile job="You are admin" />);
+    await screen.findByText(identity.meResponse.email);
+
+    fireEvent.click(screen.getByRole('button', { name: /Change password/i }));
+    fireEvent.change(await screen.findByLabelText(/Current Password/), {
+      target: { value: 'oldpass1' },
+    });
+    fireEvent.change(screen.getByLabelText(/^New Password/), {
+      target: { value: 'newpass123' },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm New Password/), {
+      target: { value: 'newpass123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(changePassword).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(localStorage.getItem('token')).toBe('fresh-token'),
+    );
+    expect(localStorage.getItem('expiresAt')).toBe('2999-01-01T00:00:00');
+    expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(
+      false,
+    );
+  });
+
   it('maps WRONG_CURRENT_PASSWORD to the currentPassword field and keeps the modal open', async () => {
     changePassword.mockRejectedValue(
       axiosError(422, {

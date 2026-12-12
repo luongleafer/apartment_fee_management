@@ -13,6 +13,7 @@ import FormErrors from 'components/errors/FormErrors';
 import {
   changePassword,
   parsePasswordError,
+  storeFreshSession,
   updateMe,
   validateNewPassword,
 } from 'services/identityApi';
@@ -125,11 +126,29 @@ export default function GeneralInformation({ user = {}, ...rest }) {
     setPasswordFieldErrors({});
     setPasswordSubmitting(true);
     try {
-      await changePassword({ currentPassword, newPassword });
+      const data = await changePassword({ currentPassword, newPassword });
 
-      const stored = getStoredUser();
-      if (stored && stored.mustChangePassword) {
-        setStoredUser({ ...stored, mustChangePassword: false });
+      // PUT /me/password revokes tokens issued before the change, so store
+      // the fresh token from the response BEFORE any further request.
+      const fresh = storeFreshSession(data);
+      if (fresh) {
+        // storeFreshSession persisted fresh.user as-is; patch the stored
+        // user explicitly so a stale mustChangePassword:true in the response
+        // cannot trip AuthGuard's 60s stored-user check back to this screen.
+        setStoredUser({ ...fresh.user, mustChangePassword: false });
+        queryClient.setQueryData(ME_QUERY_KEY, (prev) =>
+          prev
+            ? { ...prev, ...fresh.user, mustChangePassword: false }
+            : { ...fresh.user, mustChangePassword: false },
+        );
+      } else {
+        // Legacy/empty body only (on a real backend the old token is already
+        // revoked): no fresh token to store — refetch /me with the existing
+        // token instead of crashing.
+        const stored = getStoredUser();
+        if (stored && stored.mustChangePassword) {
+          setStoredUser({ ...stored, mustChangePassword: false });
+        }
         queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
       }
 

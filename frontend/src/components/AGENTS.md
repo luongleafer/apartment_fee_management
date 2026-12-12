@@ -51,7 +51,11 @@ preserve `default` exports.
   `General.handleSubmit` → `identityApi.changePassword`
   (`PUT /me/password {currentPassword,newPassword}`, no `userId`, no
   preliminary GET; `WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/
-  `VALIDATION_ERROR` map back to fields and the modal stays open).
+  `VALIDATION_ERROR` map back to fields and the modal stays open). On success
+  the fresh `LoginResponse` token is stored immediately via
+  `identityApi.storeFreshSession` (pre-change tokens are revoked) before the
+  `['me']` cache is updated; an empty/malformed body falls back to
+  invalidating/refetching `/me` instead of crashing.
   `ApartmentList` still calls legacy `/user/*` endpoints directly (panel
   removal is M5-01).
   `UserListModal` is also reused by `views/admin/apartment` (`ApartmentTable`) and

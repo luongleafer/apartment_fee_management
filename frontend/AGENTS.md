@@ -4,7 +4,7 @@ Scope: everything under `frontend/`; repo rules in [`../AGENTS.md`](../AGENTS.md
 React SPA for the BlueMoon building's management board (problem statement: [`../docs/problem_statement.md`](../docs/problem_statement.md)); the backend is reached under `/api`. Branch `AGENTS.md` files describe today's code; [`PROGRESS.md`](PROGRESS.md)/[`TODO.md`](TODO.md) own sequencing.
 
 ## Stack and dependencies
-Versions as of 2026-12-10, per [`package.json`](package.json): React 18.3 + CRA; React Router 7; Chakra UI 2.6 + Emotion + Framer Motion; TanStack Query 5 (`src/queryClient.js`); TanStack Table 8 in the shared admin tables (`PaginatedTableModal` uses a raw Chakra table); Axios (`src/services/apiConfig.js`); `react-icons`, `react-custom-scrollbars-2`; absolute imports via `jsconfig.json` (`baseUrl: "src"`).
+Versions verified 2026-12-12 against [`package.json`](package.json): React 18.3 + CRA; React Router 7; Chakra UI 2.6 + Emotion + Framer Motion; TanStack Query 5 (`src/queryClient.js`); TanStack Table 8 in the shared admin tables (`PaginatedTableModal` uses a raw Chakra table); Axios (`src/services/apiConfig.js`); `react-icons`, `react-custom-scrollbars-2`; absolute imports via `jsconfig.json` (`baseUrl: "src"`).
 Prettier settings in `prettier.config.js` are editor config only — no Prettier dependency or script exists.
 
 ## Commands (run in `frontend/`)
@@ -36,8 +36,8 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/theme/`                 | [src/theme/AGENTS.md](src/theme/AGENTS.md)                               | Chakra theme, tokens, component variants                        |
 | `src/views/`                 | [src/views/AGENTS.md](src/views/AGENTS.md)                               | Auth, shared pages, legacy resident screens                     |
 | `src/views/admin/`           | [src/views/admin/AGENTS.md](src/views/admin/AGENTS.md)                   | Board screens index + cross-cutting rules                       |
-| `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and residents (legacy until M2)                  |
-| `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4)            |
+| `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and residents (legacy until M2; target also covers ADR 0008 apartment owners, M2-16/M2-17) |
+| `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4; target obligations/payments per ADR 0009 — see PROGRESS open decision 7) |
 | `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Account-administration screen (ADMIN-only via policy)           |
 | `src/views/admin/utilities/` | [AGENTS.md](src/views/admin/utilities/AGENTS.md)                         | Batch bill creation screens (not routed)                        |
 

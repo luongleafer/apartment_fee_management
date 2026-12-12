@@ -48,12 +48,21 @@ The JWT is never decoded anywhere in app code.
 
 Self-service identity transport per
 [identity.md](../../../docs/knowledge-base/modules/identity.md):
-`getMe()` → `GET /me`, `updateMe({fullName,email,phone})` → `PUT /me`
-(only those three fields), `changePassword({currentPassword,newPassword})`
-→ `PUT /me/password` (no `userId`). Also `validateNewPassword(pw)` (≥8 chars,
-letter+digit, ≤72 UTF-8 bytes) and `parsePasswordError(error)` mapping
+`getMe()` → `GET /me` (🟢), `updateMe({fullName,email,phone})` → `PUT /me`
+(only those three fields; 🟡 planned — backend not yet implemented),
+`changePassword({currentPassword,newPassword})` → `PUT /me/password`
+(no `userId`; 🟢). **Fresh-token duty:** `PUT /me/password` returns 200 with a
+fresh `LoginResponse {token,expiresAt,user}` and revokes pre-change tokens, so
+callers must store it immediately via `storeFreshSession(data)` (validates
+like sign-in's `readLoginResponse` — non-empty token, parseable `expiresAt`,
+`isRole(user.role)` — then `session.js:setSession`) BEFORE any refetch; an
+empty/malformed body returns `null` and callers fall back to refetching `/me`.
+Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
+`parsePasswordError(error)` mapping
 `WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/`VALIDATION_ERROR` onto form
-fields — shared by the forced-change screen and the profile modal.
+fields — shared by the forced-change screen and the profile modal. Account
+administration below (`/admin/users*`) is 🟡 planned in identity.md: built
+against the documented contract and mock-verified, backend not yet implemented.
 
 ### `apiErrors.js`
 

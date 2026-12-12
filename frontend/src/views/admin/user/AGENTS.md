@@ -9,7 +9,10 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > `GET /admin/users`, detail/create/edit/role/status/reset-password against
 > the frozen identity contract. The backend `/admin/users*` endpoints are
 > 🟡 planned, so this screen is verified against contract mocks, not a real
-> endpoint yet. Resident fields and delete/batch/notify flows were removed
+> endpoint yet. Caveat: identity.md lists `GET/PUT /admin/users/{id}` only as
+> table rows (no request/response example section) — this screen assumes the
+> account shape and an edit body of exactly `{fullName,email,phone}`; re-verify
+> when the backend lands. Resident fields and delete/batch/notify flows were removed
 > (locking replaces deletion); `NotifModal.js` is orphaned and untouched
 > (removal is M5-02).
 

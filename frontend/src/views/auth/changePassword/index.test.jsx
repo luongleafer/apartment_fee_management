@@ -174,6 +174,83 @@ describe('ChangePassword screen', () => {
     expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(false);
   });
 
+  it('stores the fresh token before refetching /me, then lands on the dashboard', async () => {
+    seedSession();
+    const fresh = {
+      token: 'fresh-token',
+      expiresAt: '2999-01-01T00:00:00',
+      user: { ...mustChangeUser, mustChangePassword: false },
+    };
+    changePassword.mockResolvedValue(fresh);
+    let tokenAtRefetch = null;
+    getMe
+      .mockResolvedValueOnce(mustChangeUser)
+      .mockImplementationOnce(async () => {
+        tokenAtRefetch = localStorage.getItem('token');
+        return { ...identity.meResponse, mustChangePassword: false };
+      });
+    renderScreen();
+    await fillForm();
+
+    submit();
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(tokenAtRefetch).toBe('fresh-token');
+    expect(localStorage.getItem('token')).toBe('fresh-token');
+    expect(localStorage.getItem('expiresAt')).toBe('2999-01-01T00:00:00');
+    expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(
+      false,
+    );
+  });
+
+  it('keeps the fresh session and lands on the dashboard when the post-change /me refetch fails (result.error)', async () => {
+    seedSession();
+    const fresh = {
+      token: 'fresh-token',
+      expiresAt: '2999-01-01T00:00:00',
+      user: { ...mustChangeUser, mustChangePassword: false },
+    };
+    changePassword.mockResolvedValue(fresh);
+    getMe
+      .mockResolvedValueOnce(mustChangeUser)
+      .mockRejectedValueOnce(
+        axiosError(500, { code: 'INTERNAL_ERROR', message: 'boom', errors: [] }),
+      );
+    renderScreen();
+    await fillForm();
+
+    submit();
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(localStorage.getItem('token')).toBe('fresh-token');
+    expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(
+      false,
+    );
+  });
+
+  it('does not navigate when the post-change /me refetch fails and no fresh session was stored', async () => {
+    seedSession();
+    changePassword.mockResolvedValue(undefined);
+    getMe
+      .mockResolvedValueOnce(mustChangeUser)
+      .mockRejectedValueOnce(
+        axiosError(500, { code: 'INTERNAL_ERROR', message: 'boom', errors: [] }),
+      );
+    renderScreen();
+    await fillForm();
+
+    submit();
+
+    // Refetch resolves with result.error (TanStack v5): stay on the form,
+    // retain input, and do not patch the stored flag / navigate.
+    expect(await screen.findByText('boom')).toBeInTheDocument();
+    expect(screen.queryByText(DASHBOARD)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Current password/)).toHaveValue('oldpass1');
+    expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(
+      true,
+    );
+  });
+
   it.each([
     [
       'WRONG_CURRENT_PASSWORD',
