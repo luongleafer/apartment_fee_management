@@ -126,7 +126,7 @@ erDiagram
         bigint id PK
         varchar name
         varchar category "MANDATORY | VOLUNTARY"
-        varchar calc_method "PER_M2 | FIXED | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã dùng trong đợt đã phát hành"
+        varchar calc_method "PER_M2 | FIXED (không dùng) | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã dùng trong đợt đã phát hành"
         bigint unit_price
         boolean active
     }
