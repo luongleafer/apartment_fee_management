@@ -1,7 +1,12 @@
 package com.bluemoon.fee;
 
 import com.bluemoon.fee.api.CalcMethod;
+import com.bluemoon.fee.api.PeriodStatus;
+import com.bluemoon.fee.api.PeriodType;
+import com.bluemoon.fee.entity.CollectionPeriod;
 import com.bluemoon.fee.entity.FeeType;
+import com.bluemoon.fee.entity.PeriodFee;
+import com.bluemoon.fee.repository.CollectionPeriodRepository;
 import com.bluemoon.fee.repository.FeeTypeRepository;
 import com.bluemoon.fee.repository.PeriodFeeRepository;
 import com.bluemoon.identity.entity.AccountStatus;
@@ -19,9 +24,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
+
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -46,6 +55,9 @@ class FeeTypeControllerTest {
     private PeriodFeeRepository periodFeeRepository;
 
     @Autowired
+    private CollectionPeriodRepository collectionPeriodRepository;
+
+    @Autowired
     private FeeTypeRepository feeTypeRepository;
 
     private String adminToken;
@@ -55,6 +67,7 @@ class FeeTypeControllerTest {
     @BeforeEach
     void setUp() {
         periodFeeRepository.deleteAll();
+        collectionPeriodRepository.deleteAll();
         feeTypeRepository.deleteAll();
         userAccountRepository.deleteAll();
 
@@ -183,64 +196,86 @@ class FeeTypeControllerTest {
     }
 
     @Test
-    void updateFeeTypeSupportsActiveToggleAndConflictCheck() throws Exception {
+    void patchFeeTypeSupportsPartialUpdateActiveToggleAndValidation() throws Exception {
         FeeType first = saveFeeType("Phí dịch vụ", 10000L, CalcMethod.PER_M2, true);
         saveFeeType("Phí quản lý", 7000L, CalcMethod.PER_M2, true);
 
-        mockMvc.perform(put("/api/fee-types/" + first.getId())
+        // Partial update: only unitPrice and active
+        mockMvc.perform(patch("/api/fee-types/" + first.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Phí dịch vụ",
                                   "unitPrice": 12000,
-                                  "calcMethod": "PER_M2",
                                   "active": false
                                 }
                                 """))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Phí dịch vụ"))
                 .andExpect(jsonPath("$.unitPrice").value(12000))
+                .andExpect(jsonPath("$.calcMethod").value("PER_M2"))
                 .andExpect(jsonPath("$.isActive").value(false));
 
-        // Omitting active preserves existing false value
-        mockMvc.perform(put("/api/fee-types/" + first.getId())
+        // Partial update: only name (omitting active preserves false, unitPrice preserves 12000)
+        mockMvc.perform(patch("/api/fee-types/" + first.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Phí dịch vụ mới",
-                                  "unitPrice": 13000,
-                                  "calcMethod": "PER_M2"
+                                  "name": "  Phí dịch vụ mới  "
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ mới"))
+                .andExpect(jsonPath("$.unitPrice").value(12000))
+                .andExpect(jsonPath("$.calcMethod").value("PER_M2"))
                 .andExpect(jsonPath("$.isActive").value(false));
 
-        // Alias isActive also works
-        mockMvc.perform(put("/api/fee-types/" + first.getId())
+        // Alias isActive also works as a single-field patch
+        mockMvc.perform(patch("/api/fee-types/" + first.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Phí dịch vụ mới",
-                                  "unitPrice": 13000,
-                                  "calcMethod": "PER_M2",
                                   "isActive": true
                                 }
                                 """))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Phí dịch vụ mới"))
                 .andExpect(jsonPath("$.isActive").value(true));
 
-        // Duplicate with another fee type returns 409
-        mockMvc.perform(put("/api/fee-types/" + first.getId())
+        // Empty body is a no-op
+        mockMvc.perform(patch("/api/fee-types/" + first.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Phí dịch vụ mới"))
+                .andExpect(jsonPath("$.unitPrice").value(12000))
+                .andExpect(jsonPath("$.calcMethod").value("PER_M2"))
+                .andExpect(jsonPath("$.isActive").value(true));
+
+        // Blank name and negative unitPrice fail validation
+        mockMvc.perform(patch("/api/fee-types/" + first.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Phí quản lý",
-                                  "unitPrice": 7000,
-                                  "calcMethod": "PER_M2"
+                                  "name": "   ",
+                                  "unitPrice": -100
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(2)));
+
+        // Duplicate with another fee type returns 409
+        mockMvc.perform(patch("/api/fee-types/" + first.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "phí quản lý"
                                 }
                                 """))
                 .andExpect(status().isConflict())
@@ -248,19 +283,99 @@ class FeeTypeControllerTest {
                 .andExpect(jsonPath("$.message").value("Tên loại phí đã tồn tại"));
 
         // Non-existent fee type returns 404
-        mockMvc.perform(put("/api/fee-types/99999")
+        mockMvc.perform(patch("/api/fee-types/99999")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Không tồn tại",
-                                  "unitPrice": 7000,
-                                  "calcMethod": "PER_M2"
+                                  "name": "Không tồn tại"
                                 }
                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí"));
+
+        // PUT is no longer supported
+        mockMvc.perform(put("/api/fee-types/" + first.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Phí dịch vụ mới",
+                                  "unitPrice": 12000,
+                                  "calcMethod": "PER_M2"
+                                }
+                                """))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void patchFeeTypeBlocksCalcMethodChangeOnceUsedInPeriod() throws Exception {
+        FeeType feeType = saveFeeType("Phí vệ sinh", 50000L, CalcMethod.PER_M2, true);
+
+        // Unused fee type: changing calcMethod is allowed
+        mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "calcMethod": "FIXED"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.calcMethod").value("FIXED"))
+                .andExpect(jsonPath("$.unitPrice").value(50000));
+
+        // Assign the fee type to a collection period
+        CollectionPeriod period = savePeriod("Tháng 12/2026", PeriodType.MONTHLY, PeriodStatus.DRAFT);
+        periodFeeRepository.save(new PeriodFee(period, feeType, 50000L));
+
+        // Changing calcMethod on a used fee type returns 422 USED_FEE_TYPE and leaves record unchanged
+        mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "unitPrice": 60000,
+                                  "calcMethod": "PER_VEHICLE"
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("USED_FEE_TYPE"))
+                .andExpect(jsonPath("$.message").value("Không thể thay đổi cách tính phí cho loại phí đã được sử dụng"));
+
+        FeeType persisted = feeTypeRepository.findById(feeType.getId()).orElseThrow();
+        assertEquals(CalcMethod.FIXED, persisted.getCalcMethod());
+        assertEquals(50000L, persisted.getUnitPrice());
+
+        // Sending the same calcMethod with other field changes is allowed
+        mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "unitPrice": 60000,
+                                  "calcMethod": "FIXED"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unitPrice").value(60000))
+                .andExpect(jsonPath("$.calcMethod").value("FIXED"));
+
+        // Updating other fields without calcMethod is allowed
+        mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Phí vệ sinh định kỳ",
+                                  "active": false
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Phí vệ sinh định kỳ"))
+                .andExpect(jsonPath("$.calcMethod").value("FIXED"))
+                .andExpect(jsonPath("$.isActive").value(false));
     }
 
     @Test
@@ -284,18 +399,27 @@ class FeeTypeControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-        mockMvc.perform(put("/api/fee-types/" + existing.getId())
+        mockMvc.perform(patch("/api/fee-types/" + existing.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Quỹ từ thiện",
-                                  "unitPrice": 0,
-                                  "calcMethod": "VOLUNTARY"
+                                  "name": "Quỹ từ thiện"
                                 }
                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    private CollectionPeriod savePeriod(String name, PeriodType type, PeriodStatus status) {
+        CollectionPeriod period = new CollectionPeriod();
+        period.setName(name);
+        period.setType(type);
+        period.setStartDate(LocalDate.of(2026, 12, 1));
+        period.setEndDate(LocalDate.of(2026, 12, 31));
+        period.setPaymentDueDate(LocalDate.of(2027, 1, 10));
+        period.setStatus(status);
+        return collectionPeriodRepository.save(period);
     }
 
     private FeeType saveFeeType(String name, long unitPrice, CalcMethod calcMethod, boolean active) {

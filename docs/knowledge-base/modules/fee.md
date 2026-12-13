@@ -77,7 +77,7 @@ Path tính từ `/api`. Role: ghi = ADMIN, ACCOUNTANT; đọc = tất cả.
 | ------ | -------------------- | ---------- | ------------------------------------------------ |
 | GET    | `/fee-types`         | 🟡 planned | FE `GET /api/fee-units` (chưa từng có ở backend) |
 | POST   | `/fee-types`         | 🟡 planned | —                                                |
-| PUT    | `/fee-types/{id}`    | 🟡 planned | —                                                |
+| PATCH  | `/fee-types/{id}`    | 🟡 planned | —                                                |
 | GET    | `/periods`           | 🟡 planned | —                                                |
 | GET    | `/periods/{id}`      | 🟡 planned | —                                                |
 | GET    | `/periods/{id}/fees` | 🟡 planned | —                                                |

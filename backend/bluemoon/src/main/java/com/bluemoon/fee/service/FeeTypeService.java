@@ -1,6 +1,7 @@
 package com.bluemoon.fee.service;
 
 import com.bluemoon.common.exception.ApiException;
+import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.web.PageResponse;
@@ -10,6 +11,7 @@ import com.bluemoon.fee.dto.FeeTypeResponse;
 import com.bluemoon.fee.dto.UpdateFeeTypeRequest;
 import com.bluemoon.fee.entity.FeeType;
 import com.bluemoon.fee.repository.FeeTypeRepository;
+import com.bluemoon.fee.repository.PeriodFeeRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,7 @@ import java.util.Set;
 /**
  * Manages the catalog of configurable {@link FeeType} definitions.
  * Changing a fee type's unit price only affects periods created or configured afterward;
+ * its calculation method cannot be changed once assigned to any collection period;
  * fee types are deactivated rather than deleted.
  */
 @Service
@@ -37,9 +40,11 @@ public class FeeTypeService {
     );
 
     private final FeeTypeRepository feeTypeRepository;
+    private final PeriodFeeRepository periodFeeRepository;
 
-    public FeeTypeService(FeeTypeRepository feeTypeRepository) {
+    public FeeTypeService(FeeTypeRepository feeTypeRepository, PeriodFeeRepository periodFeeRepository) {
         this.feeTypeRepository = feeTypeRepository;
+        this.periodFeeRepository = periodFeeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -96,14 +101,32 @@ public class FeeTypeService {
         FeeType feeType = feeTypeRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy loại phí"));
 
-        String normalizedName = request.name().trim();
-        if (feeTypeRepository.existsByNameIgnoreCaseAndIdNot(normalizedName, id)) {
-            throw new ConflictException("FEE_TYPE_EXISTS", "Tên loại phí đã tồn tại");
+        String normalizedName = null;
+        if (request.name() != null) {
+            normalizedName = request.name().trim();
+            if (feeTypeRepository.existsByNameIgnoreCaseAndIdNot(normalizedName, id)) {
+                throw new ConflictException("FEE_TYPE_EXISTS", "Tên loại phí đã tồn tại");
+            }
         }
 
-        feeType.setName(normalizedName);
-        feeType.setUnitPrice(request.unitPrice());
-        feeType.setCalcMethod(request.calcMethod());
+        if (request.calcMethod() != null
+                && request.calcMethod() != feeType.getCalcMethod()
+                && periodFeeRepository.existsByIdFeeTypeId(id)) {
+            throw new BusinessRuleException(
+                    "USED_FEE_TYPE",
+                    "Không thể thay đổi cách tính phí cho loại phí đã được sử dụng"
+            );
+        }
+
+        if (normalizedName != null) {
+            feeType.setName(normalizedName);
+        }
+        if (request.unitPrice() != null) {
+            feeType.setUnitPrice(request.unitPrice());
+        }
+        if (request.calcMethod() != null) {
+            feeType.setCalcMethod(request.calcMethod());
+        }
         if (request.active() != null) {
             feeType.setActive(request.active());
         }

@@ -34,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -365,14 +364,12 @@ class CollectionPeriodControllerTest {
                 .andExpect(jsonPath("$[0].overrideUnitPrice").doesNotExist());
 
         // Changing fee type default unitPrice later does NOT change period's effective unitPrice
-        mockMvc.perform(put("/api/fee-types/" + mgmtFee.getId())
+        mockMvc.perform(patch("/api/fee-types/" + mgmtFee.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Phí quản lý",
-                                  "unitPrice": 9500,
-                                  "calcMethod": "PER_M2"
+                                  "unitPrice": 9500
                                 }
                                 """))
                 .andExpect(status().isOk());

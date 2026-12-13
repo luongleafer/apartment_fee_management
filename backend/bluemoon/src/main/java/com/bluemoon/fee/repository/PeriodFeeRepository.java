@@ -21,4 +21,6 @@ public interface PeriodFeeRepository extends JpaRepository<PeriodFee, PeriodFeeI
             ORDER BY pf.id.feeTypeId ASC
             """)
     List<PeriodFee> findAllByPeriodIdWithFeeType(@Param("periodId") Long periodId);
+
+    boolean existsByIdFeeTypeId(Long feeTypeId);
 }
