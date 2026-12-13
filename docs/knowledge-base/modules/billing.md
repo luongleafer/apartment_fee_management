@@ -10,7 +10,7 @@
 - Dữ liệu in phiếu thu và thông báo thu tiền theo hộ.
 - (v2) Nhập hóa đơn điện, nước, internet.
 
-Phụ thuộc: `apartment` (qua `ApartmentQueryService`), `fee` (loại phí, đợt thu, calculator), `identity` (lấy thông tin người nhập khoản nộp)
+Phụ thuộc: `residence` (qua `ApartmentQueryService`), `fee` (loại phí, đợt thu, calculator), `identity` (lấy thông tin người nhập khoản nộp qua `AccountQueryService`)
 
 ## Dữ liệu
 
@@ -20,17 +20,17 @@ Bảng: `fee_obligation`, `payment`, `utility_bill` (v2). Sơ đồ: [03-erd.md]
 
 Biểu diễn công nợ cho căn hộ/hộ dân.
 
-| Cột            | Kiểu      | Ràng buộc                                                   | Ý nghĩa                                                                                                                        | Ghi chú                                         |
-| -------------- | --------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `id`           | `BIGINT`  | `PRIMARY KEY`                                               | Định danh công nợ                                                                                                              |                                                 |
-| `period_id`    | `BIGINT`  |                                                             | Mã đợt thu tương ứng với công nợ                                                                                               |                                                 |
-| `fee_type_id`  | `BIGINT`  |                                                             | Mã loại phí tương ứng với công nợ                                                                                              |                                                 |
-| `apartment_id` | `BIGINT`  | Khóa ngoại đến cột `id` của bảng `apartment`, `NOT NULL`    | Mã căn hộ tương ứng với công nợ                                                                                                |                                                 |
-| `household_id` | `BIGINT`  | Khóa ngoại đến cột `id` của bảng `household`, có thể `NULL` | Mã hộ gia đình cần đóng phí. Có thể là `NULL` trong trường hợp căn hộ không có hộ dân sống, nhưng vẫn tính phí đến chủ sở hữu. |                                                 |
-| `unit_price`   | `BIGINT`  | `>= 0`                                                      | Đơn giá cho công nợ này                                                                                                        |                                                 |
-| `quantity`     | `DECIMAL` | `>= 0`                                                      | Số lượng tương ứng với đơn giá                                                                                                 |                                                 |
-| `amount_due`   | `BIGINT`  | `> 0`                                                       | Tổng khoản tiền phải đóng                                                                                                      | Khởi tạo bằng việc tính toán dựa trên loại phí. |
-| `amount_paid`  | `BIGINT`  | `0 <= amount_paid <= amount_due`,                           | Khoản tiền đã đón, đơn vị: VND                                                                                                 | Khởi tạo bằng `0`.                              |
+| Cột            | Kiểu      | Ràng buộc                                                   | Ý nghĩa                                                  | Ghi chú                                         |
+| -------------- | --------- | ----------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------- |
+| `id`           | `BIGINT`  | `PRIMARY KEY`                                               | Định danh công nợ                                        |                                                 |
+| `period_id`    | `BIGINT`  |                                                             | Mã đợt thu tương ứng với công nợ                         |                                                 |
+| `fee_type_id`  | `BIGINT`  |                                                             | Mã loại phí tương ứng với công nợ                        |                                                 |
+| `apartment_id` | `BIGINT`  | Khóa ngoại đến cột `id` của bảng `apartment`, `NOT NULL`    | Mã căn hộ tương ứng với công nợ                          |                                                 |
+| `household_id` | `BIGINT`  | Khóa ngoại đến cột `id` của bảng `household`, có thể `NULL` | Mã hộ dân đang ở khi phát hành phí, `NULL` nếu không có. |                                                 |
+| `unit_price`   | `BIGINT`  | `>= 0`                                                      | Đơn giá cho công nợ này, đơn vị: VND                     |                                                 |
+| `quantity`     | `DECIMAL` | `>= 0`                                                      | Số lượng tương ứng với đơn giá                           |                                                 |
+| `amount_due`   | `BIGINT`  | `> 0`                                                       | Tổng khoản tiền phải đóng, đơn vị: VND                   | Khởi tạo bằng việc tính toán dựa trên loại phí. |
+| `amount_paid`  | `BIGINT`  | `0 <= amount_paid <= amount_due`,                           | Khoản tiền đã đón, đơn vị: VND                           | Khởi tạo bằng `0`.                              |
 Lưu ý: `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng [[fee#`period_fee`|`period_fee`]] lưu trữ thông tin phí được thu trong các đợt thu.
 
 Trạng thái của công nợ được tính toán từ `amount_paid` và `amount_due` theo bảng sau:
@@ -45,25 +45,25 @@ Trạng thái của công nợ được tính toán từ `amount_paid` và `amou
 Biểu diễn các khoản nộp đến thủ quỹ/ban quản lý tòa nhà.
 
 
-| Cột             | Kiểu           | Ràng buộc                                                                        | Ý nghĩa                                    | Ghi chú                                                                             |
-| --------------- | -------------- | -------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `id`            | `BIGINT`       | `PRIMARY KEY`                                                                    | Mã định danh thanh toán                    |                                                                                     |
-| `obligation_id` | `BIGINT`       | Khóa ngoại tham chiếu đến cột `id` của bảng `fee_obligation`                     | Mã công nợ cho khoản nộp                   | Có thể `NULL` nếu không phải là khoản phí bắt buộc                                  |
-| `period_id`     | `BIGINT`       |                                                                                  | Mã đợt thu tương ứng với khoản nộp         |                                                                                     |
-| `fee_type_id`   | `BIGINT`       |                                                                                  | Mã loại phí tương ứng với khoản nộp        |                                                                                     |
-| `household_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `household`                                     | Mã hộ gia đình thực hiện khoản nộp         | Có thể là `NULL` nếu người thực hiện nộp không phải cư dân  mà là chủ sở hữu căn hộ |
-| `apartment_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `apartment`, `NOT NULL`                         | Mã căn hộ tương ứng với khoản nộp          |                                                                                     |
-| `amount`        | `BIGINT`       | `>0`                                                                             | Số tiền đã nộp                             |                                                                                     |
-| `method`        | `VARCHAR(20)`  | `CASH \| TRANSFER`                                                               | Phương thức nộp                            |                                                                                     |
-| `note`          | `VARCHAR(100)` |                                                                                  | Ghi chú khoản nộp                          |                                                                                     |
-| `paid_at`       | `DATETIME`     |                                                                                  | Thời gian nộp                              |                                                                                     |
-| `collected_by`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `user_account`                                  | Người (nhân viên) thực hiện nhận khoản nộp |                                                                                     |
-| `status`        | `VARCHAR(20)`  | `VALID \| CANCELLED`                                                             | Trạng thái khoản nộp hợp lệ hay bị hủy     |                                                                                     |
-| `cancel_reason` | `TEXT`         | Nếu `status = CANCELLED` thì `cancel_reason` không được là `NULL` hoặc xâu rỗng. | Lý do hủy khoản nộp                        |                                                                                     |
+| Cột             | Kiểu           | Ràng buộc                                                                        | Ý nghĩa                                                        | Ghi chú                                                 |
+| --------------- | -------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
+| `id`            | `BIGINT`       | `PRIMARY KEY`                                                                    | Mã định danh thanh toán                                        |                                                         |
+| `obligation_id` | `BIGINT`       | Khóa ngoại tham chiếu đến cột `id` của bảng `fee_obligation`                     | Mã công nợ cho khoản nộp                                       | Có thể `NULL` nếu không phải là khoản phí bắt buộc      |
+| `period_id`     | `BIGINT`       |                                                                                  | Mã đợt thu tương ứng với khoản nộp                             |                                                         |
+| `fee_type_id`   | `BIGINT`       |                                                                                  | Mã loại phí tương ứng với khoản nộp                            |                                                         |
+| `household_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `household`                                     | Mã hộ dân đang sống ở căn hộ tại thời điểm thực hiện khoản nộp | Có thể là `NULL` nếu không có hộ dân sống trong căn hộ. |
+| `apartment_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `apartment`, `NOT NULL`                         | Mã căn hộ tương ứng với khoản nộp                              |                                                         |
+| `amount`        | `BIGINT`       | `>0`                                                                             | Số tiền đã nộp                                                 |                                                         |
+| `method`        | `VARCHAR(20)`  | `CASH \| TRANSFER`                                                               | Phương thức nộp                                                |                                                         |
+| `note`          | `VARCHAR(100)` |                                                                                  | Ghi chú khoản nộp                                              |                                                         |
+| `paid_at`       | `DATETIME`     |                                                                                  | Thời gian nộp                                                  |                                                         |
+| `collected_by`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `user_account`                                  | Người (nhân viên) thực hiện nhận khoản nộp                     |                                                         |
+| `status`        | `VARCHAR(20)`  | `VALID \| CANCELLED`                                                             | Trạng thái khoản nộp hợp lệ hay bị hủy                         |                                                         |
+| `cancel_reason` | `TEXT`         | Nếu `status = CANCELLED` thì `cancel_reason` không được là `NULL` hoặc xâu rỗng. | Lý do hủy khoản nộp                                            |                                                         |
 Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_id` là khóa ngoại đến khóa chính tương ứng của bảng `period_fee`.
 
 ### `utility_bill`
-Biểu diễn các khoản nộp bên ngoài do BQT tòa nhà thu hộ như tiền điện, tiền nước sinh hoạt,... Các khoản nộp này được BQT/kế toán nhập từ dữ liệu thu được từ nhà cung cấp dịch vụ. Trong bảng `fee_type`, các loại phí ứng với khoản nộp này có `calc_method = IMPORTED`.
+Biểu diễn các khoản phí bên ngoài do BQT tòa nhà thu hộ như tiền điện, tiền nước sinh hoạt,... Các khoản phí này được BQT/kế toán nhập từ dữ liệu thu được từ nhà cung cấp dịch vụ. Trong bảng `fee_type`, các loại phí ứng với khoản nộp này có `calc_method = IMPORTED`.
 
 
 | Cột            | Kiểu     | Ràng buộc                                    | Ý nghĩa                                | Ghi chú |
@@ -84,12 +84,12 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 3. Phát sinh công nợ dựa trên loại phí:
 
 
-| Cách tính phí (`calc_method`) | Phương thức phát hành công nợ                                      | Dữ liệu lưu trong `obligation_fee`                                                                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PER_M2`                      | Cho mọi căn hộ có chủ sở hữu, bất kể có hộ dân sinh sống hay không | `quantity`: diện tích căn hộ<br>`unit_price`: lấy từ `override_unit_price` của đợt<br>`amount_due = quantity x unit_price`<br>lưu `apartment_id`, `household_id` (nếu có hộ ở) |
-| `VOLUNTARY`                   | Không phát hành công nợ                                            | Không có                                                                                                                                                                       |
-| `PER_VEHICLE`                 | Cho mọi hộ dân có sử dụng phương tiện (gửi xe)                     | `quantity`: số phương tiện của hộ dân<br>`unit_price`: từ `override_unit_price` của đợt<br>`amount_due = quantity x unit_price`<br>lưu `apartment_id` của hộ dân               |
-| `IMPORTED`                    | Cho mọi hộ dân đã được nhập phí trong `utility_bill`               | `unit_price` và `amount_due` là `amount` lấy từ `utility_bill`<br>`quantity = 1`<br>lưu `apartment_id` của hộ dân                                                              |
+| Cách tính phí (`calc_method`) | Phương thức phát hành công nợ                        | Dữ liệu lưu trong `obligation_fee`                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PER_M2`                      | Cho mọi căn hộ, bất kể có hộ dân sinh sống hay không | `quantity`: diện tích căn hộ<br>`unit_price`: lấy từ `override_unit_price` của đợt<br>`amount_due = quantity x unit_price`<br>lưu `apartment_id`, `household_id` (nếu có hộ ở) |
+| `VOLUNTARY`                   | Không phát hành công nợ                              | Không có                                                                                                                                                                       |
+| `PER_VEHICLE`                 | Cho mọi hộ dân có sử dụng phương tiện (gửi xe)       | `quantity`: số phương tiện của hộ dân<br>`unit_price`: từ `override_unit_price` của đợt<br>`amount_due = quantity x unit_price`<br>lưu `apartment_id` của hộ dân               |
+| `IMPORTED`                    | Cho mọi hộ dân đã được nhập phí trong `utility_bill` | `unit_price` và `amount_due` là `amount` lấy từ `utility_bill`<br>`quantity = 1`<br>lưu `apartment_id` của hộ dân                                                              |
 
 4. Trạng thái công nợ: `UNPAID` → `PARTIAL` → `PAID`, tính từ tổng các payment `VALID`.
 5. Nộp vượt số còn nợ → `422 OVERPAYMENT`.

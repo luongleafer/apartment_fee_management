@@ -15,9 +15,6 @@
 
 Bảng: `fee_type`, `collection_period`, `period_fee`. Sơ đồ: [03-erd.md](../03-erd.md).
 
-> TODO (Lượng): bổ sung từ điển dữ liệu theo mẫu ở [identity.md](identity.md#dữ-liệu).
-
-
 ### `fee_type`
 
  Biểu diễn các loại phí được thu và quản lý bởi chung cư.
@@ -76,17 +73,17 @@ Biểu diễn mối quan hệ giữa đợt thu phí và khoản phí, đóng va
 
 Path tính từ `/api`. Role: ghi = ADMIN, ACCOUNTANT; đọc = tất cả.
 
-| Method | Path                 | Trạng thái | Thay cho API cũ                                  |
-| ------ | -------------------- | ---------- | ------------------------------------------------ |
-| GET    | `/fee-types`         | 🟡 planned | FE `GET /api/fee-units` (chưa từng có ở backend) |
-| POST   | `/fee-types`         | 🟡 planned | —                                                |
-| PATCH  | `/fee-types/{id}`    | 🟡 planned | —                                                |
-| GET    | `/periods`           | 🟡 planned | —                                                |
-| GET    | `/periods/{id}`      | 🟡 planned | —                                                |
-| GET    | `/periods/{id}/fees` | 🟡 planned | —                                                |
-| POST   | `/periods`           | 🟡 planned | —                                                |
-| PATCH  | `/periods/{id}`      | 🟡 planned | —                                                |
-| PATCH  | `/periods/{id}/fees` | 🟡 planned |                                                  |
+| Method | Path                 | Trạng thái     | Thay cho API cũ                                  |
+| ------ | -------------------- | -------------- | ------------------------------------------------ |
+| GET    | `/fee-types`         | 🟢 implemented | FE `GET /api/fee-units` (chưa từng có ở backend) |
+| POST   | `/fee-types`         | 🟢 implemented | —                                                |
+| PATCH  | `/fee-types/{id}`    | 🟢 implemented | —                                                |
+| GET    | `/periods`           | 🟢 implemented | —                                                |
+| GET    | `/periods/{id}`      | 🟢 implemented | —                                                |
+| GET    | `/periods/{id}/fees` | 🟢 implemented | —                                                |
+| POST   | `/periods`           | 🟢 implemented | —                                                |
+| PATCH  | `/periods/{id}`      | 🟢 implemented | —                                                |
+| PATCH  | `/periods/{id}/fees` | 🟢 implemented |                                                  |
 
 Phát hành đợt thu (`POST /periods/{id}/publish`) do `billing` xử lý — xem
 [billing.md](billing.md#api-nháp).
@@ -286,10 +283,12 @@ Request body:
 - `update`: thêm hoặc chỉnh sửa khoản phí (giá trị mặc định nếu không có trường này)
 	- Nếu khoản phí với mã `feeTypeId` đã nằm trong đợt thu, chỉnh sửa `override_unit_price` ứng với `overrideUnitPrice`
 	- Nếu chưa có, thêm vào đợt thu với `override_unit_price`
-- `delete`: xóa loại phí với mã `feeTypeId` đã nằm trong đợt thu, nếu không có, bỏ qua
+- `delete`: xóa loại phí với mã `feeTypeId` đã nằm trong đợt thu. Nếu loại phí đó tồn tại nhưng không nằm trong đợt thu, bỏ qua.
 - Các giá trị `action` còn lại nếu xuất hiện, báo lỗi.
 
-Response: Nếu thành công cập nhật TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
+Nếu trong danh sách có nhiều phần tử cùng `feeTypeId`, phần tử sau cùng sẽ được áp dụng.
+
+Response: Nếu thành công cập nhật TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu.
 
 Các trường hợp lỗi:
 

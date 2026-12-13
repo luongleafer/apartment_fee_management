@@ -18,6 +18,7 @@ request/response; tài liệu này giữ quy tắc chung.
 - Tiền: **số nguyên VND** (vd `850000`). Không dùng số thập phân cho tiền.
 - Enum: chuỗi IN_HOA như trong code (vd `"MANDATORY"`). FE tự ánh xạ sang nhãn tiếng Việt.
 - Trường không có giá trị: trả `null`, không bỏ trường.
+- Request body chứa bất kì trường nào không nằm trong API contract sẽ bị coi là không hợp lệ, mặc định trả response lỗi `400 VALIDATION_ERROR`.
 
 ## Đặt tên endpoint
 
