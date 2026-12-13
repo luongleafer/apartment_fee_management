@@ -1,13 +1,12 @@
 // Chakra imports
 import { Portal, Box, useDisclosure } from '@chakra-ui/react';
-import Footer from 'components/footer/Footer.js';
 // Layout components
 import Navbar from 'components/navbar/Navbar.js';
 import Sidebar from 'components/sidebar/Sidebar.js';
 import { SidebarContext } from 'contexts/SidebarContext';
 import React, { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import {userRoutes} from 'routes.js';
+import { userRoutes } from 'routes.js';
 // Custom Chakra theme
 export default function Dashboard(props) {
   const { ...rest } = props;
@@ -30,7 +29,9 @@ export default function Dashboard(props) {
         }
       } else {
         if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1 && routes[i].layout === '/user'
+          window.location.href.indexOf(routes[i].layout + routes[i].path) !==
+            -1 &&
+          routes[i].layout === '/user'
         ) {
           return routes[i].name;
         }
@@ -102,7 +103,7 @@ export default function Dashboard(props) {
             setToggleSidebar,
           }}
         >
-          <Sidebar routes={userRoutes}  {...rest} />
+          <Sidebar routes={userRoutes} {...rest} />
           <Box
             float="right"
             minHeight="100vh"
@@ -145,9 +146,6 @@ export default function Dashboard(props) {
                   element={<Navigate to="/user/profile" replace />}
                 />
               </Routes>
-            </Box>
-            <Box>
-              <Footer />
             </Box>
           </Box>
         </SidebarContext.Provider>

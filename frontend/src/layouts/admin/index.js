@@ -1,13 +1,12 @@
 // Chakra imports
 import { Portal, Box, useDisclosure } from '@chakra-ui/react';
-import Footer from 'components/footer/Footer.js';
 // Layout components
 import Navbar from 'components/navbar/Navbar.js';
 import Sidebar from 'components/sidebar/Sidebar.js';
 import { SidebarContext } from 'contexts/SidebarContext';
 import React, { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import {adminRoutes} from 'routes.js';
+import { adminRoutes } from 'routes.js';
 import { filterAuthorizedRoutes } from 'constants/policy';
 import { useMeQuery } from 'hooks/useMe';
 import { getStoredUser } from 'services/session';
@@ -33,7 +32,9 @@ export default function Dashboard(props) {
         }
       } else {
         if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1 && routes[i].layout === '/admin'
+          window.location.href.indexOf(routes[i].layout + routes[i].path) !==
+            -1 &&
+          routes[i].layout === '/admin'
         ) {
           return routes[i].name;
         }
@@ -101,7 +102,10 @@ export default function Dashboard(props) {
   // registered <Route> for unauthorized roles (e.g. account admin).
   const { data: me } = useMeQuery();
   const currentUser = me || getStoredUser();
-  const authorizedRoutes = filterAuthorizedRoutes(currentUser?.role, adminRoutes);
+  const authorizedRoutes = filterAuthorizedRoutes(
+    currentUser?.role,
+    adminRoutes,
+  );
   return (
     <Box>
       <Box>
@@ -111,7 +115,7 @@ export default function Dashboard(props) {
             setToggleSidebar,
           }}
         >
-          <Sidebar routes={authorizedRoutes}  {...rest} />
+          <Sidebar routes={authorizedRoutes} {...rest} />
           <Box
             float="right"
             minHeight="100vh"
@@ -154,11 +158,11 @@ export default function Dashboard(props) {
                   path="/"
                   element={<Navigate to="/admin/dashboard" replace />}
                 />
-                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route
+                  path="*"
+                  element={<Navigate to="/admin/dashboard" replace />}
+                />
               </Routes>
-            </Box>
-            <Box>
-              <Footer />
             </Box>
           </Box>
         </SidebarContext.Provider>
