@@ -66,6 +66,7 @@ Biểu diễn mối quan hệ giữa đợt thu phí và khoản phí, đóng va
 4. Đổi đơn giá loại phí chỉ ảnh hưởng các đợt phát hành **sau** đó.
 5. Không xóa loại phí đã dùng trong đợt thu — chỉ ngưng (`active = false`).
 6. Phí `VOLUNTARY` không sinh công nợ khi phát hành.
+7. Các loại phí đã được gán cho một đợt thu phí nào đó sẽ không được phép thay đổi cách tính phí.
 
 
 ## API
@@ -171,12 +172,19 @@ Response:
 | -------------------------------------- | ----------- | ----------------- | -------------------------- |
 | Tên loại phí đã tồn tại trong hệ thống | `409`       | `FEE_TYPE_EXISTS` | `Tên loại phí đã tồn tại.` |
 
-### `PUT /fee-types/{id}`
+### `PATCH /fee-types/{id}`
 
 Chỉnh sửa các thông tin về loại phí có định danh `id`.
-Request body giống với `POST /fee-types`.
+Request body giống với `POST /fee-types`, nhưng các trường đều là tùy chọn.
 Response body trong trường hợp thành công giống với `POST /fee-types`.
 Danh sách trường hợp lỗi là tổng hợp các trường hợp lỗi của `GET /fee-types/{id}` và `POST /fee-types`
+
+Trường hợp lỗi bổ sung:
+
+| Lỗi                                                                   | HTTP status | `code`          | `message`                                                       |
+| --------------------------------------------------------------------- | ----------- | --------------- | --------------------------------------------------------------- |
+| Cập nhật `calc_method` cho khoản phí đã nằm trong đợt thu phí nào đó. | `422`       | `USED_FEE_TYPE` | `Không thể thay đổi cách tính phí cho loại phí đã được sử dụng` |
+
 
 ### `GET /periods/{id}`
 Lấy thông tin đợt thu phí có định danh `id`
