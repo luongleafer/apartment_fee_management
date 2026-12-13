@@ -19,6 +19,13 @@ public class ValidPasswordValidator implements ConstraintValidator<ValidPassword
 
     private static final Pattern PASSWORD_PATTERN = Pattern.compile("^(?=.*\\p{L})(?=.*\\d).{8,}$");
 
+    private boolean optional;
+
+    @Override
+    public void initialize(ValidPassword constraintAnnotation) {
+        this.optional = constraintAnnotation.optional();
+    }
+
     public static boolean exceedsMaxBytes(String value) {
         return value != null && value.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_BYTES;
     }
@@ -31,6 +38,9 @@ public class ValidPasswordValidator implements ConstraintValidator<ValidPassword
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
+        if (value == null) {
+            return optional;
+        }
         return isValidPassword(value);
     }
 }

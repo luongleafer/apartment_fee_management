@@ -44,7 +44,7 @@ class AdminBootstrapTest {
 
     @BeforeEach
     void setUp() {
-        userAccountRepository.deleteAll();
+        testUsers.deleteAll();
     }
 
     @Test

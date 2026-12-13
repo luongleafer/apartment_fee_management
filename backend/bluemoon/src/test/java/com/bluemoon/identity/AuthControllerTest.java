@@ -48,7 +48,7 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        userAccountRepository.deleteAll();
+        testUsers.deleteAll();
     }
 
     @Test
@@ -150,5 +150,17 @@ class AuthControllerTest {
                         .content("{\"username\":\"stale_hdr\",\"password\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token", not(emptyOrNullString())));
+    }
+
+    @Test
+    void loginIgnoresUsernameCaseAndSurroundingSpaces() throws Exception {
+        testUsers.create("ketoan01", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\" KeToan01 \",\"password\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", not(emptyOrNullString())))
+                .andExpect(jsonPath("$.user.username").value("ketoan01"));
     }
 }
