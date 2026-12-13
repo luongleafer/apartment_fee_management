@@ -7,12 +7,13 @@ import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.fee.api.PeriodStatus;
 import com.bluemoon.fee.api.PeriodType;
-import com.bluemoon.fee.dto.AddPeriodFeesRequest;
 import com.bluemoon.fee.dto.CollectionPeriodResponse;
 import com.bluemoon.fee.dto.CreateCollectionPeriodRequest;
+import com.bluemoon.fee.dto.PeriodFeeAction;
 import com.bluemoon.fee.dto.PeriodFeeItemRequest;
 import com.bluemoon.fee.dto.PeriodFeeResponse;
 import com.bluemoon.fee.dto.UpdateCollectionPeriodRequest;
+import com.bluemoon.fee.dto.UpdatePeriodFeesRequest;
 import com.bluemoon.fee.entity.CollectionPeriod;
 import com.bluemoon.fee.entity.FeeType;
 import com.bluemoon.fee.entity.PeriodFee;
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +41,8 @@ import java.util.stream.Collectors;
 
 /**
  * Manages {@link CollectionPeriod} records and their attached {@link PeriodFee} entries.
- * {@code CLOSED} periods are read-only; fee lists can only be modified while a period is in {@code DRAFT};
+ * {@code CLOSED} periods are read-only; {@code OPEN} periods only allow editing {@code name} and
+ * {@code paymentDueDate}; fee lists can only be modified while a period is in {@code DRAFT};
  * lifecycle status changes are delegated to {@code billing} via {@code PeriodLifecycleService}.
  */
 @Service
@@ -126,6 +129,20 @@ public class CollectionPeriodService {
             throw new ConflictException("PERIOD_CLOSED", "Đợt thu đã đóng, không thể chỉnh sửa");
         }
 
+        if (period.getStatus() == PeriodStatus.OPEN) {
+            boolean modifyingType = request.type() != null && request.type() != period.getType();
+            boolean modifyingStartDate = request.startDate() != null
+                    && !request.startDate().equals(period.getStartDate());
+            boolean modifyingEndDate = request.endDate() != null
+                    && !request.endDate().equals(period.getEndDate());
+            if (modifyingType || modifyingStartDate || modifyingEndDate) {
+                throw new BusinessRuleException(
+                        "UNMODIFIABLE_FIELD",
+                        "Không thể chỉnh sửa thuộc tính đợt thu"
+                );
+            }
+        }
+
         LocalDate newStartDate = request.startDate() != null ? request.startDate() : period.getStartDate();
         LocalDate newEndDate = request.endDate() != null ? request.endDate() : period.getEndDate();
         LocalDate newPaymentDueDate = request.paymentDueDate() != null
@@ -147,7 +164,7 @@ public class CollectionPeriodService {
     }
 
     @Transactional
-    public List<PeriodFeeResponse> addFees(Long periodId, AddPeriodFeesRequest request) {
+    public List<PeriodFeeResponse> updateFees(Long periodId, UpdatePeriodFeesRequest request) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
                 .orElseThrow(() -> periodNotFound(periodId));
 
@@ -158,45 +175,84 @@ public class CollectionPeriodService {
             );
         }
 
-        Map<Long, PeriodFeeItemRequest> requestedByFeeTypeId = new LinkedHashMap<>();
+        Set<Long> requestedFeeTypeIds = new LinkedHashSet<>();
         for (PeriodFeeItemRequest item : request.fees()) {
-            requestedByFeeTypeId.putIfAbsent(item.feeTypeId(), item);
+            requestedFeeTypeIds.add(item.feeTypeId());
         }
 
-        Map<Long, FeeType> feeTypesById = feeTypeRepository.findAllById(requestedByFeeTypeId.keySet()).stream()
+        Map<Long, FeeType> feeTypesById = feeTypeRepository.findAllById(requestedFeeTypeIds).stream()
                 .collect(Collectors.toMap(FeeType::getId, Function.identity()));
 
-        for (Long feeTypeId : requestedByFeeTypeId.keySet()) {
+        for (Long feeTypeId : requestedFeeTypeIds) {
             if (!feeTypesById.containsKey(feeTypeId)) {
                 throw FeeTypeService.feeTypeNotFound(feeTypeId);
             }
         }
 
-        Set<Long> existingFeeTypeIds = periodFeeRepository.findAllByPeriodIdWithFeeType(periodId).stream()
-                .map(pf -> pf.getId().getFeeTypeId())
-                .collect(Collectors.toSet());
-
-        List<PeriodFee> toInsert = new ArrayList<>();
-        for (Map.Entry<Long, PeriodFeeItemRequest> entry : requestedByFeeTypeId.entrySet()) {
-            Long feeTypeId = entry.getKey();
-            if (existingFeeTypeIds.contains(feeTypeId)) {
-                continue;
-            }
-            FeeType feeType = feeTypesById.get(feeTypeId);
-            if (!feeType.isActive()) {
-                throw new BusinessRuleException(
-                        "INACTIVE_FEE_TYPE",
-                        "Không thể thêm loại phí với mã " + feeTypeId + " do đã ngừng thu"
-                );
-            }
-            long effectivePrice = entry.getValue().overrideUnitPrice() != null
-                    ? entry.getValue().overrideUnitPrice()
-                    : feeType.getUnitPrice();
-            toInsert.add(new PeriodFee(period, feeType, effectivePrice));
+        Map<Long, PeriodFee> existingByFeeTypeId = new LinkedHashMap<>();
+        Map<Long, Long> desiredPrices = new LinkedHashMap<>();
+        for (PeriodFee pf : periodFeeRepository.findAllByPeriodIdWithFeeType(periodId)) {
+            Long feeTypeId = pf.getId().getFeeTypeId();
+            existingByFeeTypeId.put(feeTypeId, pf);
+            desiredPrices.put(feeTypeId, pf.getUnitPriceOverride());
         }
 
-        if (!toInsert.isEmpty()) {
-            periodFeeRepository.saveAll(toInsert);
+        for (PeriodFeeItemRequest item : request.fees()) {
+            Long feeTypeId = item.feeTypeId();
+            if (item.effectiveAction() == PeriodFeeAction.DELETE) {
+                desiredPrices.remove(feeTypeId);
+                continue;
+            }
+
+            if (desiredPrices.containsKey(feeTypeId)) {
+                if (item.overrideUnitPrice() != null) {
+                    desiredPrices.put(feeTypeId, item.overrideUnitPrice());
+                }
+            } else {
+                FeeType feeType = feeTypesById.get(feeTypeId);
+                if (!feeType.isActive()) {
+                    throw new BusinessRuleException(
+                            "INACTIVE_FEE_TYPE",
+                            "Không thể thêm loại phí với mã " + feeTypeId + " do đã ngừng thu"
+                    );
+                }
+                long effectivePrice = item.overrideUnitPrice() != null
+                        ? item.overrideUnitPrice()
+                        : feeType.getUnitPrice();
+                desiredPrices.put(feeTypeId, effectivePrice);
+            }
+        }
+
+        List<PeriodFee> toDelete = new ArrayList<>();
+        List<PeriodFee> toSave = new ArrayList<>();
+
+        for (Map.Entry<Long, PeriodFee> entry : existingByFeeTypeId.entrySet()) {
+            Long feeTypeId = entry.getKey();
+            PeriodFee existing = entry.getValue();
+            if (!desiredPrices.containsKey(feeTypeId)) {
+                toDelete.add(existing);
+            } else {
+                long desiredPrice = desiredPrices.get(feeTypeId);
+                if (existing.getUnitPriceOverride() != desiredPrice) {
+                    existing.setUnitPriceOverride(desiredPrice);
+                    toSave.add(existing);
+                }
+            }
+        }
+
+        for (Map.Entry<Long, Long> entry : desiredPrices.entrySet()) {
+            Long feeTypeId = entry.getKey();
+            if (!existingByFeeTypeId.containsKey(feeTypeId)) {
+                toSave.add(new PeriodFee(period, feeTypesById.get(feeTypeId), entry.getValue()));
+            }
+        }
+
+        if (!toDelete.isEmpty()) {
+            periodFeeRepository.deleteAll(toDelete);
+            periodFeeRepository.flush();
+        }
+        if (!toSave.isEmpty()) {
+            periodFeeRepository.saveAll(toSave);
         }
 
         return periodFeeRepository.findAllByPeriodIdWithFeeType(periodId).stream()

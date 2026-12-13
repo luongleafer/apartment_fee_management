@@ -62,7 +62,10 @@ Biểu diễn mối quan hệ giữa đợt thu phí và khoản phí, đóng va
 
 1. Đơn giá cấu hình được, không hard-code (đề: phí dịch vụ 2.500–16.500 đ/m², phí quản lý từ 7.000 đ/m²).
 2. `period_fee.unit_price_override` có giá trị khởi tạo mặc định là `fee_type.unit_price` và có độ ưu tiên hơn `fee_type.unit_price` cho đợt đó.
-3. Đợt thu `DRAFT` sửa được; `OPEN` (đã phát hành) không sửa danh sách phí và đơn giá;`CLOSED` chỉ đọc. 
+3. Quy tắc cập nhật đợt thu:
+	- `DRAFT` sửa được gần như toàn bộ trường trừ `status`
+	- `OPEN` (đã phát hành) không sửa danh sách phí và đơn giá, không sửa thời gian bắt đầu và kết thúc, có thể sửa tên và hạn nộp 
+	- `CLOSED` chỉ đọc, không cho phép chỉnh sửa 
 4. Đổi đơn giá loại phí chỉ ảnh hưởng các đợt phát hành **sau** đó.
 5. Không xóa loại phí đã dùng trong đợt thu — chỉ ngưng (`active = false`).
 6. Phí `VOLUNTARY` không sinh công nợ khi phát hành.
@@ -88,7 +91,6 @@ Path tính từ `/api`. Role: ghi = ADMIN, ACCOUNTANT; đọc = tất cả.
 Phát hành đợt thu (`POST /periods/{id}/publish`) do `billing` xử lý — xem
 [billing.md](billing.md#api-nháp).
 
-> TODO (Lượng): thêm ví dụ request/response khi chốt.
 
 ### `GET /fee-types`
 Lấy danh sách tất cả các loại phí
@@ -256,15 +258,16 @@ Request body có thể gồm một hoặc nhiều trường trong các trường
 Response thành công: `200` với body là thông tin đợt thu phí đã được cập nhật
 Trường hợp lỗi:
 
-| Lỗi                                  | HTTP Status | `code`          | `message`                               |
-| ------------------------------------ | ----------- | --------------- | --------------------------------------- |
-| Đợt thu không tồn tại                | `404`       | `NOT_FOUND`     | `Không tìm thấy đợt thu`                |
-| Đợt thu đã đóng, không thể chỉnh sửa | `409`       | `PERIOD_CLOSED` | `Đượt thu đã đóng, không thể chỉnh sửa` |
+| Lỗi                                                            | HTTP Status | `code`               | `message`                                 |
+| -------------------------------------------------------------- | ----------- | -------------------- | ----------------------------------------- |
+| Đợt thu không tồn tại                                          | `404`       | `NOT_FOUND`          | `Không tìm thấy đợt thu`                  |
+| Đợt thu đã đóng, không thể chỉnh sửa                           | `409`       | `PERIOD_CLOSED`      | `Đượt thu đã đóng, không thể chỉnh sửa`   |
+| Không thể chỉnh sửa trường nào đó do vi phạm quy tắc nghiệp vụ | `422`       | `UNMODIFIABLE_FIELD` | `Không thể chỉnh sửa thuộc tính đợt thu.` |
 
 
 ### `PATCH /periods/{id}/fees`
 
-Thêm các khoản phí cho đợt thu phí
+Chỉnh sửa các khoản phí cho đợt thu phí
 
 Request body:
 ```json
@@ -273,14 +276,20 @@ Request body:
 		{
 			"feeTypeId": 0, // mã loại phí
 			"overrideUnitPrice": 0, // đơn giá cho đợt này
+			"action": "" // update / delete (mặc định là update)
 		}
 	]
 }
 ```
 
+`action` chi phối hành vi chỉnh sửa khoản phí:
+- `update`: thêm hoặc chỉnh sửa khoản phí (giá trị mặc định nếu không có trường này)
+	- Nếu khoản phí với mã `feeTypeId` đã nằm trong đợt thu, chỉnh sửa `override_unit_price` ứng với `overrideUnitPrice`
+	- Nếu chưa có, thêm vào đợt thu với `override_unit_price`
+- `delete`: xóa loại phí với mã `feeTypeId` đã nằm trong đợt thu, nếu không có, bỏ qua
+- Các giá trị `action` còn lại nếu xuất hiện, báo lỗi.
 
-
-Response: Nếu thành công gán TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
+Response: Nếu thành công cập nhật TẤT CẢ các khoản phí có id trong `fees`, trả về `200` cùng body là danh sách các loại phí hiện tại của đợt thu. Bỏ qua các loại phí đã được thêm vào đợt thu phí.
 
 Các trường hợp lỗi:
 
@@ -290,3 +299,4 @@ Các trường hợp lỗi:
 | Loại phí không tồn tại                             | `404`       | `NOT_FOUND`         | `Không tìm thấy loại phí với mã {id}`                        |
 | Đợt thu đã phát hành/đã đóng, không được chỉnh sửa | `409`       | `PERIOD_PUBLISHED`  | `Không thể chỉnh sửa đợt thu phí đã phát hành hoặc đã đóng`. |
 | Loại phí đã ngừng hoạt động/không thu nữa          | `422`       | `INACTIVE_FEE_TYPE` | `Không thể thêm loại phí với mã {id} do đã ngừng thu`        |
+| Giá trị `action` không hợp lệ                      | `400`       | `VALIDATION_ERROR`  | `Giá trị không hợp lệ`                                       |

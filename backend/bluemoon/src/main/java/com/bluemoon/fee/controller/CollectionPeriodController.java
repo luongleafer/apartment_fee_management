@@ -3,11 +3,11 @@ package com.bluemoon.fee.controller;
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.fee.api.PeriodStatus;
 import com.bluemoon.fee.api.PeriodType;
-import com.bluemoon.fee.dto.AddPeriodFeesRequest;
 import com.bluemoon.fee.dto.CollectionPeriodResponse;
 import com.bluemoon.fee.dto.CreateCollectionPeriodRequest;
 import com.bluemoon.fee.dto.PeriodFeeResponse;
 import com.bluemoon.fee.dto.UpdateCollectionPeriodRequest;
+import com.bluemoon.fee.dto.UpdatePeriodFeesRequest;
 import com.bluemoon.fee.service.CollectionPeriodService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -117,10 +117,10 @@ public class CollectionPeriodController {
 
     @PatchMapping(value = "/{id}/fees", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
-    public List<PeriodFeeResponse> addFees(
+    public List<PeriodFeeResponse> updateFees(
             @PathVariable Long id,
-            @Valid @RequestBody AddPeriodFeesRequest request
+            @Valid @RequestBody UpdatePeriodFeesRequest request
     ) {
-        return collectionPeriodService.addFees(id, request);
+        return collectionPeriodService.updateFees(id, request);
     }
 }
