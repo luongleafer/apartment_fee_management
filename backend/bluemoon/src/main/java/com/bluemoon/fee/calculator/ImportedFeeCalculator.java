@@ -10,7 +10,8 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 /**
- * {@code IMPORTED} calculator: uses the provider-supplied {@code importedAmount} with zero quantity and unit price.
+ * {@code IMPORTED} calculator: uses the provider-supplied {@code importedAmount} for unit price and amount,
+ * quantity is set to 1.
  */
 @Component
 public class ImportedFeeCalculator implements FeeCalculator {
