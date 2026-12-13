@@ -76,8 +76,8 @@ public class UserAccount {
 
     /**
      * Replaces the password hash and records the change timestamp (truncated to whole seconds) so tokens issued
-     * earlier are rejected. Every password write (self-service change and the future admin reset-password flow)
-     * must go through this method instead of setting {@code passwordHash} directly.
+     * earlier are rejected. Every password write (account creation, self-service password change, and admin
+     * reset-password) must go through this method instead of setting {@code passwordHash} directly.
      */
     public void changePassword(String newPasswordHash, LocalDateTime changedAt) {
         this.passwordHash = Objects.requireNonNull(newPasswordHash, "newPasswordHash must not be null");

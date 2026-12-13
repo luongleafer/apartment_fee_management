@@ -64,10 +64,11 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
    Lưu ý: allowlist của bộ lọc này phủ toàn bộ `/api/auth/**`, nên endpoint mới đặt dưới
    `/api/auth/` sẽ lọt qua chốt chặn. Endpoint mới (kể cả quản trị tài khoản) **không** được đặt
    dưới `/api/auth/` (dùng `/admin/users/...`).
-4. ADMIN **không** được tự khóa, tự đổi vai trò hay tự đặt lại mật khẩu của chính mình qua
-   `/admin/users/{id}/reset-password` (`422 SELF_MODIFICATION_NOT_ALLOWED`); muốn tự đổi mật khẩu
-   thì dùng `PUT /me/password`. Riêng đổi vai trò/trạng thái, nếu giá trị mới **trùng giá trị hiện
-   tại** thì trả `200`, không đổi gì và không ghi audit log, **kể cả khi là chính mình**.
+4. ADMIN **không** được tự khóa, tự đổi vai trò (`PUT /admin/users/{id}/role|status`) hay tự đặt
+   lại mật khẩu qua `/admin/users/{id}/reset-password` (`422 SELF_MODIFICATION_NOT_ALLOWED`);
+   muốn tự đổi mật khẩu thì dùng `PUT /me/password`. Riêng đổi vai trò/trạng thái, nếu giá trị mới
+   **trùng giá trị hiện tại** thì trả `200`, không đổi gì và không ghi audit log, **kể cả khi là
+   chính mình**.
 5. Hệ thống luôn còn **ít nhất một** ADMIN `ACTIVE` (`422 LAST_ADMIN`). Thứ tự kiểm tra khi đổi
    vai trò/trạng thái: tìm tài khoản (`404 NOT_FOUND`) → trùng giá trị hiện tại (`200`, no-op) →
    tự thao tác (`422 SELF_MODIFICATION_NOT_ALLOWED`) → vi phạm ADMIN cuối cùng (`422 LAST_ADMIN`).
@@ -80,6 +81,8 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
    CSDL ở mỗi request):
    - Tài khoản `LOCKED`: đăng nhập trả `401 ACCOUNT_LOCKED`; token cũ bị từ chối ngay với
      `401 ACCOUNT_LOCKED` (khi được mở khóa lại, token cũ còn hạn dùng lại được bình thường).
+     Nếu token cũ đồng thời đã bị thu hồi do đặt lại mật khẩu thì nhận `401 UNAUTHORIZED`
+     (kiểm tra thu hồi chạy trước kiểm tra khóa).
    - ADMIN bị hạ quyền (`ACCOUNTANT`/`STAFF`): token cũ lập tức nhận `403 FORBIDDEN` khi gọi các
      endpoint quản trị.
    - Tài khoản bị đặt lại mật khẩu: mọi token cũ cấp trước `password_changed_at` bị từ chối ngay với
@@ -258,7 +261,7 @@ Response `200`: trang (xem quy ước phân trang) gồm các phần tử (khôn
 }
 ```
 
-Lỗi: `400 VALIDATION_ERROR` (`"Trường sắp xếp không hợp lệ"` khi `sort` ngoài whitelist).
+Lỗi: `400 VALIDATION_ERROR` (`"Trường sắp xếp không hợp lệ"` khi `sort` ngoài whitelist; `"Dữ liệu không hợp lệ"` khi `role`/`status` không đúng enum).
 
 ### `GET /admin/users/{id}`
 
@@ -322,13 +325,13 @@ Lỗi: `404 NOT_FOUND` (`"Không tìm thấy tài khoản"`), `409 CONFLICT` (`"
 ```
 
 - Response `200`: tài khoản sau khi đổi (cùng dạng phần tử của `GET /admin/users`). Nếu giá trị mới trùng giá trị hiện tại → trả `200`, không đổi gì và không ghi audit log (kể cả khi thao tác trên chính mình).
-- Thứ tự kiểm tra (sau khi khóa nhóm ADMIN `ACTIVE` theo `id` tăng dần rồi khóa dòng đích): `404 NOT_FOUND` → trùng giá trị (`200`) → `422 SELF_MODIFICATION_NOT_ALLOWED` → `422 LAST_ADMIN`.
+- Thứ tự kiểm tra: validation body (`400 VALIDATION_ERROR`, tầng MVC) → (khóa nhóm ADMIN `ACTIVE` theo `id` tăng dần rồi khóa dòng đích) `404 NOT_FOUND` → trùng giá trị (`200`) → `422 SELF_MODIFICATION_NOT_ALLOWED` → `422 LAST_ADMIN`.
 - Hiệu lực ngay: khóa tài khoản → token cũ bị từ chối với `401 ACCOUNT_LOCKED` (mở khóa lại thì token cũ còn hạn dùng tiếp được); hạ quyền ADMIN → token cũ lập tức nhận `403 FORBIDDEN` ở các endpoint quản trị.
 - Lỗi: `400 VALIDATION_ERROR` (thiếu trường hoặc enum không hợp lệ), `404 NOT_FOUND`, `422 SELF_MODIFICATION_NOT_ALLOWED`, `422 LAST_ADMIN`.
 
 ### `POST /admin/users/{id}/reset-password`
 
-Body tùy chọn, quy tắc mật khẩu tạm như `POST /admin/users` (quy tắc 11). Các trường hợp server tự sinh: không gửi body (không cần header `Content-Type`), gửi body rỗng kèm `Content-Type: application/json`, gửi `{}`, hoặc gửi `{ "temporaryPassword": null }` / chuỗi toàn khoảng trắng. Nếu gửi request **có body** nhưng không có `Content-Type: application/json` → `415`. ADMIN tự nhập:
+Body tùy chọn, quy tắc mật khẩu tạm như `POST /admin/users` (quy tắc 11). Các trường hợp server tự sinh: không gửi body (không cần header `Content-Type`), gửi body rỗng kèm `Content-Type: application/json`, gửi `{}`, hoặc gửi `{ "temporaryPassword": null }` / chuỗi toàn khoảng trắng. Nếu gửi body mà không có `Content-Type: application/json`, hoặc khai báo `Content-Type` khác JSON (kể cả body rỗng) → `415`. ADMIN tự nhập:
 
 ```json
 { "temporaryPassword": "••••••••" }
@@ -341,12 +344,12 @@ Response `200` (luôn có key `temporaryPassword` trong cả hai trường hợp
 ```
 
 - `temporaryPassword` là chuỗi 12 ký tự vừa sinh, hoặc `null` nếu ADMIN tự nhập. Chuỗi sinh ra chỉ trả về một lần, như ở `POST /admin/users`.
-- Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi ngay toàn bộ token cũ (`401 UNAUTHORIZED`).
+- Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi ngay các token cũ (`401 UNAUTHORIZED`; giới hạn cùng giây xem quy tắc 9).
 - Không áp dụng cho chính mình (`422 SELF_MODIFICATION_NOT_ALLOWED`; muốn tự đổi mật khẩu thì dùng `PUT /me/password`).
 - Thứ tự kiểm tra: validation body (`400 VALIDATION_ERROR`, chạy ở tầng MVC trước khi vào service) → tài khoản tồn tại (`404 NOT_FOUND`) → chặn tự đặt lại mật khẩu (`422 SELF_MODIFICATION_NOT_ALLOWED`).
 - Tài khoản đang `LOCKED` vẫn đặt lại mật khẩu được (`200`) và **vẫn giữ trạng thái `LOCKED`** (đăng nhập vẫn trả `401 ACCOUNT_LOCKED` cho đến khi được mở khóa).
 - Hạn chế đã biết khi đặt lại mật khẩu đồng thời: xem quy tắc 16.
-- Lỗi: `400 VALIDATION_ERROR` (mật khẩu nhập tay yếu hoặc JSON hỏng), `404 NOT_FOUND`, `415` (`VALIDATION_ERROR`, có body nhưng thiếu `Content-Type: application/json`), `422 SELF_MODIFICATION_NOT_ALLOWED`.
+- Lỗi: `400 VALIDATION_ERROR` (mật khẩu nhập tay yếu hoặc JSON hỏng), `404 NOT_FOUND`, `415` (`VALIDATION_ERROR`, có body nhưng thiếu `Content-Type: application/json`, hoặc `Content-Type` khác JSON kể cả body rỗng), `422 SELF_MODIFICATION_NOT_ALLOWED`.
 
 ## Mã lỗi của module
 
@@ -357,17 +360,30 @@ Ngoài các mã chung trong [04-api-conventions.md](../04-api-conventions.md#mã
 | 400 | `VALIDATION_ERROR` | `Trường sắp xếp không hợp lệ` | `sort` ở `GET /admin/users` nằm ngoài whitelist |
 | 400 | `VALIDATION_ERROR` | `Dữ liệu không hợp lệ` | Lỗi validate trường (`errors` có chi tiết), enum sai hoặc JSON hỏng |
 | 401 | `BAD_CREDENTIALS` | `Sai tên đăng nhập hoặc mật khẩu` | Đăng nhập sai thông tin hoặc mật khẩu vượt 72 byte UTF-8 |
-| 401 | `ACCOUNT_LOCKED` | `Tài khoản đã bị khóa` | Đăng nhập hoặc gọi API bằng token của tài khoản đang `LOCKED` |
+| 401 | `ACCOUNT_LOCKED` | `Tài khoản đã bị khóa` | Đăng nhập hoặc gọi API bằng token của tài khoản đang `LOCKED`. Nếu token cũ đồng thời đã bị thu hồi do đặt lại mật khẩu thì nhận `401 UNAUTHORIZED` (kiểm tra thu hồi chạy trước kiểm tra khóa) |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | `Bạn cần đổi mật khẩu trước khi tiếp tục` | Gọi endpoint ngoài allowlist (gồm `PUT /me`, `/admin/users/**`) khi `mustChangePassword = true` |
 | 404 | `NOT_FOUND` | `Không tìm thấy tài khoản` | `id` không tồn tại ở các endpoint `/admin/users/{id}...` |
 | 409 | `CONFLICT` | `Tên đăng nhập đã tồn tại` | Trùng `username` (không phân biệt hoa thường) khi `POST /admin/users` |
 | 409 | `CONFLICT` | `Email đã được dùng cho tài khoản khác` | Trùng `email` (không phân biệt hoa thường) khi tạo hoặc sửa profile |
 | 409 | `CONFLICT` | `Tên đăng nhập hoặc email đã tồn tại` | Xung đột UNIQUE đồng thời khi `POST /admin/users` |
-| 415 | `VALIDATION_ERROR` | `Dữ liệu không hợp lệ` | Gửi `POST /admin/users/{id}/reset-password` có body nhưng không khai báo `Content-Type: application/json` |
+| 415 | `VALIDATION_ERROR` | `Dữ liệu không hợp lệ` | Gửi `POST /admin/users/{id}/reset-password` có body mà không có `Content-Type: application/json`, hoặc khai báo `Content-Type` khác JSON (kể cả body rỗng) |
 | 422 | `WRONG_CURRENT_PASSWORD` | `Mật khẩu hiện tại không đúng` | `PUT /me/password` sai mật khẩu hiện tại hoặc quá 72 byte UTF-8 |
 | 422 | `PASSWORD_UNCHANGED` | `Mật khẩu mới phải khác mật khẩu hiện tại` | `PUT /me/password` đặt mật khẩu mới trùng mật khẩu hiện tại |
 | 422 | `SELF_MODIFICATION_NOT_ALLOWED` | `Không thể tự khóa, tự đổi quyền hoặc tự đặt lại mật khẩu của chính mình` | ADMIN tự đổi role/status (khác giá trị hiện tại) hoặc tự gọi `reset-password` |
 | 422 | `LAST_ADMIN` | `Hệ thống phải còn ít nhất một quản trị viên đang hoạt động` | Hạ quyền hoặc khóa ADMIN `ACTIVE` cuối cùng (xảy ra khi hai ADMIN thao tác đồng thời) |
+
+### Thông điệp validation (`400 VALIDATION_ERROR`, mảng `errors`)
+
+| Trường | Ràng buộc | `message` |
+|---|---|---|
+| `username` | Bắt buộc (`@NotBlank`) | `Không được để trống` |
+| `username` | Định dạng (`@Pattern`) | `Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang; bắt đầu và kết thúc bằng chữ hoặc số` |
+| `fullName` | Bắt buộc (`@NotBlank`) / Độ dài (`@Size(max = 100)`) | `Không được để trống` / `Họ tên tối đa 100 ký tự` |
+| `email` | Định dạng (`@Email`) / Độ dài (`@Size(max = 100)`) | `Email không đúng định dạng` / `Email tối đa 100 ký tự` |
+| `phone` | Định dạng (`@Pattern`) | `Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0` |
+| `role` | Bắt buộc (`@NotNull`) | `Vui lòng chọn vai trò` |
+| `status` | Bắt buộc (`@NotNull`) | `Vui lòng chọn trạng thái` |
+| `temporaryPassword` / `newPassword` | Quy tắc mật khẩu (`@ValidPassword`) | `Mật khẩu tối thiểu 8 ký tự (tối đa 72 byte), gồm cả chữ và số` |
 
 ## Audit log
 
