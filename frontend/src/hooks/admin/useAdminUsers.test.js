@@ -81,6 +81,8 @@ describe('useUserMutations', () => {
     { name: 'changeRole', fn: changeAdminUserRole, args: { id: 4, role: 'STAFF' }, calledWith: [4, { role: 'STAFF' }] },
     { name: 'changeStatus', fn: changeAdminUserStatus, args: { id: 4, status: 'LOCKED' }, calledWith: [4, { status: 'LOCKED' }] },
     { name: 'resetPassword', fn: resetAdminUserPassword, args: { id: 4 }, calledWith: [4] },
+    { name: 'resetPassword', fn: resetAdminUserPassword, args: { id: 4, temporaryPassword: 'newpass123' }, calledWith: [4, 'newpass123'] },
+    { name: 'resetPassword', fn: resetAdminUserPassword, args: { id: 4, payload: { temporaryPassword: 'newpass123' } }, calledWith: [4, { temporaryPassword: 'newpass123' }] },
   ];
 
   it.each(cases)('$name calls the service and invalidates the users root', async ({ name, fn, args, calledWith }) => {

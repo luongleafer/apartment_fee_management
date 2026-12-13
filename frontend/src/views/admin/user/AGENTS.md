@@ -28,12 +28,17 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   (`UserModal`), separate role (`ChangeRoleModal`) and reset-password
   (`ResetPasswordModal`) modals, lock/unlock via `ConfirmModal`, errors via
   `parseApiError` (`fieldErrors` per field, server message otherwise).
-- `UserModal.js` — create sends exactly
-  `{username,fullName,email,phone,role}` (server generates a one-time
-  temporary password, returned in the 201 response and revealed once);
-  edit profile sends exactly `{fullName,email,phone}`; view is read-only
-  detail; reset-password sends no body and reveals the 200 response's
-  one-time temporary password. Email is optional (empty sends `null`).
+- `UserModal.js` — create/reset have an optional Temporary Password
+  field plus a "Generate random password" checkbox (default checked on
+  every open; checked disables the input and sends no password so the
+  server generates one, unchecked requires a `validateNewPassword`-valid
+  admin-entered password). Create body is
+  `{username,fullName,email,phone,role}` plus `temporaryPassword` only
+  when admin-entered; edit profile sends exactly `{fullName,email,phone}`;
+  view is read-only detail. Responses: a non-empty string
+  `temporaryPassword` is revealed once (copy + shown-once warning); `null`
+  (key present = admin-set) closes as success; a missing key shows the
+  missing-password notice. Email is optional (empty sends `null`).
 - `FilterModal.js` — keyword/role/status filters for the server query.
 - `ColumnsData.js` — account columns (username, fullName, email, phone,
   role, status, lastLoginAt, createdAt).

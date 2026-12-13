@@ -131,16 +131,13 @@ export function createAdminUser({
   email,
   phone,
   role,
+  temporaryPassword,
 } = {}) {
-  return api
-    .post('/admin/users', {
-      username,
-      fullName,
-      email,
-      phone,
-      role,
-    })
-    .then((response) => response.data);
+  const body = { username, fullName, email, phone, role };
+  if (typeof temporaryPassword === 'string' && temporaryPassword !== '') {
+    body.temporaryPassword = temporaryPassword;
+  }
+  return api.post('/admin/users', body).then((response) => response.data);
 }
 
 export function updateAdminUser(id, { fullName, email, phone } = {}) {
@@ -167,7 +164,16 @@ export function changeAdminUserStatus(id, statusOrPayload) {
     .then((response) => response.data);
 }
 
-export function resetAdminUserPassword(id) {
+export function resetAdminUserPassword(id, passwordOrPayload) {
+  const temporaryPassword =
+    typeof passwordOrPayload === 'string'
+      ? passwordOrPayload
+      : passwordOrPayload?.temporaryPassword;
+  if (typeof temporaryPassword === 'string' && temporaryPassword !== '') {
+    return api
+      .post(`/admin/users/${id}/reset-password`, { temporaryPassword })
+      .then((response) => response.data);
+  }
   return api
     .post(`/admin/users/${id}/reset-password`)
     .then((response) => response.data);

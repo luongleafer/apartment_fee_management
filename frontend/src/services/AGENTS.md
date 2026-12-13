@@ -63,6 +63,14 @@ Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
 fields — shared by the forced-change screen and the profile modal. Account
 administration below (`/admin/users*`) is 🟡 planned in identity.md: built
 against the documented contract and mock-verified, backend not yet implemented.
+**Temporary-password transport:** `createAdminUser` includes
+`temporaryPassword` in the POST body only for a non-empty string (omitted
+for undefined/null/`''`, so the server generates one);
+`resetAdminUserPassword(id, passwordOrPayload?)` accepts a string or
+`{temporaryPassword}` and posts no body when no usable password is given,
+else `{temporaryPassword}`. Create/reset responses carry
+`temporaryPassword` as a generated one-time string, or `null` when the
+admin entered their own password.
 
 ### `apiErrors.js`
 

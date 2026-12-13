@@ -181,6 +181,10 @@ export default function ColumnTable({
           email: formData.email?.trim() || null,
           phone: formData.phone?.trim() || null,
           role: formData.role,
+          ...(typeof formData.temporaryPassword === 'string' &&
+          formData.temporaryPassword !== ''
+            ? { temporaryPassword: formData.temporaryPassword }
+            : {}),
         });
       } else if (mode === 'edit') {
         await mutations.update.mutateAsync({
@@ -207,9 +211,12 @@ export default function ColumnTable({
     }
   };
 
-  const handleResetSubmit = async () => {
+  const handleResetSubmit = async (payload = {}) => {
     try {
-      return await mutations.resetPassword.mutateAsync({ id: selected.id });
+      return await mutations.resetPassword.mutateAsync({
+        id: selected.id,
+        temporaryPassword: payload?.temporaryPassword,
+      });
     } catch (error) {
       return toFormError(error);
     }

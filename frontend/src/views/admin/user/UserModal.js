@@ -1,10 +1,18 @@
-import { Box, Flex, Text, useClipboard, useColorModeValue } from '@chakra-ui/react';
+import {
+  Box,
+  Checkbox,
+  Flex,
+  Text,
+  useClipboard,
+  useColorModeValue,
+} from '@chakra-ui/react';
 import * as React from 'react';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
 import FormErrors from 'components/errors/FormErrors';
+import { validateNewPassword } from 'services/identityApi';
 import { ROLE_VALUES } from 'constants/roles';
 import { formatDateTime, formatEnumLabel } from 'utils/formatters';
 
@@ -14,6 +22,7 @@ const emptyCreate = {
   email: '',
   phone: '',
   role: 'STAFF',
+  temporaryPassword: '',
 };
 
 function isFormError(result) {
@@ -91,15 +100,17 @@ function TemporaryPasswordReveal({ temporaryPassword, missingNotice, onDone }) {
 
 /**
  * Create / edit-profile / view account form.
- * - create submits exactly {username,fullName,email,phone,role}
+ * - create submits {username,fullName,email,phone,role}, plus
+ *   temporaryPassword only when "Generate random password" is unchecked
+ *   and an admin-entered password passes validateNewPassword
  * - edit submits exactly {fullName,email,phone} (built by the parent)
  * Email is optional (nullable UNIQUE in identity.md): empty sends null
  * (converted by the parent submit handler); format is checked only when
  * a non-empty value is entered.
- * `onSubmit(formData)` resolves to an error object {fieldErrors,message}
- * to keep the modal open, a created account (carrying a one-time
- * temporaryPassword to reveal), or — for create, a non-error result
- * without a temporaryPassword — a notice view instead of closing silently.
+ * Result branching (create): {fieldErrors,message} -> form errors, stay
+ * open; temporaryPassword non-empty string -> one-time reveal; key present
+ * with null (admin-entered password) -> success close; any other non-error
+ * result without the key -> missing-password notice (contract drift).
  * Edit success (null/true) still closes.
  */
 const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
@@ -110,11 +121,13 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [revealedPassword, setRevealedPassword] = React.useState(null);
   const [showMissingNotice, setShowMissingNotice] = React.useState(false);
+  const [generateRandom, setGenerateRandom] = React.useState(true);
 
   React.useEffect(() => {
     if (!isOpen) {
       setRevealedPassword(null);
       setShowMissingNotice(false);
+      setGenerateRandom(true);
       return;
     }
     setFieldErrors({});
@@ -122,6 +135,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
     setIsSubmitting(false);
     setRevealedPassword(null);
     setShowMissingNotice(false);
+    setGenerateRandom(true);
     if (mode === 'create') {
       setFormData(emptyCreate);
     } else {
@@ -131,6 +145,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
         email: userData?.email || '',
         phone: userData?.phone || '',
         role: userData?.role || 'STAFF',
+        temporaryPassword: '',
         status: userData?.status || '',
         lastLoginAt: userData?.lastLoginAt || '',
         createdAt: userData?.createdAt || '',
@@ -148,6 +163,10 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
     const errors = {};
     if (mode === 'create') {
       if (!formData.username.trim()) errors.username = 'Username is required.';
+      if (!generateRandom) {
+        const pwError = validateNewPassword(formData.temporaryPassword);
+        if (pwError) errors.temporaryPassword = pwError;
+      }
     }
     if (!formData.fullName.trim()) errors.fullName = 'Full name is required.';
     // Email is optional (nullable); only validate format when non-empty.
@@ -166,12 +185,28 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
     }
     setIsSubmitting(true);
     try {
-      const result = await onSubmit(formData);
-      if (mode === 'create' && result?.temporaryPassword) {
-        setRevealedPassword(result.temporaryPassword);
-      } else if (isFormError(result)) {
+      const payload =
+        mode === 'create' && generateRandom
+          ? (({ temporaryPassword, ...rest }) => rest)(formData)
+          : formData;
+      const result = await onSubmit(payload);
+      if (isFormError(result)) {
         setFieldErrors(result.fieldErrors || {});
         setSummary(result.message || null);
+      } else if (
+        mode === 'create' &&
+        typeof result?.temporaryPassword === 'string' &&
+        result.temporaryPassword !== ''
+      ) {
+        setRevealedPassword(result.temporaryPassword);
+      } else if (
+        mode === 'create' &&
+        result &&
+        typeof result === 'object' &&
+        'temporaryPassword' in result &&
+        result.temporaryPassword === null
+      ) {
+        onClose();
       } else if (mode === 'create') {
         setShowMissingNotice(true);
       } else {
@@ -227,15 +262,45 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         {mode === 'create' && (
-          <FormInput
-            label="Username"
-            labelColor={textColor}
-            showRequired
-            name="username"
-            value={formData.username}
-            onChange={handleChange}
-            errorText={fieldErrors.username}
-          />
+          <>
+            <FormInput
+              label="Username"
+              labelColor={textColor}
+              showRequired
+              name="username"
+              value={formData.username}
+              onChange={handleChange}
+              errorText={fieldErrors.username}
+            />
+            <Checkbox
+              isChecked={generateRandom}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setGenerateRandom(checked);
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  temporaryPassword: undefined,
+                }));
+                if (checked) {
+                  setFormData((prev) => ({ ...prev, temporaryPassword: '' }));
+                }
+              }}
+              mb="12px"
+            >
+              Generate random password
+            </Checkbox>
+            <FormInput
+              label="Temporary Password"
+              labelColor={textColor}
+              showRequired={!generateRandom}
+              type="password"
+              name="temporaryPassword"
+              value={formData.temporaryPassword}
+              onChange={handleChange}
+              isDisabled={generateRandom}
+              errorText={fieldErrors.temporaryPassword}
+            />
+          </>
         )}
         {(mode === 'edit' || mode === 'view') && (
           <FormInput
@@ -379,6 +444,9 @@ export function ChangeRoleModal({ isOpen, onClose, userData, onSubmit }) {
 }
 
 export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
+  const textColor = useColorModeValue('secondaryGray.900', 'white');
+  const [temporaryPassword, setTemporaryPassword] = React.useState('');
+  const [generateRandom, setGenerateRandom] = React.useState(true);
   const [fieldErrors, setFieldErrors] = React.useState({});
   const [summary, setSummary] = React.useState(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -389,24 +457,47 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
     if (!isOpen) {
       setRevealedPassword(null);
       setShowMissingNotice(false);
+      setGenerateRandom(true);
+      setTemporaryPassword('');
       return;
     }
     setFieldErrors({});
     setSummary(null);
     setRevealedPassword(null);
     setShowMissingNotice(false);
+    setGenerateRandom(true);
+    setTemporaryPassword('');
   }, [isOpen, userData]);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (!generateRandom) {
+      const pwError = validateNewPassword(temporaryPassword);
+      if (pwError) {
+        setFieldErrors({ temporaryPassword: pwError });
+        return;
+      }
+    }
     setIsSubmitting(true);
     try {
-      const result = await onSubmit({});
-      if (result?.temporaryPassword) {
-        setRevealedPassword(result.temporaryPassword);
-      } else if (isFormError(result)) {
+      const result = await onSubmit(
+        generateRandom ? {} : { temporaryPassword },
+      );
+      if (isFormError(result)) {
         setFieldErrors(result.fieldErrors || {});
         setSummary(result.message || null);
+      } else if (
+        typeof result?.temporaryPassword === 'string' &&
+        result.temporaryPassword !== ''
+      ) {
+        setRevealedPassword(result.temporaryPassword);
+      } else if (
+        result &&
+        typeof result === 'object' &&
+        'temporaryPassword' in result &&
+        result.temporaryPassword === null
+      ) {
+        onClose();
       } else {
         setShowMissingNotice(true);
       }
@@ -452,14 +543,50 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
       }
     >
       <Text fontSize="sm" mb="12px">
-        The server will generate a one-time temporary password for this
-        account. The account must change it at next login
-        (mustChangePassword), and existing sessions and tokens are revoked.
+        By default the server generates a one-time temporary password for
+        this account, or you can enter a password yourself. The account must
+        change it at next login (mustChangePassword), and existing sessions
+        and tokens are revoked.
       </Text>
       {summary && <FormErrors errors={summary} />}
-      {Object.keys(fieldErrors).length > 0 && (
-        <FormErrors errors={fieldErrors} />
-      )}
+      <Checkbox
+        isChecked={generateRandom}
+        onChange={(e) => {
+          const checked = e.target.checked;
+          setGenerateRandom(checked);
+          setFieldErrors((prev) => ({
+            ...prev,
+            temporaryPassword: undefined,
+          }));
+          if (checked) {
+            setTemporaryPassword('');
+          }
+        }}
+        mb="12px"
+      >
+        Generate random password
+      </Checkbox>
+      <FormInput
+        label="Temporary Password"
+        labelColor={textColor}
+        showRequired={!generateRandom}
+        type="password"
+        name="temporaryPassword"
+        value={temporaryPassword}
+        onChange={(e) => {
+          setTemporaryPassword(e.target.value);
+          setFieldErrors((prev) => ({
+            ...prev,
+            temporaryPassword: undefined,
+          }));
+        }}
+        isDisabled={generateRandom}
+        errorText={fieldErrors.temporaryPassword}
+      />
+      {Object.keys(fieldErrors).length > 0 &&
+        !fieldErrors.temporaryPassword && (
+          <FormErrors errors={fieldErrors} />
+        )}
     </BaseModal>
   );
 }

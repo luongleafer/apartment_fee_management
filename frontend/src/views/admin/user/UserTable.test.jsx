@@ -166,10 +166,11 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(screen.queryByLabelText(/select/i)).not.toBeInTheDocument();
   });
 
-  it('creates with exactly {username,fullName,email,phone,role} and reveals the one-time temporary password', async () => {
+  it('creates (generated, default) with exactly {username,fullName,email,phone,role} and reveals the one-time temporary password', async () => {
     await renderScreen([identity.account]);
     fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
-    expect(screen.queryByLabelText(/Temporary Password/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
+    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
     fillCreateForm();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -202,12 +203,77 @@ describe('Account administration screen (contract-mocked)', () => {
       ).not.toBeInTheDocument(),
     );
 
-    // Reopening the create modal must not flash the old temporary password.
+    // Reopening the create modal must not flash the old temporary password,
+    // and "Generate random password" defaults back to checked.
     fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
     expect(screen.getByLabelText(/Username/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
+    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
     expect(
       screen.queryByText(identity.createdAccountResponse.temporaryPassword),
     ).not.toBeInTheDocument();
+  });
+
+  it('create with admin-entered password validates it, sends it, and closes on null temporaryPassword response', async () => {
+    createAdminUser.mockResolvedValue(identity.createdAccountResponseAdminSet);
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fillCreateForm();
+    fireEvent.click(screen.getByLabelText(/Generate random password/));
+    const pwInput = screen.getByLabelText(/Temporary Password/);
+    expect(pwInput).not.toBeDisabled();
+
+    // Empty admin-entered password: client validation, no API call.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(/New password is required/),
+    ).toBeInTheDocument();
+    expect(createAdminUser).not.toHaveBeenCalled();
+
+    fireEvent.change(pwInput, { target: { value: 'newpass123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(createAdminUser).toHaveBeenCalledTimes(1));
+    expect(createAdminUser).toHaveBeenCalledWith({
+      username: 'newuser',
+      fullName: 'New User',
+      email: 'new@example.com',
+      phone: '0911111111',
+      role: 'STAFF',
+      temporaryPassword: 'newpass123',
+    });
+    // null in the 201 body = admin-set password: success close, no reveal.
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/shown only once/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+  });
+
+  it('create re-checking "Generate random password" clears the typed password and sends no temporaryPassword key', async () => {
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fillCreateForm();
+    fireEvent.click(screen.getByLabelText(/Generate random password/));
+    const pwInput = screen.getByLabelText(/Temporary Password/);
+    fireEvent.change(pwInput, { target: { value: 'newpass123' } });
+    expect(pwInput).toHaveValue('newpass123');
+
+    fireEvent.click(screen.getByLabelText(/Generate random password/));
+    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
+    expect(pwInput).toBeDisabled();
+    expect(pwInput).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(createAdminUser).toHaveBeenCalledTimes(1));
+    expect(createAdminUser).toHaveBeenCalledWith({
+      username: 'newuser',
+      fullName: 'New User',
+      email: 'new@example.com',
+      phone: '0911111111',
+      role: 'STAFF',
+    });
+    expect(createAdminUser.mock.calls[0][0]).not.toHaveProperty('temporaryPassword');
   });
 
   it('create without a returned temporaryPassword shows a notice instead of closing silently', async () => {
@@ -368,7 +434,7 @@ describe('Account administration screen (contract-mocked)', () => {
     );
   });
 
-  it('resets password with no input/body and reveals the returned temporary password', async () => {
+  it('resets password (generated, default) with no body and reveals the returned temporary password', async () => {
     await renderScreen([identity.account]);
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Reset password' })[0],
@@ -377,15 +443,16 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(
       screen.getByText(/existing sessions and tokens are revoked/),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Temporary Password/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
+    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
 
     const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
     fireEvent.click(resetSubmits[resetSubmits.length - 1]);
     await waitFor(() =>
       expect(resetAdminUserPassword).toHaveBeenCalledTimes(1),
     );
-    expect(resetAdminUserPassword).toHaveBeenCalledWith(3);
-    expect(resetAdminUserPassword.mock.calls[0]).toHaveLength(1);
+    // No usable password reaches the API layer (it posts with no body).
+    expect(resetAdminUserPassword).toHaveBeenCalledWith(3, undefined);
 
     expect(
       await screen.findByText(identity.resetPasswordResponse.temporaryPassword),
@@ -405,12 +472,55 @@ describe('Account administration screen (contract-mocked)', () => {
       ).not.toBeInTheDocument(),
     );
 
-    // Reopening the reset modal must not flash the old temporary password.
+    // Reopening the reset modal must not flash the old temporary password,
+    // and "Generate random password" defaults back to checked.
     fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
+    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
     expect(
       screen.queryByText(identity.resetPasswordResponse.temporaryPassword),
     ).not.toBeInTheDocument();
+  });
+
+  it('reset with admin-entered password sends it and closes on null temporaryPassword response', async () => {
+    resetAdminUserPassword.mockResolvedValue(identity.resetPasswordResponseAdminSet);
+    await renderScreen([identity.account]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/Generate random password/));
+    const pwInput = screen.getByLabelText(/Temporary Password/);
+    expect(pwInput).not.toBeDisabled();
+
+    // Blank admin-entered password: client validation, no API call.
+    let submits = screen.getAllByRole('button', { name: 'Reset password' });
+    fireEvent.click(submits[submits.length - 1]);
+    expect(
+      await screen.findByText(/New password is required/),
+    ).toBeInTheDocument();
+    expect(resetAdminUserPassword).not.toHaveBeenCalled();
+
+    // Typing a valid password clears the stale field error.
+    fireEvent.change(pwInput, { target: { value: 'newpass123' } });
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/New password is required/),
+      ).not.toBeInTheDocument(),
+    );
+
+    const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
+    fireEvent.click(resetSubmits[resetSubmits.length - 1]);
+    await waitFor(() =>
+      expect(resetAdminUserPassword).toHaveBeenCalledTimes(1),
+    );
+    expect(resetAdminUserPassword).toHaveBeenCalledWith(3, 'newpass123');
+
+    // null in the 200 body = admin-set password: success close, no reveal.
+    await waitFor(() =>
+      expect(screen.queryByText(/mustChangePassword/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/shown only once/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
   });
 
   it('reset without a returned temporaryPassword shows a notice instead of closing silently', async () => {

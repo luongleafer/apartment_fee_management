@@ -116,16 +116,35 @@ describe('identityApi account administration', () => {
     expect(api.get).toHaveBeenCalledWith('/admin/users/3');
   });
 
-  it('createAdminUser sends exactly the five-field whitelist (dropping stray temporaryPassword) and returns the 201 body', async () => {
-    api.post.mockResolvedValue({ data: identity.createdAccountResponse, status: 201 });
+  it('createAdminUser with an admin-entered password sends it and returns the 201 body (null temporaryPassword)', async () => {
+    api.post.mockResolvedValue({ data: identity.createdAccountResponseAdminSet, status: 201 });
 
     await expect(
-      createAdminUser({ ...identity.createAccountRequest, id: 9, status: 'ACTIVE', temporaryPassword: 'stray' }),
-    ).resolves.toEqual(identity.createdAccountResponse);
+      createAdminUser({ ...identity.createAccountRequest, id: 9, status: 'ACTIVE' }),
+    ).resolves.toEqual(identity.createdAccountResponseAdminSet);
 
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(api.post).toHaveBeenCalledWith('/admin/users', identity.createAccountRequest);
-    expect(api.post.mock.calls[0][1]).not.toHaveProperty('temporaryPassword');
+  });
+
+  it.each([
+    ['omitted', {}],
+    ['null', { temporaryPassword: null }],
+    ['empty string', { temporaryPassword: '' }],
+  ])('createAdminUser omits temporaryPassword when %s (server generates)', async (_label, extra) => {
+    api.post.mockResolvedValue({ data: identity.createdAccountResponse, status: 201 });
+
+    await expect(
+      createAdminUser({ ...identity.createAccountRequestGenerated, ...extra }),
+    ).resolves.toEqual(identity.createdAccountResponse);
+
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/admin/users', identity.createAccountRequestGenerated);
+    const body = api.post.mock.calls[0][1];
+    expect(body).not.toHaveProperty('temporaryPassword');
+    expect(Object.keys(body).sort()).toEqual(
+      Object.keys(identity.createAccountRequestGenerated).sort(),
+    );
   });
 
   it('updateAdminUser sends exactly {fullName,email,phone} to PUT /admin/users/{id}', async () => {
@@ -156,16 +175,38 @@ describe('identityApi account administration', () => {
     expect(api.put).toHaveBeenLastCalledWith('/admin/users/3/status', { status: 'ACTIVE' });
   });
 
-  it('resetAdminUserPassword posts with no body and resolves {temporaryPassword} on 200', async () => {
+  it('resetAdminUserPassword(id) posts with no body and resolves the generated password on 200', async () => {
     api.post.mockResolvedValue({ data: identity.resetPasswordResponse, status: 200 });
 
     await expect(resetAdminUserPassword(3)).resolves.toEqual(
       identity.resetPasswordResponse,
     );
+    await expect(resetAdminUserPassword(3, '')).resolves.toEqual(
+      identity.resetPasswordResponse,
+    );
+    await expect(resetAdminUserPassword(3, { temporaryPassword: null })).resolves.toEqual(
+      identity.resetPasswordResponse,
+    );
+
+    expect(api.post).toHaveBeenCalledTimes(3);
+    expect(api.post).toHaveBeenCalledWith('/admin/users/3/reset-password');
+    api.post.mock.calls.forEach((call) => expect(call).toHaveLength(1));
+  });
+
+  it.each([
+    ['string password', (pw) => resetAdminUserPassword(3, pw)],
+    ['object password', (pw) => resetAdminUserPassword(3, { temporaryPassword: pw, role: 'ADMIN' })],
+  ])('resetAdminUserPassword with %s posts {temporaryPassword} and resolves null on 200', async (_label, run) => {
+    api.post.mockResolvedValue({ data: identity.resetPasswordResponseAdminSet, status: 200 });
+
+    await expect(run('dummy-password')).resolves.toEqual(
+      identity.resetPasswordResponseAdminSet,
+    );
 
     expect(api.post).toHaveBeenCalledTimes(1);
-    expect(api.post).toHaveBeenCalledWith('/admin/users/3/reset-password');
-    expect(api.post.mock.calls[0]).toHaveLength(1);
+    expect(api.post).toHaveBeenCalledWith('/admin/users/3/reset-password', {
+      temporaryPassword: 'dummy-password',
+    });
   });
 });
 

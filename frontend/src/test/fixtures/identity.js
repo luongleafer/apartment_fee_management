@@ -4,10 +4,11 @@
 // 2026-12-09. Every payload here is copied from the documented examples; when
 // the contract changes, change the doc and this fixture in the same PR.
 //
-// The createdAccountResponse and resetPasswordResponse shapes (one-time
-// temporaryPassword in the response only) follow frontend/CONTRACT_CHANGE.md
-// (2026-12-13); docs/knowledge-base/modules/identity.md is intentionally not
-// updated here.
+// The createdAccountResponse/resetPasswordResponse shapes (one-time
+// temporaryPassword in the response: a generated string, or null when the
+// admin entered their own password) and the admin-entered/generated create
+// request shapes follow frontend/CONTRACT_CHANGE.md (2026-12-13, revised);
+// docs/knowledge-base/modules/identity.md is intentionally not updated here.
 //
 // Passwords are dummy values, never real credentials.
 
@@ -77,11 +78,25 @@ export const createAccountRequest = {
   email: 'a@example.com',
   phone: '0912345678',
   role: 'ACCOUNTANT',
+  temporaryPassword: 'dummy-password',
+};
+
+export const createAccountRequestGenerated = {
+  username: 'ketoan01',
+  fullName: 'Nguyễn Văn A',
+  email: 'a@example.com',
+  phone: '0912345678',
+  role: 'ACCOUNTANT',
 };
 
 export const createdAccountResponse = {
   ...account,
   temporaryPassword: 'dummy-temp-create',
+};
+
+export const createdAccountResponseAdminSet = {
+  ...account,
+  temporaryPassword: null,
 };
 
 export const updateAccountRequest = {
@@ -93,6 +108,7 @@ export const updateAccountRequest = {
 export const changeRoleRequest = { role: 'STAFF' };
 export const changeStatusRequest = { status: 'LOCKED' };
 export const resetPasswordResponse = { temporaryPassword: 'dummy-temp-reset' };
+export const resetPasswordResponseAdminSet = { temporaryPassword: null };
 
 export const changePasswordRequest = {
   currentPassword: 'dummy-password',
