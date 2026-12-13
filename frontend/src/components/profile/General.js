@@ -1,5 +1,11 @@
 // Chakra imports
-import { Box, SimpleGrid, Text, useColorModeValue, useDisclosure } from '@chakra-ui/react';
+import {
+  Box,
+  SimpleGrid,
+  Text,
+  useColorModeValue,
+  useDisclosure,
+} from '@chakra-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 // Custom components
 import Card from 'components/card/Card.js';
@@ -33,7 +39,11 @@ export default function GeneralInformation({ user = {}, ...rest }) {
   const [profileSubmitting, setProfileSubmitting] = React.useState(false);
   const [passwordSubmitting, setPasswordSubmitting] = React.useState(false);
   const [isEditing, setIsEditing] = React.useState(false);
-  const [editForm, setEditForm] = React.useState({ fullName: '', email: '', phone: '' });
+  const [editForm, setEditForm] = React.useState({
+    fullName: '',
+    email: '',
+    phone: '',
+  });
   const { isOpen, onOpen, onClose } = useDisclosure();
 
   React.useEffect(() => {
@@ -68,7 +78,9 @@ export default function GeneralInformation({ user = {}, ...rest }) {
     try {
       const updated = await updateMe(payload);
       const nextUser =
-        updated && typeof updated === 'object' && Object.keys(updated).length > 0
+        updated &&
+        typeof updated === 'object' &&
+        Object.keys(updated).length > 0
           ? { ...user, ...updated }
           : { ...user, ...payload };
       queryClient.setQueryData(ME_QUERY_KEY, nextUser);
@@ -104,9 +116,14 @@ export default function GeneralInformation({ user = {}, ...rest }) {
 
   const handleSubmit = async (formData = {}) => {
     if (passwordSubmitting) return;
-    const { currentPassword = '', newPassword = '', confirmNewPassword } = formData;
+    const {
+      currentPassword = '',
+      newPassword = '',
+      confirmNewPassword,
+    } = formData;
     const clientErrors = {};
-    if (!currentPassword) clientErrors.currentPassword = 'Mật khẩu hiện tại là bắt buộc.';
+    if (!currentPassword)
+      clientErrors.currentPassword = 'Mật khẩu hiện tại là bắt buộc.';
     if (!newPassword) {
       clientErrors.newPassword = 'Mật khẩu mới là bắt buộc.';
     } else {
@@ -172,7 +189,10 @@ export default function GeneralInformation({ user = {}, ...rest }) {
   };
 
   const textColorPrimary = useColorModeValue('secondaryGray.900', 'white');
-  const cardShadow = useColorModeValue('0px 18px 40px rgba(112, 144, 176, 0.12)', 'unset');
+  const cardShadow = useColorModeValue(
+    '0px 18px 40px rgba(112, 144, 176, 0.12)',
+    'unset',
+  );
   return (
     <Card mb={{ base: '0px', '2xl': '20px' }} {...rest}>
       <Text
@@ -210,7 +230,12 @@ export default function GeneralInformation({ user = {}, ...rest }) {
           />
           <FormErrors errors={profileErrors} />
           <SimpleGrid columns="2" gap="20px">
-            <ActionButton isDisabled={profileSubmitting} onClick={handleSaveProfile}>Lưu</ActionButton>
+            <ActionButton
+              isDisabled={profileSubmitting}
+              onClick={handleSaveProfile}
+            >
+              Lưu
+            </ActionButton>
             <ActionButton variant="whiteBrand" onClick={handleCancelEdit}>
               Hủy
             </ActionButton>
@@ -218,12 +243,35 @@ export default function GeneralInformation({ user = {}, ...rest }) {
         </Box>
       ) : (
         <SimpleGrid columns="2" gap="20px">
-          <Information boxShadow={cardShadow} title="Họ tên" value={user.fullName} />
-          <Information boxShadow={cardShadow} title="Email" value={user.email} />
-          <Information boxShadow={cardShadow} title="Số điện thoại" value={user.phone} />
-          <Information boxShadow={cardShadow} title="Tên đăng nhập" value={user.username} />
-          <Information boxShadow={cardShadow} title="Vai trò" value={ROLE_LABELS[user.role] ?? user.role} />
-          <ActionButton onClick={() => setIsEditing(true)}>Sửa hồ sơ</ActionButton>
+          <Information
+            boxShadow={cardShadow}
+            title="Họ tên"
+            value={user.fullName}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Email"
+            value={user.email}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Số điện thoại"
+            value={user.phone}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Tên đăng nhập"
+            value={user.username}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Vai trò"
+            value={ROLE_LABELS[user.role] ?? user.role}
+          />
+          <Box></Box>
+          <ActionButton onClick={() => setIsEditing(true)}>
+            Sửa hồ sơ
+          </ActionButton>
           <ActionButton onClick={onOpen}>Đổi mật khẩu</ActionButton>
         </SimpleGrid>
       )}
