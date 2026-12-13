@@ -1,11 +1,14 @@
 package com.bluemoon.identity.service;
 
 import com.bluemoon.common.exception.ApiException;
+import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.security.SecurityUtils;
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.identity.dto.AdminUserResponse;
+import com.bluemoon.identity.dto.ChangeRoleRequest;
+import com.bluemoon.identity.dto.ChangeStatusRequest;
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
 import com.bluemoon.identity.dto.ProfileUpdateRequest;
@@ -29,7 +32,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -39,6 +44,13 @@ import java.util.Set;
 public class AdminUserService {
 
     private static final Logger log = LoggerFactory.getLogger(AdminUserService.class);
+
+    private static final String SELF_MODIFICATION_CODE = "SELF_MODIFICATION_NOT_ALLOWED";
+    private static final String SELF_MODIFICATION_MESSAGE =
+            "Không thể tự khóa, tự đổi quyền hoặc tự đặt lại mật khẩu của chính mình";
+    private static final String LAST_ADMIN_CODE = "LAST_ADMIN";
+    private static final String LAST_ADMIN_MESSAGE =
+            "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động";
 
     private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of(
             "username",
@@ -163,6 +175,80 @@ public class AdminUserService {
                 saved.getUsername()
         );
         return AdminUserResponse.from(saved);
+    }
+
+    @Transactional
+    public AdminUserResponse changeRole(Long id, ChangeRoleRequest request) {
+        List<UserAccount> activeAdmins = userAccountRepository.lockByRoleAndStatus(Role.ADMIN, AccountStatus.ACTIVE);
+        UserAccount account = userAccountRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản"));
+
+        Role currentRole = account.getRole();
+        Role newRole = request.role();
+        if (currentRole == newRole) {
+            return AdminUserResponse.from(account);
+        }
+
+        Long actorId = SecurityUtils.currentUserId();
+        if (Objects.equals(id, actorId)) {
+            throw new BusinessRuleException(SELF_MODIFICATION_CODE, SELF_MODIFICATION_MESSAGE);
+        }
+
+        if (currentRole == Role.ADMIN
+                && account.getStatus() == AccountStatus.ACTIVE
+                && newRole != Role.ADMIN
+                && activeAdmins.size() <= 1) {
+            throw new BusinessRuleException(LAST_ADMIN_CODE, LAST_ADMIN_MESSAGE);
+        }
+
+        account.setRole(newRole);
+        userAccountRepository.save(account);
+        log.info(
+                "ACCOUNT_ROLE_CHANGED actorId={} targetId={} targetUsername={} from={} to={}",
+                actorId,
+                account.getId(),
+                account.getUsername(),
+                currentRole,
+                newRole
+        );
+        return AdminUserResponse.from(account);
+    }
+
+    @Transactional
+    public AdminUserResponse changeStatus(Long id, ChangeStatusRequest request) {
+        List<UserAccount> activeAdmins = userAccountRepository.lockByRoleAndStatus(Role.ADMIN, AccountStatus.ACTIVE);
+        UserAccount account = userAccountRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản"));
+
+        AccountStatus currentStatus = account.getStatus();
+        AccountStatus newStatus = request.status();
+        if (currentStatus == newStatus) {
+            return AdminUserResponse.from(account);
+        }
+
+        Long actorId = SecurityUtils.currentUserId();
+        if (Objects.equals(id, actorId)) {
+            throw new BusinessRuleException(SELF_MODIFICATION_CODE, SELF_MODIFICATION_MESSAGE);
+        }
+
+        if (account.getRole() == Role.ADMIN
+                && currentStatus == AccountStatus.ACTIVE
+                && newStatus != AccountStatus.ACTIVE
+                && activeAdmins.size() <= 1) {
+            throw new BusinessRuleException(LAST_ADMIN_CODE, LAST_ADMIN_MESSAGE);
+        }
+
+        account.setStatus(newStatus);
+        userAccountRepository.save(account);
+        log.info(
+                "ACCOUNT_STATUS_CHANGED actorId={} targetId={} targetUsername={} from={} to={}",
+                actorId,
+                account.getId(),
+                account.getUsername(),
+                currentStatus,
+                newStatus
+        );
+        return AdminUserResponse.from(account);
     }
 
     UserAccount findAccount(Long id) {

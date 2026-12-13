@@ -729,6 +729,22 @@ class AdminUserControllerTest {
                 .andExpect(jsonPath("$.errors", hasSize(1)))
                 .andExpect(jsonPath("$.errors[0].field").value("username"))
                 .andExpect(jsonPath("$.errors[0].message").value("Không được để trống"));
+
+        String blankFullNameBody = objectMapper.writeValueAsString(Map.of(
+                "username", "validuser01",
+                "fullName", "   ",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(blankFullNameBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("fullName"))
+                .andExpect(jsonPath("$.errors[0].message").value("Không được để trống"));
     }
 
     @Test
@@ -818,10 +834,11 @@ class AdminUserControllerTest {
         assertEquals(AccountStatus.ACTIVE, reloaded.getStatus());
 
         String logs = output.getAll();
-        assertTrue(logs.contains("ACCOUNT_PROFILE_UPDATED"), "Audit log should contain ACCOUNT_PROFILE_UPDATED");
-        assertTrue(logs.contains("actorId=" + admin.getId()));
-        assertTrue(logs.contains("targetId=" + staff.getId()));
-        assertTrue(logs.contains("targetUsername=canbo01"));
+        assertTrue(
+                logs.contains("ACCOUNT_PROFILE_UPDATED actorId=" + admin.getId()
+                        + " targetId=" + staff.getId() + " targetUsername=canbo01"),
+                "Audit log should contain ACCOUNT_PROFILE_UPDATED with exact actor, target, and username"
+        );
         assertFalse(logs.contains("b@example.com"), "Logs must not contain email");
         assertFalse(logs.contains("0987654321"), "Logs must not contain phone");
     }
@@ -939,6 +956,235 @@ class AdminUserControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(staff))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void changeRoleUpdatesAccount(CapturedOutput output) throws Exception {
+        UserAccount staff = testUsers.create("canbo01", Role.STAFF, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(put("/api/admin/users/{id}/role", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "ACCOUNTANT"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(staff.getId()))
+                .andExpect(jsonPath("$.username").value("canbo01"))
+                .andExpect(jsonPath("$.role").value("ACCOUNTANT"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(content().string(not(containsString("passwordHash"))));
+
+        UserAccount reloaded = userAccountRepository.findById(staff.getId()).orElseThrow();
+        assertEquals(Role.ACCOUNTANT, reloaded.getRole());
+
+        String logs = output.getAll();
+        assertTrue(
+                logs.contains("ACCOUNT_ROLE_CHANGED actorId=" + admin.getId()
+                        + " targetId=" + staff.getId()
+                        + " targetUsername=canbo01 from=STAFF to=ACCOUNTANT"),
+                "Audit log should contain ACCOUNT_ROLE_CHANGED with exact fields"
+        );
+    }
+
+    @Test
+    void demotedAdminLosesAccessImmediately() throws Exception {
+        UserAccount admin2 = testUsers.create("admin2", Role.ADMIN, AccountStatus.ACTIVE, false);
+        String admin2Token = testUsers.tokenFor(admin2);
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin2Token))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/admin/users/{id}/role", admin2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "STAFF"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("STAFF"));
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin2Token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void lockedAccountTokenRejected(CapturedOutput output) throws Exception {
+        UserAccount accountant = testUsers.create("ketoan01", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        String accountantToken = testUsers.tokenFor(accountant);
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", accountant.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "LOCKED"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("LOCKED"));
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", accountant.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "ACTIVE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("ketoan01"));
+
+        String logs = output.getAll();
+        assertTrue(
+                logs.contains("ACCOUNT_STATUS_CHANGED actorId=" + admin.getId()
+                        + " targetId=" + accountant.getId()
+                        + " targetUsername=ketoan01 from=ACTIVE to=LOCKED"),
+                "Audit log should contain ACCOUNT_STATUS_CHANGED for locking"
+        );
+        assertTrue(
+                logs.contains("ACCOUNT_STATUS_CHANGED actorId=" + admin.getId()
+                        + " targetId=" + accountant.getId()
+                        + " targetUsername=ketoan01 from=LOCKED to=ACTIVE"),
+                "Audit log should contain ACCOUNT_STATUS_CHANGED for unlocking"
+        );
+    }
+
+    @Test
+    void adminCannotLockOrDemoteSelf() throws Exception {
+        testUsers.create("admin2", Role.ADMIN, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "LOCKED"))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SELF_MODIFICATION_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message")
+                        .value("Không thể tự khóa, tự đổi quyền hoặc tự đặt lại mật khẩu của chính mình"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(put("/api/admin/users/{id}/role", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "STAFF"))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SELF_MODIFICATION_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message")
+                        .value("Không thể tự khóa, tự đổi quyền hoặc tự đặt lại mật khẩu của chính mình"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        UserAccount reloaded = userAccountRepository.findById(admin.getId()).orElseThrow();
+        assertEquals(Role.ADMIN, reloaded.getRole());
+        assertEquals(AccountStatus.ACTIVE, reloaded.getStatus());
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void sameValueIsNoOp(CapturedOutput output) throws Exception {
+        mockMvc.perform(put("/api/admin/users/{id}/role", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "ACTIVE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        String logs = output.getAll();
+        assertFalse(logs.contains("ACCOUNT_ROLE_CHANGED"), "No-op role change should not log");
+        assertFalse(logs.contains("ACCOUNT_STATUS_CHANGED"), "No-op status change should not log");
+    }
+
+    @Test
+    void changeRoleValidates() throws Exception {
+        UserAccount staff = testUsers.create("canbo04", Role.STAFF, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(put("/api/admin/users/{id}/role", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"SUPERUSER\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(put("/api/admin/users/{id}/role", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("role"))
+                .andExpect(jsonPath("$.errors[0].message").value("Vui lòng chọn vai trò"));
+    }
+
+    @Test
+    void changeStatusValidates() throws Exception {
+        UserAccount staff = testUsers.create("canbo05", Role.STAFF, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DELETED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("status"))
+                .andExpect(jsonPath("$.errors[0].message").value("Vui lòng chọn trạng thái"));
+    }
+
+    @Test
+    void changeRoleAndStatusUnknownIdReturn404() throws Exception {
+        mockMvc.perform(put("/api/admin/users/{id}/role", 999999L)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "STAFF"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy tài khoản"));
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", 999999L)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "LOCKED"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy tài khoản"));
+    }
+
+    @Test
+    void nonAdminCannotChangeRoleOrStatus() throws Exception {
+        UserAccount staff = testUsers.create("canbo06", Role.STAFF, AccountStatus.ACTIVE, false);
+        String staffToken = testUsers.tokenFor(staff);
+
+        mockMvc.perform(put("/api/admin/users/{id}/role", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "STAFF"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        mockMvc.perform(put("/api/admin/users/{id}/status", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "LOCKED"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }

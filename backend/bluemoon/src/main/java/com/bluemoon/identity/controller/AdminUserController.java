@@ -2,6 +2,8 @@ package com.bluemoon.identity.controller;
 
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.identity.dto.AdminUserResponse;
+import com.bluemoon.identity.dto.ChangeRoleRequest;
+import com.bluemoon.identity.dto.ChangeStatusRequest;
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
 import com.bluemoon.identity.dto.ProfileUpdateRequest;
@@ -70,5 +72,23 @@ public class AdminUserController {
             @Valid @RequestBody ProfileUpdateRequest request
     ) {
         return adminUserService.updateProfile(id, request);
+    }
+
+    @PutMapping("/{id}/role")
+    @PreAuthorize("hasRole('ADMIN')")
+    public AdminUserResponse changeRole(
+            @PathVariable Long id,
+            @Valid @RequestBody ChangeRoleRequest request
+    ) {
+        return adminUserService.changeRole(id, request);
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public AdminUserResponse changeStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody ChangeStatusRequest request
+    ) {
+        return adminUserService.changeStatus(id, request);
     }
 }

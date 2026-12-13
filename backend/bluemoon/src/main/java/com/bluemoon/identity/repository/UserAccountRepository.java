@@ -3,12 +3,15 @@ package com.bluemoon.identity.repository;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -40,4 +43,12 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
             @Param("status") AccountStatus status,
             Pageable pageable
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserAccount u where u.role = :role and u.status = :status order by u.id asc")
+    List<UserAccount> lockByRoleAndStatus(@Param("role") Role role, @Param("status") AccountStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserAccount u where u.id = :id")
+    Optional<UserAccount> findByIdForUpdate(@Param("id") Long id);
 }

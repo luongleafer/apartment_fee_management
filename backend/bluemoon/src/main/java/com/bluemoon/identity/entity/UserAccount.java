@@ -12,6 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -24,6 +25,7 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "user_account")
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor

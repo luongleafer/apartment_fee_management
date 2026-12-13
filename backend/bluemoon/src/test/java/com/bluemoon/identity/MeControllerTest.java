@@ -402,10 +402,11 @@ class MeControllerTest {
                 .andExpect(jsonPath("$.phone").value("0987654321"));
 
         String logs = output.getAll();
-        assertTrue(logs.contains("ACCOUNT_PROFILE_UPDATED"), "Audit log should contain ACCOUNT_PROFILE_UPDATED");
-        assertTrue(logs.contains("actorId=" + accountant.getId()));
-        assertTrue(logs.contains("targetId=" + accountant.getId()));
-        assertTrue(logs.contains("targetUsername=ketoan_me"));
+        assertTrue(
+                logs.contains("ACCOUNT_PROFILE_UPDATED actorId=" + accountant.getId()
+                        + " targetId=" + accountant.getId() + " targetUsername=ketoan_me"),
+                "Audit log should contain ACCOUNT_PROFILE_UPDATED with exact actor, target, and username"
+        );
         assertFalse(logs.contains("b@example.com"), "Logs must not contain email");
         assertFalse(logs.contains("0987654321"), "Logs must not contain phone");
 
