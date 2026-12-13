@@ -1,8 +1,13 @@
 package com.bluemoon.identity.repository;
 
+import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -14,4 +19,19 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     Optional<UserAccount> findByUsername(String username);
 
     boolean existsByRole(Role role);
+
+    @Query("""
+            select u from UserAccount u
+            where (:keyword is null
+                   or lower(u.username) like :keyword escape '\\'
+                   or lower(u.fullName) like :keyword escape '\\')
+              and (:role is null or u.role = :role)
+              and (:status is null or u.status = :status)
+            """)
+    Page<UserAccount> search(
+            @Param("keyword") String keywordPattern,
+            @Param("role") Role role,
+            @Param("status") AccountStatus status,
+            Pageable pageable
+    );
 }

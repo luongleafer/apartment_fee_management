@@ -67,7 +67,7 @@ class MeControllerTest {
 
     @BeforeEach
     void setUp() {
-        userAccountRepository.deleteAll();
+        testUsers.deleteAll();
     }
 
     @Test

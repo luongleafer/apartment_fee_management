@@ -48,7 +48,7 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        userAccountRepository.deleteAll();
+        testUsers.deleteAll();
     }
 
     @Test

@@ -1,0 +1,49 @@
+package com.bluemoon.identity.controller;
+
+import com.bluemoon.common.web.PageResponse;
+import com.bluemoon.identity.dto.AdminUserResponse;
+import com.bluemoon.identity.entity.AccountStatus;
+import com.bluemoon.identity.entity.Role;
+import com.bluemoon.identity.service.AdminUserService;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Admin account management endpoints under {@code /api/admin/users}. Kept outside {@code /api/auth/**}
+ * so {@code MustChangePasswordFilter} enforces password changes before admin actions.
+ */
+@RestController
+@RequestMapping(value = "/api/admin/users", produces = MediaType.APPLICATION_JSON_VALUE)
+public class AdminUserController {
+
+    private final AdminUserService adminUserService;
+
+    public AdminUserController(AdminUserService adminUserService) {
+        this.adminUserService = adminUserService;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public PageResponse<AdminUserResponse> list(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Role role,
+            @RequestParam(required = false) AccountStatus status,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return adminUserService.list(keyword, role, status, pageable);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public AdminUserResponse get(@PathVariable Long id) {
+        return adminUserService.get(id);
+    }
+}
