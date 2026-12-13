@@ -395,7 +395,7 @@ class CollectionPeriodControllerTest {
         FeeType serviceFee = saveFeeType("Phí dịch vụ", 10000L, CalcMethod.PER_M2, true);
         FeeType mgmtFee = saveFeeType("Phí quản lý", 7000L, CalcMethod.PER_M2, true);
         FeeType parkingFee = saveFeeType("Phí gửi xe", 70000L, CalcMethod.PER_VEHICLE, true);
-        FeeType inactiveFee = saveFeeType("Phí cũ", 5000L, CalcMethod.FIXED, false);
+        FeeType inactiveFee = saveFeeType("Phí cũ", 5000L, CalcMethod.IMPORTED, false);
 
         // Default action (omitted) inserts new fees with override or default feeType unitPrice
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
@@ -524,7 +524,7 @@ class CollectionPeriodControllerTest {
         CollectionPeriod open = savePeriod("Tháng 11", PeriodType.MONTHLY, PeriodStatus.OPEN);
         CollectionPeriod closed = savePeriod("Tháng 10", PeriodType.MONTHLY, PeriodStatus.CLOSED);
         FeeType activeFee = saveFeeType("Phí dịch vụ", 10000L, CalcMethod.PER_M2, true);
-        FeeType inactiveFee = saveFeeType("Phí cũ", 5000L, CalcMethod.FIXED, false);
+        FeeType inactiveFee = saveFeeType("Phí cũ", 5000L, CalcMethod.IMPORTED, false);
 
         // Non-existent periodId -> 404
         mockMvc.perform(patch("/api/periods/99999/fees")

@@ -5,7 +5,6 @@ package com.bluemoon.fee.api;
  */
 public enum CalcMethod {
     PER_M2,
-    FIXED,
     VOLUNTARY,
     PER_VEHICLE,
     IMPORTED

@@ -5,7 +5,6 @@ import com.bluemoon.fee.api.FeeCalculationInput;
 import com.bluemoon.fee.api.FeeCalculationResult;
 import com.bluemoon.fee.api.FeeCalculatorService;
 import com.bluemoon.fee.calculator.FeeCalculatorServiceImpl;
-import com.bluemoon.fee.calculator.FixedFeeCalculator;
 import com.bluemoon.fee.calculator.ImportedFeeCalculator;
 import com.bluemoon.fee.calculator.PerM2FeeCalculator;
 import com.bluemoon.fee.calculator.PerVehicleFeeCalculator;
@@ -24,7 +23,6 @@ class FeeCalculatorServiceTest {
 
     private final FeeCalculatorService calculatorService = new FeeCalculatorServiceImpl(List.of(
             new PerM2FeeCalculator(),
-            new FixedFeeCalculator(),
             new VoluntaryFeeCalculator(),
             new PerVehicleFeeCalculator(),
             new ImportedFeeCalculator()
@@ -49,17 +47,6 @@ class FeeCalculatorServiceTest {
         assertEquals(0L, zero.amountDue());
     }
 
-    @Test
-    void fixedUsesQuantityOne() {
-        FeeCalculationResult result = calculatorService.calculate(
-                CalcMethod.FIXED,
-                FeeCalculationInput.forFixed(150000L)
-        );
-        assertTrue(result.generatesObligation());
-        assertEquals(BigDecimal.ONE, result.quantity());
-        assertEquals(150000L, result.unitPrice());
-        assertEquals(150000L, result.amountDue());
-    }
 
     @Test
     void voluntaryNeverGeneratesObligation() {
@@ -114,10 +101,6 @@ class FeeCalculatorServiceTest {
         assertThrows(IllegalArgumentException.class, () -> calculatorService.calculate(
                 CalcMethod.PER_M2,
                 FeeCalculationInput.forArea(new BigDecimal("-1"), 7000L)
-        ));
-        assertThrows(IllegalArgumentException.class, () -> calculatorService.calculate(
-                CalcMethod.FIXED,
-                FeeCalculationInput.forFixed(-100L)
         ));
         assertThrows(IllegalArgumentException.class, () -> calculatorService.calculate(
                 CalcMethod.PER_VEHICLE,

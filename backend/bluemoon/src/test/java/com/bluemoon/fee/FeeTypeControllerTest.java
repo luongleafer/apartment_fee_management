@@ -319,11 +319,11 @@ class FeeTypeControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                                  {
-                                                   "calcMethod": "FIXED"
+                                                   "calcMethod": "IMPORTED"
                                                  }
                                                  """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.calcMethod").value("FIXED"))
+                .andExpect(jsonPath("$.calcMethod").value("IMPORTED"))
                 .andExpect(jsonPath("$.unitPrice").value(50000));
 
         // Assign the fee type to a collection period
@@ -345,7 +345,7 @@ class FeeTypeControllerTest {
                 .andExpect(jsonPath("$.message").value("Không thể thay đổi cách tính phí cho loại phí đã được sử dụng"));
 
         FeeType persisted = feeTypeRepository.findById(feeType.getId()).orElseThrow();
-        assertEquals(CalcMethod.FIXED, persisted.getCalcMethod());
+        assertEquals(CalcMethod.IMPORTED, persisted.getCalcMethod());
         assertEquals(50000L, persisted.getUnitPrice());
 
         // Sending the same calcMethod with other field changes is allowed
@@ -355,12 +355,12 @@ class FeeTypeControllerTest {
                                 .content("""
                                                  {
                                                    "unitPrice": 60000,
-                                                   "calcMethod": "FIXED"
+                                                   "calcMethod": "IMPORTED"
                                                  }
                                                  """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unitPrice").value(60000))
-                .andExpect(jsonPath("$.calcMethod").value("FIXED"));
+                .andExpect(jsonPath("$.calcMethod").value("IMPORTED"));
 
         // Updating other fields without calcMethod is allowed
         mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
@@ -374,7 +374,7 @@ class FeeTypeControllerTest {
                                                  """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí vệ sinh định kỳ"))
-                .andExpect(jsonPath("$.calcMethod").value("FIXED"))
+                .andExpect(jsonPath("$.calcMethod").value("IMPORTED"))
                 .andExpect(jsonPath("$.isActive").value(false));
     }
 
@@ -393,7 +393,7 @@ class FeeTypeControllerTest {
                                                  {
                                                    "name": "Phí mới",
                                                    "unitPrice": 5000,
-                                                   "calcMethod": "FIXED"
+                                                   "calcMethod": "IMPORTED"
                                                  }
                                                  """))
                 .andExpect(status().isForbidden())
