@@ -1,9 +1,10 @@
 import { Button, Flex } from '@chakra-ui/react';
-import { canChangeRole, canToggleLock } from './guards';
+import { canChangeRole, canResetPassword, canToggleLock } from './guards';
 
 /**
  * Per-row account actions. No delete: locking replaces deletion (M1-18).
- * Lock/demote are disabled for the current user and the sole active ADMIN.
+ * Lock/demote/reset-password are disabled for the current user; lock/demote
+ * additionally for the sole active ADMIN.
  */
 export default function UserRowActions({
   account,
@@ -19,6 +20,7 @@ export default function UserRowActions({
   const isLocked = account.status === 'LOCKED';
   const lockDisabled = !canManage || !canToggleLock(account, currentUser, rows);
   const roleDisabled = !canManage || !canChangeRole(account, currentUser, rows);
+  const resetDisabled = !canManage || !canResetPassword(account, currentUser);
 
   return (
     <Flex gap="4px" flexWrap="wrap">
@@ -49,6 +51,7 @@ export default function UserRowActions({
           <Button
             size="xs"
             variant="ghost"
+            isDisabled={resetDisabled}
             onClick={() => onResetPassword?.(account)}
           >
             Reset password

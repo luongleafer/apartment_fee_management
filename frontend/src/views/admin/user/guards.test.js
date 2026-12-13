@@ -1,6 +1,7 @@
 import {
   canChangeRole,
   canLockUser,
+  canResetPassword,
   canToggleLock,
   isSelfUser,
   isSoleActiveAdmin,
@@ -50,5 +51,15 @@ describe('account guards', () => {
   it('allows ordinary lock/role actions for non-self non-admins', () => {
     expect(canLockUser(accountant, meAdmin, [accountant, admin1])).toBe(true);
     expect(canChangeRole(accountant, meAdmin, [accountant], 'STAFF')).toBe(true);
+  });
+
+  it('blocks resetting the current user password only', () => {
+    const me = { id: 3, role: 'ACCOUNTANT' };
+    expect(canResetPassword(accountant, me)).toBe(false);
+    expect(canResetPassword(admin1, meAdmin)).toBe(true);
+    expect(canResetPassword(null, meAdmin)).toBe(false);
+    // No LAST_ADMIN branch: the sole active ADMIN can only reset itself, which
+    // the self check already blocks.
+    expect(canResetPassword(admin1, { id: 1, role: 'ADMIN' })).toBe(false);
   });
 });

@@ -544,7 +544,7 @@ describe('Account administration screen (contract-mocked)', () => {
     );
   });
 
-  it('disables lock/demote for the current user row (identity by id)', async () => {
+  it('disables lock/demote/reset for the current user row (identity by id)', async () => {
     seedSession({ ...adminMe, id: 3 });
     await renderScreen([identity.account, identity.adminAccount]);
     const lockButtons = screen.getAllByRole('button', { name: 'Lock' });
@@ -552,6 +552,9 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(
       screen.getAllByRole('button', { name: 'Change role' })[0],
     ).toBeDisabled();
+    const resetButtons = screen.getAllByRole('button', { name: 'Reset password' });
+    expect(resetButtons[0]).toBeDisabled();
+    expect(resetButtons[1]).not.toBeDisabled();
   });
 
   it('surfaces 422 SELF_MODIFICATION_NOT_ALLOWED without corrupting the table', async () => {
@@ -580,6 +583,10 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(
       screen.getAllByRole('button', { name: 'Change role' })[0],
     ).toBeDisabled();
+    // Reset-password has no LAST_ADMIN rule: the caller is another ADMIN.
+    expect(
+      screen.getAllByRole('button', { name: 'Reset password' })[0],
+    ).not.toBeDisabled();
   });
 
   it('surfaces 422 LAST_ADMIN when another active ADMIN exists but the server rejects', async () => {

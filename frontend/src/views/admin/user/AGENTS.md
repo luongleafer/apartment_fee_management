@@ -44,10 +44,12 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   role, status, lastLoginAt, createdAt).
 - `IconButton.js` — per-row actions (view/edit/change-role/lock|unlock/
   reset-password; no delete). Write actions hidden when the role cannot
-  `ACCOUNT_MANAGE`.
+  `ACCOUNT_MANAGE`; View stays available.
 - `guards.js` — pure self/last-admin guards (`isSelfUser` by id,
-  `isSoleActiveAdmin`, `canLockUser`, `canChangeRole`, …); lock/demote are
-  disabled for the current user and the sole active ADMIN.
+  `isSoleActiveAdmin`, `canLockUser`, `canChangeRole`, `canResetPassword`, …);
+  lock/demote are disabled for the current user and the sole active ADMIN,
+  reset-password only for the current user (an ADMIN changes their own
+  password through `PUT /me/password`).
 - `NotifModal.js` — orphaned legacy notification composer, not mounted here.
 
 ## Protections
@@ -55,7 +57,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 Self-modification (`422 SELF_MODIFICATION_NOT_ALLOWED`) and last-admin
 (`422 LAST_ADMIN`) are enforced in `guards.js` (by account id, never by the
 username string `admin`) and surfaced from server error codes via
-`parseApiError` without corrupting the table/form. Routing is ADMIN-only:
+`parseApiError` without corrupting the table/form. Self-reset of a password is
+blocked in the UI (`canResetPassword`, self only): the admin endpoint sets
+`mustChangePassword` and revokes the caller's own tokens before the one-time
+temporary password can be used, so self-service goes through the profile flow.
+No `LAST_ADMIN` branch applies, because the caller must be another ADMIN for
+the target not to be the caller. The matching `identity.md` rule 4 extension
+is still pending in the contract doc. Routing is ADMIN-only:
 `routes.js` tags `/admin/resident` with `ACTIONS.ACCOUNT_MANAGE` and
 `constants/policy.js:ROUTE_POLICIES` maps it to `ACCOUNT_MANAGE`;
 `layouts/admin/index.js` filters the desktop sidebar and `<Route>`s, and
