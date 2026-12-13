@@ -30,6 +30,6 @@ public class ImportedFeeCalculator implements FeeCalculator {
         if (importedAmount < 0) {
             throw new IllegalArgumentException("importedAmount must not be negative");
         }
-        return new FeeCalculationResult(importedAmount > 0, BigDecimal.ZERO, 0L, importedAmount);
+        return new FeeCalculationResult(importedAmount > 0, BigDecimal.ONE, importedAmount, importedAmount);
     }
 }

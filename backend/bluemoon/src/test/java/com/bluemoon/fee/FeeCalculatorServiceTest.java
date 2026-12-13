@@ -92,14 +92,14 @@ class FeeCalculatorServiceTest {
     }
 
     @Test
-    void importedUsesZeroQuantityAndUnitPrice() {
+    void importedUsesOneQuantityAndUnitPrice() {
         FeeCalculationResult result = calculatorService.calculate(
                 CalcMethod.IMPORTED,
                 FeeCalculationInput.forImported(450000L)
         );
         assertTrue(result.generatesObligation());
-        assertEquals(BigDecimal.ZERO, result.quantity());
-        assertEquals(0L, result.unitPrice());
+        assertEquals(BigDecimal.ONE, result.quantity());
+        assertEquals(450000L, result.unitPrice());
         assertEquals(450000L, result.amountDue());
 
         FeeCalculationResult missing = calculatorService.calculate(
