@@ -17,6 +17,8 @@ Prettier settings in `prettier.config.js` are editor config only — no Prettier
 | Coverage   | `npm run test:coverage`                 |
 | Build      | `npm run build`                         |
 
+Note: `eject`/`predeploy`/`deploy` scripts exist in `package.json` but are legacy/not part of Definition of Done.
+
 Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest harness exists (`src/setupTests.js`, `src/test/renderWithProviders.jsx`), so tests fail normally; `--passWithNoTests` only matters on branches without a test yet. `jest.moduleNameMapper` in `package.json` maps `react-router/dom` because Jest 27 does not resolve the package `exports` field.
 
 ## Environment and static assets (`public/`)

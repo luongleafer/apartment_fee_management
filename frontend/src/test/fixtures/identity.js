@@ -7,8 +7,9 @@
 // The createdAccountResponse/resetPasswordResponse shapes (one-time
 // temporaryPassword in the response: a generated string, or null when the
 // admin entered their own password) and the admin-entered/generated create
-// request shapes follow frontend/CONTRACT_CHANGE.md (2026-12-13, revised);
-// docs/knowledge-base/modules/identity.md is intentionally not updated here.
+// request shapes follow docs/knowledge-base/modules/identity.md rule 11 /
+// ADR 0010 (2026-12-13), the contract source for the optional
+// temporaryPassword field.
 //
 // Passwords are dummy values, never real credentials.
 
