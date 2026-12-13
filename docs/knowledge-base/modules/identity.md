@@ -30,6 +30,7 @@ Không có tự đăng ký ([ADR 0002](../decisions/0002-admin-provisions-accoun
 | `created_by` | BIGINT | FK → `user_account.id`, NULL | ADMIN tạo tài khoản này |
 | `created_at` | DATETIME | NOT NULL | |
 | `last_login_at` | DATETIME | NULL | |
+| `password_changed_at` | DATETIME | NULL | Thời điểm đổi/đặt lại mật khẩu gần nhất (giờ Việt Nam, theo giây nguyên); token có `iat < password_changed_at` bị từ chối |
 
 ## Ma trận phân quyền
 
@@ -70,6 +71,21 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
    kế tiếp.
 8. Khởi tạo: lần chạy đầu, nếu chưa có ADMIN nào, tạo tài khoản `admin` với mật khẩu lấy từ
    biến môi trường `ADMIN_INIT_PASSWORD`, `mustChangePassword = true`.
+9. Thu hồi token khi đổi mật khẩu: khi `password_changed_at` khác `NULL`, mọi JWT có `iat < password_changed_at`
+   (so sánh chặt theo giây nguyên, quy đổi theo múi giờ của bean `Clock`) đều bị `JwtAuthenticationFilter` từ chối
+   với `401 UNAUTHORIZED` (`"Phiên đăng nhập không hợp lệ hoặc đã hết hạn"`). Token mới cấp trong cùng thao tác đổi
+   mật khẩu có `iat == password_changed_at` nên vẫn hợp lệ. Giới hạn đã biết: token cũ được phát hành trong đúng
+   cùng một giây với thời điểm đổi mật khẩu sẽ không bị thu hồi ngay.
+10. Một đường ghi duy nhất cho mật khẩu: mọi thao tác đổi/đặt lại mật khẩu (`PUT /me/password` và sau này là
+    `POST /admin/users/{id}/reset-password`) đều phải đi qua `UserAccount#changePassword(newHash, changedAt)` để
+    cập nhật đồng thời `password_hash` và `password_changed_at`.
+11. Mật khẩu tạm do ADMIN nhập hoặc server sinh ([ADR 0010](../decisions/0010-temporary-password-entered-or-generated.md)): `temporaryPassword` ở
+    `POST /admin/users` và `POST /admin/users/{id}/reset-password` là tùy chọn. Có giá trị thì dùng giá trị đó (phải
+    thỏa quy tắc 2). Bỏ trống, chỉ có khoảng trắng hoặc không gửi thì server sinh 12 ký tự bằng `SecureRandom`, gồm chữ
+    hoa, chữ thường, chữ số, bỏ các ký tự dễ nhầm `0`, `O`, `o`, `1`, `I`, `l`; luôn có ít nhất một chữ hoa, một chữ
+    thường, một chữ số. Response luôn có `temporaryPassword`: chuỗi vừa sinh, hoặc `null` nếu ADMIN tự nhập. Chuỗi sinh
+    ra chỉ trả về **một lần**; server chỉ lưu bản băm, không ghi log, không có endpoint xem lại. FE mặc định chọn
+    "Tạo mật khẩu ngẫu nhiên". Không áp dụng cho tài khoản `admin` khởi tạo (quy tắc 8).
 
 ## API
 
@@ -137,12 +153,32 @@ Response `GET` (và body `PUT`, bỏ các trường chỉ đọc):
 
 ### `PUT /me/password`
 
+Request:
+
 ```json
 { "currentPassword": "••••••••", "newPassword": "••••••••" }
 ```
 
-`204`. Lỗi: `422 WRONG_CURRENT_PASSWORD` (kể cả khi `currentPassword` dài quá 72 byte UTF-8), `422 PASSWORD_UNCHANGED` (mật khẩu mới trùng mật khẩu hiện tại; nếu không chặn, tài khoản bị bắt đổi mật khẩu có thể "đổi" sang chính mật khẩu khởi tạo để bỏ qua bước này), `400 VALIDATION_ERROR` (mật khẩu mới yếu hoặc dài quá 72 byte UTF-8).
-Người dùng lấy từ JWT — request **không** gửi `userId`.
+Response `200` (cùng dạng `LoginResponse` như `POST /auth/login`):
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "expiresAt": "2026-12-08T17:30:00",
+  "user": {
+    "id": 3,
+    "username": "ketoan01",
+    "fullName": "Nguyễn Văn A",
+    "role": "ACCOUNTANT",
+    "mustChangePassword": false
+  }
+}
+```
+
+- Thành công: cập nhật `password_changed_at`, đặt `mustChangePassword = false`, và trả token mới cấp cùng thời điểm đó. Các token cấp trước thời điểm đổi mật khẩu sẽ bị từ chối với `401 UNAUTHORIZED`.
+- Thất bại (`422 WRONG_CURRENT_PASSWORD` kể cả khi `currentPassword` dài quá 72 byte UTF-8; `422 PASSWORD_UNCHANGED` khi mật khẩu mới trùng mật khẩu hiện tại — nếu không chặn, tài khoản bị bắt đổi mật khẩu có thể "đổi" sang chính mật khẩu khởi tạo để bỏ qua bước này; hoặc `400 VALIDATION_ERROR` khi mật khẩu mới yếu/dài quá 72 byte UTF-8): không thay đổi `password_changed_at`, token đang dùng không bị thu hồi.
+- Người dùng lấy từ JWT — request **không** gửi `userId`.
+- **Lưu ý cho FE:** sau khi `PUT /me/password` trả `200`, phải lưu ngay `token` mới từ response vào storage; nếu tiếp tục gửi token cũ ở request sau sẽ nhận `401 UNAUTHORIZED`.
 
 ### `GET /admin/users`
 
@@ -172,11 +208,35 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
   "email": "a@example.com",
   "phone": "0912345678",
   "role": "ACCOUNTANT",
-  "temporaryPassword": "••••••••"
+  "temporaryPassword": null
 }
 ```
 
-`201` + tài khoản vừa tạo. Lỗi: `409 CONFLICT` (trùng username/email), `400 VALIDATION_ERROR`.
+`temporaryPassword` tùy chọn (quy tắc 11): `null`, không gửi hoặc bỏ trống thì server tự sinh; có giá trị thì phải
+thỏa quy tắc mật khẩu.
+
+Response `201`: tài khoản vừa tạo (cùng dạng phần tử của `GET /admin/users`) kèm `temporaryPassword`
+(chuỗi vừa sinh, hoặc `null` nếu ADMIN tự nhập):
+
+```json
+{
+  "id": 3,
+  "username": "ketoan01",
+  "fullName": "Nguyễn Văn A",
+  "email": "a@example.com",
+  "phone": "0912345678",
+  "role": "ACCOUNTANT",
+  "status": "ACTIVE",
+  "lastLoginAt": null,
+  "createdAt": "2026-12-12T09:00:00",
+  "temporaryPassword": "Xk7mPq2RtW9a"
+}
+```
+
+`temporaryPassword` chỉ có ở response này; `GET /admin/users` và `GET /admin/users/{id}` không bao
+giờ trả nó. Khi có giá trị, FE hiển thị cho ADMIN sao chép ngay và báo rõ là không xem lại được.
+
+Lỗi: `409 CONFLICT` (trùng username/email), `400 VALIDATION_ERROR`.
 
 ### `PUT /admin/users/{id}/role` · `PUT /admin/users/{id}/status`
 
@@ -192,11 +252,20 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
 
 ### `POST /admin/users/{id}/reset-password`
 
+Body tùy chọn, quy tắc như `POST /admin/users` (quy tắc 11). Không gửi body, gửi `{}` hoặc
+`{ "temporaryPassword": null }` thì server sinh. ADMIN tự nhập:
+
 ```json
 { "temporaryPassword": "••••••••" }
 ```
 
-`204`. Đặt `mustChangePassword = true`.
+Response `200` (cả hai trường hợp):
+
+```json
+{ "temporaryPassword": "Hn4vBz8KqTe3" }
+```
+
+`temporaryPassword` là chuỗi vừa sinh, hoặc `null` nếu ADMIN tự nhập. Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi toàn bộ token cũ của tài khoản đó. Chuỗi sinh ra chỉ trả về một lần, như ở `POST /admin/users`.
 
 ## Luồng đăng nhập
 

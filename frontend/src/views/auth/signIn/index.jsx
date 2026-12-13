@@ -1,10 +1,20 @@
-/* eslint-disable */
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom'; // Add this import
-import { jwtDecode } from 'jwt-decode';
+import { useNavigate } from 'react-router-dom';
 import { WarningIcon } from '@chakra-ui/icons'; // Import icon from Chakra UI
 import api from 'services/apiConfig';
+import { parseApiError } from 'services/apiErrors';
+import {
+  clearSession,
+  getStoredUser,
+  getToken,
+  isSessionExpired,
+  parseExpiresAt,
+  setSession,
+} from 'services/session';
+import queryClient from 'queryClient';
+import FormErrors from 'components/errors/FormErrors';
+import { isRole } from 'constants/roles';
 // Chakra imports
 import {
   Box,
@@ -23,16 +33,26 @@ import AuthInput from 'components/fields/AuthInput';
 // Assets
 import illustration from 'assets/img/auth/auth.png';
 
-// 🔹 Function to check if token is expired
-const isTokenExpired = (token) => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1])); // Decode payload from JWT
-    return payload.exp * 1000 < Date.now(); // Compare expiration time with current time
-  } catch (e) {
-    return true; // Invalid token => consider as expired
-  }
-};
+// Single landing page for every valid role. The docs define no per-role landing
+// page (M1-04), and the only live shell is the board app: the resident `/user/*`
+// shell is legacy and scheduled for removal (M5-01). Revisit if a landing-page
+// policy lands in docs/knowledge-base.
+const LANDING_PATH = '/admin/dashboard';
 
+// The role is read from the response `user`, never decoded from the JWT
+// (docs/knowledge-base/04-api-conventions.md, "Xác thực"). Session expiry
+// comes only from the response `expiresAt`.
+const readLoginResponse = (data) => {
+  if (!data || typeof data !== 'object') return null;
+
+  const { token, expiresAt, user } = data;
+  if (typeof token !== 'string' || token.trim().length === 0) return null;
+  if (typeof expiresAt !== 'string' || parseExpiresAt(expiresAt) === null)
+    return null;
+  if (!user || typeof user !== 'object' || !isRole(user.role)) return null;
+
+  return { token, expiresAt, user };
+};
 
 function SignIn() {
   // Chakra color mode
@@ -43,38 +63,45 @@ function SignIn() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState([]);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token && !isTokenExpired(token)) {
-      try {
-        const tokenPayload = jwtDecode(token);
+    if (!getToken()) return;
 
-        toast({
-          title: 'You are logged in before!',
-          description: 'You will be redirected shortly...',
-          status: 'info',
-          duration: 2000,
-          isClosable: true,
-        });
+    // Expiry is based only on the stored expiresAt; never decode the JWT.
+    if (isSessionExpired()) {
+      clearSession();
+      queryClient.clear();
+      return;
+    }
 
-        // 🔹 Navigate based on user role
-        setTimeout(() => {
-          if (tokenPayload.role === 'ROLE_ADMIN') {
-            navigate('/admin/dashboard');
-          } else if (tokenPayload.role === 'ROLE_USER') {
-            navigate('/user/profile');
-          }
-        }, 2000);
-      } catch (error) {
-        console.error('Token decoding error:', error);
-        localStorage.removeItem('token'); // Remove token if error
-      }
+    // Honour the forced-password-change gate across reloads.
+    const storedUser = getStoredUser();
+    if (storedUser && storedUser.mustChangePassword === true) {
+      navigate('/auth/change-password', { replace: true });
+      return;
+    }
+
+    try {
+      toast({
+        title: 'You are logged in before!',
+        description: 'You will be redirected shortly...',
+        status: 'info',
+        duration: 2000,
+        isClosable: true,
+      });
+
+      navigate(LANDING_PATH);
+    } catch (err) {
+      console.error('Token check error:', err);
+      clearSession();
     }
   }, [navigate, toast]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (e) => {
+    if (e) e.preventDefault();
     setError('');
+    setFieldErrors([]);
 
     // Check if name and password have values
     if (!name.trim() || !password.trim()) {
@@ -82,53 +109,45 @@ function SignIn() {
       return;
     }
 
-    const requestBody = { name, password };
+    const requestBody = { username: name.trim(), password };
 
     try {
       const response = await api.post('/auth/login', requestBody);
+      const session = readLoginResponse(response.data);
 
-      // Server có thể trả về JSON hoặc plain-text token
-      let data = response.data;
-      if (typeof data === 'string') {
-        try {
-          data = JSON.parse(data);
-        } catch (jsonError) {
-          data = { token: data };
-        }
+      if (!session) {
+        setError(
+          'Login response is invalid: the server did not return a token, a valid expiresAt and a user with a known role.',
+        );
+        return;
       }
 
-      if (!data.token) {
-        throw new Error('Token does not exist in server response');
+      const { token, expiresAt, user } = session;
+
+      setSession({ token, expiresAt, user });
+
+      toast({
+        title: 'Login succesful!',
+        description: 'You will be redirected shortly...',
+        status: 'success',
+        duration: 2000, // 2 giây
+        isClosable: true,
+      });
+
+      if (user.mustChangePassword) {
+        navigate('/auth/change-password', { replace: true });
+        return;
       }
 
-      localStorage.setItem('token', data.token);
-
-      try {
-        const tokenPayload = jwtDecode(data.token);
-        // 🔹 Hiển thị thông báo thành công
-        toast({
-          title: 'Login succesful!',
-          description: 'You will be redirected shortly...',
-          status: 'success',
-          duration: 2000, // 2 giây
-          isClosable: true,
-        });
-        setTimeout(() => {
-          if (tokenPayload.role === 'ROLE_ADMIN') {
-            navigate('/admin/dashboard');
-          } else if (tokenPayload.role === 'ROLE_USER') {
-            navigate('/user/profile');
-          } else {
-            setError('Invalid role');
-          }
-        }, 2000);
-      } catch (decodeError) {
-        setError('Token decoding error. Token may be invalid.');
-        console.error('Decode Error:', decodeError);
-      }
+      navigate(LANDING_PATH);
     } catch (err) {
-      const message = err.response?.data?.message || err.message;
-      setError(`Error: ${message}`);
+      // `BAD_CREDENTIALS`/`ACCOUNT_LOCKED` stay on the form; the interceptor
+      // already exempts sign-in from the 401 redirect.
+      const parsed = parseApiError(err);
+      setError(parsed.message);
+      if (parsed.errors && parsed.errors.length > 0) {
+        setFieldErrors(parsed.errors);
+      }
       console.error('Login Error:', err);
     }
   };
@@ -163,6 +182,8 @@ function SignIn() {
           </Text>
         </Box>
         <Flex
+          as="form"
+          onSubmit={handleLogin}
           zIndex="2"
           direction="column"
           w={{ base: '100%', md: '420px' }}
@@ -173,51 +194,51 @@ function SignIn() {
           me="auto"
           mb={{ base: '20px', md: 'auto' }}
         >
-            <AuthInput
-              label="Username"
-              isRequired
-              type="email"
-              placeholder="Username"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <AuthInput
-              label="Password"
-              isRequired
-              secure
-              placeholder="Min. 8 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <Flex justifyContent="space-between" align="center" mb="24px">
-              <FormControl display="flex" alignItems="center">
-                <Checkbox
-                  id="remember-login"
-                  colorScheme="brandScheme"
-                  me="10px"
-                />
-                <FormLabel
-                  htmlFor="remember-login"
-                  mb="0"
-                  fontWeight="normal"
-                  color={textColor}
-                  fontSize="sm"
-                >
-                  Keep me logged in
-                </FormLabel>
-              </FormControl>
-            </Flex>
-            <Button
-              fontSize="sm"
-              variant="brand"
-              fontWeight="500"
-              w="100%"
-              h="50"
-              mb="24px"
-              onClick={handleLogin}
-            >
-              Sign In
-            </Button>
+          <AuthInput
+            label="Username"
+            isRequired
+            type="text"
+            placeholder="Username"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <AuthInput
+            label="Password"
+            isRequired
+            secure
+            placeholder="Min. 8 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Flex justifyContent="space-between" align="center" mb="24px">
+            <FormControl display="flex" alignItems="center">
+              <Checkbox
+                id="remember-login"
+                colorScheme="brandScheme"
+                me="10px"
+              />
+              <FormLabel
+                htmlFor="remember-login"
+                mb="0"
+                fontWeight="normal"
+                color={textColor}
+                fontSize="sm"
+              >
+                Keep me logged in
+              </FormLabel>
+            </FormControl>
+          </Flex>
+          <Button
+            type="submit"
+            fontSize="sm"
+            variant="brand"
+            fontWeight="500"
+            w="100%"
+            h="50"
+            mb="24px"
+          >
+            Sign In
+          </Button>
           {error && (
             <Text color="red.500" mt="10px" fontSize="md" fontWeight="bold">
               <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}
@@ -225,6 +246,7 @@ function SignIn() {
               {error}
             </Text>
           )}
+          <FormErrors errors={fieldErrors} />
         </Flex>
       </Flex>
     </DefaultAuth>

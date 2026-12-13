@@ -4,12 +4,21 @@ import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.validation.ValidPasswordValidator;
 import com.bluemoon.identity.dto.ChangePasswordRequest;
+import com.bluemoon.identity.dto.LoginResponse;
 import com.bluemoon.identity.dto.MeResponse;
+import com.bluemoon.identity.dto.UserSummary;
 import com.bluemoon.identity.entity.UserAccount;
 import com.bluemoon.identity.repository.UserAccountRepository;
+import com.bluemoon.identity.security.IssuedToken;
+import com.bluemoon.identity.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 /**
  * The current account's own profile and password. Admin management of other accounts
@@ -20,10 +29,19 @@ public class AccountService {
 
     private final UserAccountRepository userAccountRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final Clock clock;
 
-    public AccountService(UserAccountRepository userAccountRepository, PasswordEncoder passwordEncoder) {
+    public AccountService(
+            UserAccountRepository userAccountRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            Clock clock
+    ) {
         this.userAccountRepository = userAccountRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -43,7 +61,7 @@ public class AccountService {
     }
 
     @Transactional
-    public void changeOwnPassword(Long userId, ChangePasswordRequest request) {
+    public LoginResponse changeOwnPassword(Long userId, ChangePasswordRequest request) {
         UserAccount account = userAccountRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản"));
 
@@ -58,8 +76,13 @@ public class AccountService {
             throw new BusinessRuleException("PASSWORD_UNCHANGED", "Mật khẩu mới phải khác mật khẩu hiện tại");
         }
 
-        account.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime changedAt = LocalDateTime.ofInstant(now, clock.getZone());
+        account.changePassword(passwordEncoder.encode(request.newPassword()), changedAt);
         account.setMustChangePassword(false);
         userAccountRepository.save(account);
+
+        IssuedToken issued = jwtService.issue(account, now);
+        return new LoginResponse(issued.token(), issued.expiresAt(), UserSummary.from(account));
     }
 }

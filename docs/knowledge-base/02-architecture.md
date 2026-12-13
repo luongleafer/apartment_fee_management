@@ -65,7 +65,7 @@ backend/bluemoon/src/main/java/com/bluemoon/
 ├── identity/                     # tài khoản, đăng nhập, JWT
 │   ├── controller/               # AuthController (/api/auth/login), MeController (/api/me)
 │   ├── service/                  # AuthService, AccountService, AdminBootstrap
-│   ├── security/                 # JwtService, JwtProperties, IssuedToken,
+│   ├── security/                 # JwtService, JwtProperties, IssuedToken, TokenClaims,
 │   │                             # JwtAuthenticationFilter, MustChangePasswordFilter, RequestPaths
 │   ├── repository/               # UserAccountRepository
 │   ├── entity/                   # UserAccount, Role, AccountStatus
@@ -101,7 +101,7 @@ backend/bluemoon/src/test/resources/application-test.properties   # H2, secret g
 ```
 
 Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạo migration cùng lúc không trùng
-số phiên bản. Hiện có `V20261209_1__create_user_account.sql`.
+số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261212_1__add_password_changed_at.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 
@@ -165,7 +165,7 @@ record BillingHouseholdDTO(Long householdId, String apartmentCode,
 flowchart TD
     req["Request từ FE<br/>Authorization: Bearer ..."] --> cors["CorsFilter<br/>origin không hợp lệ → 403"]
     cors --> jwt["JwtAuthenticationFilter<br/>verify token → đọc user_account từ DB"]
-    jwt -->|"token sai/hết hạn, user bị xóa"| e401["401 UNAUTHORIZED"]
+    jwt -->|"token sai/hết hạn/đã thu hồi, user bị xóa"| e401["401 UNAUTHORIZED"]
     jwt -->|"LOCKED"| e401l["401 ACCOUNT_LOCKED"]
     jwt -->|"lỗi DB"| e500["500 INTERNAL_ERROR"]
     jwt --> mcp["MustChangePasswordFilter"]
@@ -178,8 +178,9 @@ flowchart TD
 
 Điểm chính:
 
-1. **Token chỉ để biết là ai.** `JwtService.parseUserId` chỉ trả `uid`; role, trạng thái khóa và
-   `mustChangePassword` đọc lại từ DB ở **mỗi** request. Khóa hoặc hạ quyền có hiệu lực ngay request sau.
+1. **Token chỉ để biết là ai và cấp lúc nào.** `JwtService.parseClaims` trả `uid` và `iat`; role, trạng
+   thái khóa, `passwordChangedAt` và `mustChangePassword` đọc lại từ DB ở **mỗi** request. Khóa tài khoản,
+   hạ quyền hay đổi mật khẩu có hiệu lực ngay request sau.
 2. `POST /api/auth/login` bỏ qua JWT filter: FE luôn gắn token đang lưu, kể cả token cũ đã hết hạn.
 3. Mọi endpoint trừ login cần cả hai lớp: `authenticated()` trong `SecurityConfig` **và** `@PreAuthorize`
    trên method (`PreAuthorizeCoverageTest` fail nếu thiếu).

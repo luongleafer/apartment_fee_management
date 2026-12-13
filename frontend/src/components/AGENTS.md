@@ -1,0 +1,62 @@
+# src/components/ — shared UI primitives
+
+Parent rules: [../../AGENTS.md](../../AGENTS.md). Modals detail:
+[modals/AGENTS.md](modals/AGENTS.md).
+
+Reusable components imported via absolute aliases (`components/modals/BaseModal`).
+Prefer these primitives over raw Chakra markup; theme and token rules are owned
+by [../theme/AGENTS.md](../theme/AGENTS.md). Do not import `views/` from here, and
+preserve `default` exports.
+
+## Component index
+
+- `buttons/ActionButton.js` — primary Chakra `Button` wrapper (defaults
+  `variant="darkBrand"`, `borderRadius="10px"`); use `variant="whiteBrand"` for
+  Cancel/Close/Reset actions.
+- `card/Card.js` — `Box` bound to `theme/additions/card/card.js` via
+  `useStyleConfig('Card', { variant })`. Container for tables and profile panels.
+- `errors/FormErrors.js` — renders errors with `WarningIcon` per line; accepts
+  a string, a string array, `errors[]` objects `{field,message}` (rendered
+  `field: message`), or a `fieldErrors` object `{field:message}`; pair it
+  following the error rule in [../../AGENTS.md](../../AGENTS.md) (parser and
+  helpers in [../services/AGENTS.md](../services/AGENTS.md)).
+- `fields/` — labeled `auth`-variant controls: `AuthInput.js` (with `secure`
+  password eye toggle), `FormInput.js` (also `errorText`/`isInvalid` for
+  per-field server errors), `FormSelect.js`. `showRequired` controls
+  the red asterisk independently of `isRequired`; pass `name` for controlled
+  forms.
+- `footer/Footer.js` — centered copyright (`variant="admin"` padded vs
+  `variant="auth"` unpadded).
+- `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`, `PaginatedTableModal`
+  (see [modals/AGENTS.md](modals/AGENTS.md)).
+- `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking)
+  and `NavbarLinksAdmin.js` (`SidebarResponsive`, color-mode toggle, logout that
+  immediately calls `clearSession()` + `queryClient.clear()` and navigates to
+  `/auth/sign-in`).
+- `scrollbar/Scrollbar.js` — presentational `renderTrack`/`renderThumb`/`renderView`
+  for `react-custom-scrollbars-2`.
+- `sidebar/` — `Sidebar.js` (`Sidebar` fixed desktop + `SidebarResponsive`
+  mobile drawer) and `components/` (`Brand.js`, `Content.js`, `Links.js`).
+  `Links.js` receives its routes as a prop from the layouts (it does not import `src/routes.js`) and renders entries with `/admin`, `/user`,
+  or `/auth` layout **and** an `icon` (`/* eslint-disable */` inside `Links.js`).
+- `profile/` — `Banner.js`, `Information.js`, `General.js`,
+  `ApartmentList.js`, `ApartmentDetailModal.js`, `UserListModal.js`,
+  `BillListModal.js`, `ChangePassModal.js`. Supports
+  `views/common/Profile.jsx` (`GET /me` via `useMeQuery`). `General` displays
+  fullName/email/phone (+ username/role read-only, no age) with an edit mode
+  calling `identityApi.updateMe` (`PUT /me`, only those three fields; success
+  updates the `['me']` cache + stored user, errors map to fields and keep the
+  form). `ChangePassModal` (`currentPassword`/`newPassword`/
+  `confirmNewPassword`, `fieldErrors` prop) submits through
+  `General.handleSubmit` → `identityApi.changePassword`
+  (`PUT /me/password {currentPassword,newPassword}`, no `userId`, no
+  preliminary GET; `WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/
+  `VALIDATION_ERROR` map back to fields and the modal stays open). On success
+  the fresh `LoginResponse` token is stored immediately via
+  `identityApi.storeFreshSession` (pre-change tokens are revoked) before the
+  `['me']` cache is updated; an empty/malformed body falls back to
+  invalidating/refetching `/me` instead of crashing.
+  `ApartmentList` still calls legacy `/user/*` endpoints directly (panel
+  removal is M5-01).
+  `UserListModal` is also reused by `views/admin/apartment` (`ApartmentTable`) and
+  `views/admin/bill` (`BillTable`).

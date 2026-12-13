@@ -10,7 +10,7 @@
 | UC02 | Đăng ký (cấp) tài khoản | ADMIN | identity | v1 |
 | UC03 | Phân quyền, khóa/mở tài khoản, đặt lại mật khẩu | ADMIN | identity | v1 |
 | UC04 | Đổi mật khẩu, sửa thông tin cá nhân | Tất cả | identity | v1 |
-| UC05 | Quản lý căn hộ | ADMIN, STAFF | residence | v1 |
+| UC05 | Quản lý căn hộ và chủ sở hữu | ADMIN, STAFF | residence | v1 |
 | UC06 | Quản lý hộ gia đình | ADMIN, STAFF | residence | v1 |
 | UC07 | Quản lý nhân khẩu, biến đổi nhân khẩu | ADMIN, STAFF | residence | v1 |
 | UC08 | Quản lý tạm trú, tạm vắng | ADMIN, STAFF | residence | v1 |
@@ -83,9 +83,12 @@ Mẫu đặc tả: *Tác nhân · Tiền điều kiện · Luồng chính · Lu�
 - **Tiền điều kiện:** ADMIN đã đăng nhập.
 - **Luồng chính:**
   1. ADMIN mở màn hình quản lý tài khoản, chọn "Tạo tài khoản".
-  2. Nhập tên đăng nhập, họ tên, email, số điện thoại, vai trò, mật khẩu tạm.
-  3. Hệ thống kiểm tra dữ liệu, lưu tài khoản (mật khẩu băm BCrypt), đánh dấu
-     `mustChangePassword = true`.
+  2. Nhập tên đăng nhập, họ tên, email, số điện thoại, vai trò. Mật khẩu tạm: để mặc định "Tạo
+     mật khẩu ngẫu nhiên", hoặc bỏ chọn và tự nhập
+     ([ADR 0010](decisions/0010-temporary-password-entered-or-generated.md)).
+  3. Hệ thống kiểm tra dữ liệu, sinh mật khẩu tạm nếu ADMIN không nhập, lưu tài khoản (mật khẩu
+     băm BCrypt), đánh dấu `mustChangePassword = true`. Mật khẩu vừa sinh hiển thị cho ADMIN
+     **một lần**.
   4. ADMIN gửi tên đăng nhập và mật khẩu tạm cho thành viên.
   5. Thành viên đăng nhập lần đầu, hệ thống bắt đổi mật khẩu.
 - **Ngoại lệ:** tên đăng nhập hoặc email đã tồn tại → báo lỗi 409; dữ liệu sai → báo lỗi theo

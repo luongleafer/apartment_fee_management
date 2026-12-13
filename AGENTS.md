@@ -23,7 +23,7 @@ Stack: Spring Boot 3.4 (Java 17, Maven) · React 18 (Create React App, Chakra UI
 Backend (run in `backend/bluemoon/`):
 
 | Task        | Command                                                   |
-|-------------|-----------------------------------------------------------|
+| ----------- | --------------------------------------------------------- |
 | Build       | `./mvnw -q package -DskipTests`                           |
 | Test (all)  | `./mvnw test`                                             |
 | Test (one)  | `./mvnw test -Dtest=ClassName#methodName`                 |
@@ -32,7 +32,7 @@ Backend (run in `backend/bluemoon/`):
 Frontend (run in `frontend/`):
 
 | Task    | Command                                 |
-|---------|-----------------------------------------|
+| ------- | --------------------------------------- |
 | Install | `npm ci`                                |
 | Run     | `npm start`                             |
 | Test    | `CI=true npm test -- --passWithNoTests` |
@@ -45,8 +45,6 @@ Local dev DB: one MySQL 8 at `127.0.0.1:3306`, DB `bluemoon_db`, shared by every
 live outside the repo in `~/.config/bluemoon/db.env` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`,
 `ADMIN_INIT_PASSWORD`, `JWT_SECRET`); fill `application-local.properties` from it and never print the values.
 Start MySQL first (`sudo service mysql start`). Details: [docs/knowledge-base/06-database.md](docs/knowledge-base/06-database.md).
-
-> Note: `npm ci` currently fails because `frontend/package-lock.json` is out of sync with `package.json` (missing `yaml@2.9.1`); use `npm install` meanwhile, and remove this note once the lock file is fixed.
 
 ## Definition of done
 
@@ -69,3 +67,6 @@ Start MySQL first (`sudo service mysql start`). Details: [docs/knowledge-base/06
 - A change to a module's behavior or schema updates `docs/knowledge-base/modules/<module>.md`
   in the same PR.
 - Code, identifiers and commit messages in English; the knowledge base is in Vietnamese.
+- Files for git to ignore: If the files are only locally used in a single machine, do not put them in `.gitignore`, instead put them in `.git/info/exclude`. This make sure `.gitignore` is not cluttered with personal notes/agents guides/...
+  - This rule applies to both project-level `.gitignore` and directory-level `.gitignore`
+  - Some exceptions for this rule are well-known editors/IDEs' configuration folder such as `.idea` and `.vscode`, which might be put in `.gitignore`.

@@ -20,13 +20,17 @@ import FormErrors from 'components/errors/FormErrors';
 
 const DEFAULT_FILTER_LOGIC = 'AND';
 
-const buildInitialFilters = (fields) =>
+const buildInitialFilters = (fields, initialValues = {}) =>
   fields.reduce(
     (acc, field) => ({
       ...acc,
-      [field.name]: field.defaultValue ?? '',
+      [field.name]: field.name in initialValues
+        ? initialValues[field.name] ?? ''
+        : field.defaultValue ?? '',
     }),
-    { filterLogic: DEFAULT_FILTER_LOGIC },
+    {
+      filterLogic: initialValues.filterLogic ?? DEFAULT_FILTER_LOGIC,
+    },
   );
 
 /**
@@ -49,10 +53,24 @@ export default function FilterModal({
   errorColumn = 1,
   pipeFields = [],
   valueMap = {},
+  initialValues = {},
 }) {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const brandStars = useColorModeValue('brand.500', 'brand.400');
-  const [filters, setFilters] = React.useState(() => buildInitialFilters(fields));
+  const [filters, setFilters] = React.useState(() =>
+    buildInitialFilters(fields, initialValues),
+  );
+
+  // Reseed from the caller's currently-applied params each time the modal
+  // opens, so a previously applied search/filter is not silently dropped.
+  React.useEffect(() => {
+    if (isOpen) {
+      setFilters(buildInitialFilters(fields, initialValues));
+      setError([]);
+    }
+    // fields/initialValues are config for this mount; only reseed on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
   const [isFiltering, setIsFiltering] = React.useState(false);
   const [filterSuccess, setFilterSuccess] = React.useState(false);
   const [error, setError] = React.useState([]);

@@ -32,6 +32,7 @@ import {
   HStack,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
+import { formatVnd } from 'utils/formatters';
 import { MdSave, MdRefresh, MdSearch, MdWaterDrop, MdElectricBolt, MdFilterAlt } from 'react-icons/md';
 
 const UtilityBillsCreation = () => {
@@ -384,9 +385,7 @@ const UtilityBillsCreation = () => {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'VND' }).format(amount);
-  };
+  const formatCurrency = (amount) => formatVnd(amount);
 
   // Calculate estimated amount for electricity
   const calculateElectricityAmount = (reading) => {
