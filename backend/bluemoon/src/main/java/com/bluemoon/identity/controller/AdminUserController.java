@@ -2,18 +2,25 @@ package com.bluemoon.identity.controller;
 
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.identity.dto.AdminUserResponse;
+import com.bluemoon.identity.dto.CreateUserRequest;
+import com.bluemoon.identity.dto.CreatedUserResponse;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.service.AdminUserService;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -45,5 +52,12 @@ public class AdminUserController {
     @PreAuthorize("hasRole('ADMIN')")
     public AdminUserResponse get(@PathVariable Long id) {
         return adminUserService.get(id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
+    public CreatedUserResponse create(@Valid @RequestBody CreateUserRequest request) {
+        return adminUserService.create(request);
     }
 }

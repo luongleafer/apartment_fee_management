@@ -21,6 +21,8 @@ public @interface ValidPassword {
 
     String message() default "Mật khẩu tối thiểu 8 ký tự (tối đa 72 byte), gồm cả chữ và số";
 
+    boolean optional() default false;
+
     Class<?>[] groups() default {};
 
     Class<? extends Payload>[] payload() default {};

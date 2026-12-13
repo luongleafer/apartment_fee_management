@@ -1,5 +1,8 @@
 package com.bluemoon.identity;
 
+import com.bluemoon.identity.dto.CreateUserRequest;
+import com.bluemoon.identity.dto.CreatedUserResponse;
+import com.bluemoon.identity.dto.TemporaryPasswordResponse;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
@@ -17,16 +20,37 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,6 +71,11 @@ class AdminUserControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private static final String TEMP_PASSWORD_PATTERN = "^[A-HJ-NP-Za-km-np-z2-9]{12}$";
 
     private UserAccount admin;
     private String adminToken;
@@ -170,7 +199,7 @@ class AdminUserControllerTest {
         u3.setCreatedAt(sameTime);
         userAccountRepository.save(u3);
 
-        Set<Long> returnedIds = new HashSet<>();
+        List<Long> returnedIds = new ArrayList<>();
         for (int page = 0; page < 3; page++) {
             MvcResult result = mockMvc.perform(get("/api/admin/users")
                             .param("size", "1")
@@ -190,7 +219,10 @@ class AdminUserControllerTest {
             returnedIds.add(id);
         }
 
-        assertEquals(Set.of(admin.getId(), u2.getId(), u3.getId()), returnedIds);
+        List<Long> expectedDescendingIds = Stream.of(admin.getId(), u2.getId(), u3.getId())
+                .sorted(Comparator.reverseOrder())
+                .toList();
+        assertEquals(expectedDescendingIds, returnedIds);
     }
 
     @Test
@@ -264,5 +296,475 @@ class AdminUserControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(staff)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void createReturns201WithGeneratedPassword() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "ketoan01",
+                "fullName", "Nguyễn Văn A",
+                "email", "a@example.com",
+                "phone", "0912345678",
+                "role", "ACCOUNTANT"
+        ));
+
+        MvcResult result = mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id", notNullValue()))
+                .andExpect(jsonPath("$.username").value("ketoan01"))
+                .andExpect(jsonPath("$.fullName").value("Nguyễn Văn A"))
+                .andExpect(jsonPath("$.email").value("a@example.com"))
+                .andExpect(jsonPath("$.phone").value("0912345678"))
+                .andExpect(jsonPath("$.role").value("ACCOUNTANT"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$", hasKey("lastLoginAt")))
+                .andExpect(jsonPath("$.lastLoginAt", nullValue()))
+                .andExpect(jsonPath("$.createdAt", matchesPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$")))
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)))
+                .andExpect(jsonPath("$.user").doesNotExist())
+                .andExpect(content().string(not(containsString("passwordHash"))))
+                .andReturn();
+
+        String generatedPassword = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("temporaryPassword")
+                .asText();
+
+        UserAccount saved = userAccountRepository.findByUsername("ketoan01").orElseThrow();
+        assertTrue(saved.isMustChangePassword());
+        assertEquals(admin.getId(), saved.getCreatedBy());
+        assertNotNull(saved.getCreatedAt());
+        assertNotNull(saved.getPasswordChangedAt());
+        assertTrue(passwordEncoder.matches(generatedPassword, saved.getPasswordHash()));
+    }
+
+    @Test
+    void createWithTypedPasswordReturnsNull() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "typed01",
+                "fullName", "Trần Thị B",
+                "role", "STAFF",
+                "temporaryPassword", "Chosen123"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasKey("temporaryPassword")))
+                .andExpect(jsonPath("$.temporaryPassword", nullValue()));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"typed01\",\"password\":\"Chosen123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+    }
+
+    @Test
+    void createPreservesSurroundingSpacesInTypedPassword() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "spacedpw01",
+                "fullName", "Lê Văn C",
+                "role", "STAFF",
+                "temporaryPassword", " Chosen123 "
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasKey("temporaryPassword")))
+                .andExpect(jsonPath("$.temporaryPassword", nullValue()));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"spacedpw01\",\"password\":\" Chosen123 \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"spacedpw01\",\"password\":\"Chosen123\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+    }
+
+    @Test
+    void createGeneratesWhenPasswordBlank() throws Exception {
+        String blankPasswordBody = objectMapper.writeValueAsString(Map.of(
+                "username", "blankpw01",
+                "fullName", "Blank Pw",
+                "role", "STAFF",
+                "temporaryPassword", "   "
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(blankPasswordBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)));
+
+        Map<String, Object> nullPasswordMap = new LinkedHashMap<>();
+        nullPasswordMap.put("username", "nullpw01");
+        nullPasswordMap.put("fullName", "Null Pw");
+        nullPasswordMap.put("role", "STAFF");
+        nullPasswordMap.put("temporaryPassword", null);
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(nullPasswordMap)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)));
+    }
+
+    @Test
+    void createRejectsWeakTypedPassword() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "weakpw01",
+                "fullName", "Weak Pw",
+                "role", "STAFF",
+                "temporaryPassword", "abcdefgh"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'temporaryPassword')].message",
+                        hasItem("Mật khẩu tối thiểu 8 ký tự (tối đa 72 byte), gồm cả chữ và số")));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void temporaryPasswordNeverListedOrLogged(CapturedOutput output) throws Exception {
+        String genBody = objectMapper.writeValueAsString(Map.of(
+                "username", "genuser01",
+                "fullName", "Generated User",
+                "role", "ACCOUNTANT"
+        ));
+        MvcResult genResult = mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(genBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+        var genJson = objectMapper.readTree(genResult.getResponse().getContentAsString());
+        long genId = genJson.get("id").asLong();
+        String generatedPassword = genJson.get("temporaryPassword").asText();
+
+        String typedPassword = "Chosen123";
+        String typedBody = objectMapper.writeValueAsString(Map.of(
+                "username", "typeduser01",
+                "fullName", "Typed User",
+                "role", "STAFF",
+                "temporaryPassword", typedPassword
+        ));
+        MvcResult typedResult = mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(typedBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long typedId = objectMapper.readTree(typedResult.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("temporaryPassword"))))
+                .andExpect(content().string(not(containsString(generatedPassword))))
+                .andExpect(content().string(not(containsString(typedPassword))));
+
+        mockMvc.perform(get("/api/admin/users/{id}", genId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("temporaryPassword"))))
+                .andExpect(content().string(not(containsString(generatedPassword))))
+                .andExpect(content().string(not(containsString(typedPassword))));
+
+        mockMvc.perform(get("/api/admin/users/{id}", typedId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("temporaryPassword"))))
+                .andExpect(content().string(not(containsString(generatedPassword))))
+                .andExpect(content().string(not(containsString(typedPassword))));
+
+        String logs = output.getAll();
+        assertTrue(logs.contains("ACCOUNT_CREATED"), "Audit log should contain ACCOUNT_CREATED");
+        assertFalse(logs.contains(generatedPassword), "Logs must not contain generated temporary password");
+        assertFalse(logs.contains(typedPassword), "Logs must not contain typed temporary password");
+    }
+
+    @Test
+    void createdAccountLogsInAndMustChangePassword() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "newlogin01",
+                "fullName", "New Login",
+                "role", "STAFF"
+        ));
+
+        MvcResult result = mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String generatedPassword = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("temporaryPassword")
+                .asText();
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "newlogin01",
+                                "password", generatedPassword
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+    }
+
+    @Test
+    void twoAccountsGetDifferentPasswords() throws Exception {
+        MvcResult first = mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "diffpw01",
+                                "fullName", "Diff One",
+                                "role", "STAFF"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        MvcResult second = mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "diffpw02",
+                                "fullName", "Diff Two",
+                                "role", "STAFF"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        String pw1 = objectMapper.readTree(first.getResponse().getContentAsString()).get("temporaryPassword").asText();
+        String pw2 = objectMapper.readTree(second.getResponse().getContentAsString()).get("temporaryPassword").asText();
+        assertNotEquals(pw1, pw2);
+    }
+
+    @Test
+    void createNormalizesInputBeforeValidation() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", " KeToan01 ",
+                "fullName", " Nguyễn Văn A ",
+                "email", " A@Example.com ",
+                "phone", " 0912345678 ",
+                "role", "ACCOUNTANT"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username").value("ketoan01"))
+                .andExpect(jsonPath("$.fullName").value("Nguyễn Văn A"))
+                .andExpect(jsonPath("$.email").value("a@example.com"))
+                .andExpect(jsonPath("$.phone").value("0912345678"));
+
+        UserAccount saved = userAccountRepository.findByUsername("ketoan01").orElseThrow();
+        assertEquals("ketoan01", saved.getUsername());
+        assertEquals("Nguyễn Văn A", saved.getFullName());
+        assertEquals("a@example.com", saved.getEmail());
+        assertEquals("0912345678", saved.getPhone());
+    }
+
+    @Test
+    void createRejectsUsernameDifferingOnlyInCase() throws Exception {
+        testUsers.create("ketoan01", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "KETOAN01",
+                "fullName", "Duplicate Case",
+                "role", "ACCOUNTANT"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void createRejectsDuplicateEmailIgnoringCase() throws Exception {
+        UserAccount existing = testUsers.create("existing01", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        existing.setEmail("a@example.com");
+        userAccountRepository.save(existing);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "other01",
+                "fullName", "Other User",
+                "email", "A@EXAMPLE.COM",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void createAllowsTwoAccountsWithBlankEmailAndPhone() throws Exception {
+        String firstBody = objectMapper.writeValueAsString(Map.of(
+                "username", "noinfo01",
+                "fullName", "No Info 1",
+                "email", "",
+                "phone", "   ",
+                "role", "STAFF"
+        ));
+        String secondBody = objectMapper.writeValueAsString(Map.of(
+                "username", "noinfo02",
+                "fullName", "No Info 2",
+                "email", "",
+                "phone", "   ",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(firstBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email", nullValue()))
+                .andExpect(jsonPath("$.phone", nullValue()));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(secondBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email", nullValue()))
+                .andExpect(jsonPath("$.phone", nullValue()));
+
+        UserAccount first = userAccountRepository.findByUsername("noinfo01").orElseThrow();
+        UserAccount second = userAccountRepository.findByUsername("noinfo02").orElseThrow();
+        assertNull(first.getEmail());
+        assertNull(first.getPhone());
+        assertNull(second.getEmail());
+        assertNull(second.getPhone());
+    }
+
+    @Test
+    void createRejectsInvalidFields() throws Exception {
+        Map<String, Object> invalidBody = new LinkedHashMap<>();
+        invalidBody.put("username", "ab");
+        invalidBody.put("fullName", "   ");
+        invalidBody.put("email", "abc");
+        invalidBody.put("phone", "12345");
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidBody)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[*].field",
+                        containsInAnyOrder("username", "fullName", "email", "phone", "role")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'username')].message",
+                        hasItem("Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang; bắt đầu và kết thúc bằng chữ hoặc số")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'fullName')].message",
+                        hasItem("Không được để trống")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'email')].message",
+                        hasItem("Email không đúng định dạng")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'phone')].message",
+                        hasItem("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'role')].message",
+                        hasItem("Vui lòng chọn vai trò")))
+                .andExpect(jsonPath("$.errors[*].message", everyItem(not(containsString("must")))));
+
+        String leadingDotBody = objectMapper.writeValueAsString(Map.of(
+                "username", ".admin",
+                "fullName", "Valid Name",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(leadingDotBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'username')].message",
+                        hasItem("Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang; bắt đầu và kết thúc bằng chữ hoặc số")))
+                .andExpect(jsonPath("$.errors[*].message", everyItem(not(containsString("must")))));
+    }
+
+    @Test
+    void nonAdminCannotCreate() throws Exception {
+        UserAccount staff = testUsers.create("canbo01", Role.STAFF, AccountStatus.ACTIVE, false);
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "blocked01",
+                "fullName", "Blocked User",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(staff))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void adminWithPendingPasswordChangeIsBlocked() throws Exception {
+        UserAccount pendingAdmin = testUsers.create("pending_admin", Role.ADMIN, AccountStatus.ACTIVE, true);
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", "blocked02",
+                "fullName", "Blocked User",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(pendingAdmin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    }
+
+    @Test
+    void passwordDtosRedactToString() {
+        String secret = "SecretPass99";
+        CreateUserRequest request = new CreateUserRequest(
+                "user01", "User One", "u@example.com", "0912345678", Role.STAFF, secret
+        );
+        CreatedUserResponse created = new CreatedUserResponse(
+                1L, "user01", "User One", "u@example.com", "0912345678",
+                Role.STAFF, AccountStatus.ACTIVE, null, LocalDateTime.of(2026, 12, 13, 9, 0, 0), secret
+        );
+        TemporaryPasswordResponse reset = new TemporaryPasswordResponse(secret);
+
+        assertTrue(request.toString().contains("temporaryPassword=[REDACTED]"));
+        assertFalse(request.toString().contains(secret));
+        assertTrue(created.toString().contains("temporaryPassword=[REDACTED]"));
+        assertFalse(created.toString().contains(secret));
+        assertTrue(reset.toString().contains("temporaryPassword=[REDACTED]"));
+        assertFalse(reset.toString().contains(secret));
     }
 }

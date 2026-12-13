@@ -1,21 +1,33 @@
 package com.bluemoon.identity.service;
 
 import com.bluemoon.common.exception.ApiException;
+import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
+import com.bluemoon.common.security.SecurityUtils;
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.identity.dto.AdminUserResponse;
+import com.bluemoon.identity.dto.CreateUserRequest;
+import com.bluemoon.identity.dto.CreatedUserResponse;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
 import com.bluemoon.identity.repository.UserAccountRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Set;
 
@@ -24,6 +36,8 @@ import java.util.Set;
  */
 @Service
 public class AdminUserService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminUserService.class);
 
     private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of(
             "username",
@@ -35,9 +49,23 @@ public class AdminUserService {
     );
 
     private final UserAccountRepository userAccountRepository;
+    private final AccountProfileWriter accountProfileWriter;
+    private final TemporaryPasswordGenerator temporaryPasswordGenerator;
+    private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
-    public AdminUserService(UserAccountRepository userAccountRepository) {
+    public AdminUserService(
+            UserAccountRepository userAccountRepository,
+            AccountProfileWriter accountProfileWriter,
+            TemporaryPasswordGenerator temporaryPasswordGenerator,
+            PasswordEncoder passwordEncoder,
+            Clock clock
+    ) {
         this.userAccountRepository = userAccountRepository;
+        this.accountProfileWriter = accountProfileWriter;
+        this.temporaryPasswordGenerator = temporaryPasswordGenerator;
+        this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -67,6 +95,51 @@ public class AdminUserService {
     @Transactional(readOnly = true)
     public AdminUserResponse get(Long id) {
         return AdminUserResponse.from(findAccount(id));
+    }
+
+    @Transactional
+    public CreatedUserResponse create(CreateUserRequest request) {
+        Long actorId = SecurityUtils.currentUserId();
+        if (userAccountRepository.existsByUsernameIgnoreCase(request.username())) {
+            throw new ConflictException("Tên đăng nhập đã tồn tại");
+        }
+
+        UserAccount account = new UserAccount();
+        UserAccount saved;
+        String generated;
+        try {
+            accountProfileWriter.applyProfile(account, request.fullName(), request.email(), request.phone());
+
+            Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+            LocalDateTime createdAt = LocalDateTime.ofInstant(now, clock.getZone());
+            generated = request.temporaryPassword() == null
+                    ? temporaryPasswordGenerator.generate()
+                    : null;
+            String rawPassword = generated != null ? generated : request.temporaryPassword();
+
+            account.setUsername(request.username());
+            account.setRole(request.role());
+            account.setStatus(AccountStatus.ACTIVE);
+            account.setMustChangePassword(true);
+            account.setCreatedBy(actorId);
+            account.setCreatedAt(createdAt);
+            account.changePassword(passwordEncoder.encode(rawPassword), createdAt);
+
+            saved = userAccountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Tên đăng nhập hoặc email đã tồn tại");
+        }
+
+        String passwordSource = generated != null ? "GENERATED" : "ENTERED";
+        log.info(
+                "ACCOUNT_CREATED actorId={} targetId={} targetUsername={} role={} passwordSource={}",
+                actorId,
+                saved.getId(),
+                saved.getUsername(),
+                saved.getRole(),
+                passwordSource
+        );
+        return CreatedUserResponse.from(saved, generated);
     }
 
     UserAccount findAccount(Long id) {
