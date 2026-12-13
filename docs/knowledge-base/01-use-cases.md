@@ -83,10 +83,12 @@ Mẫu đặc tả: *Tác nhân · Tiền điều kiện · Luồng chính · Lu�
 - **Tiền điều kiện:** ADMIN đã đăng nhập.
 - **Luồng chính:**
   1. ADMIN mở màn hình quản lý tài khoản, chọn "Tạo tài khoản".
-  2. Nhập tên đăng nhập, họ tên, email, số điện thoại, vai trò.
-  3. Hệ thống kiểm tra dữ liệu, sinh mật khẩu tạm ngẫu nhiên, lưu tài khoản (mật khẩu băm BCrypt),
-     đánh dấu `mustChangePassword = true`, và hiển thị mật khẩu tạm cho ADMIN **một lần**
-     ([ADR 0010](decisions/0010-server-generated-temporary-password.md)).
+  2. Nhập tên đăng nhập, họ tên, email, số điện thoại, vai trò. Mật khẩu tạm: để mặc định "Tạo
+     mật khẩu ngẫu nhiên", hoặc bỏ chọn và tự nhập
+     ([ADR 0010](decisions/0010-temporary-password-entered-or-generated.md)).
+  3. Hệ thống kiểm tra dữ liệu, sinh mật khẩu tạm nếu ADMIN không nhập, lưu tài khoản (mật khẩu
+     băm BCrypt), đánh dấu `mustChangePassword = true`. Mật khẩu vừa sinh hiển thị cho ADMIN
+     **một lần**.
   4. ADMIN gửi tên đăng nhập và mật khẩu tạm cho thành viên.
   5. Thành viên đăng nhập lần đầu, hệ thống bắt đổi mật khẩu.
 - **Ngoại lệ:** tên đăng nhập hoặc email đã tồn tại → báo lỗi 409; dữ liệu sai → báo lỗi theo
