@@ -25,8 +25,8 @@ Bảng: `apartment`, `apartment_owner`, `household`, `resident`, `residence_chan
 `temp_residence`, `temp_absence`, `vehicle` (v2). Sơ đồ tổng: [03-erd.md](../03-erd.md).
 
 Chú thích cột **Mới/Đổi**: **Mới** là cột hoặc bảng thêm ngày 2026-12-11, **Đổi** là cột đổi
-enum hoặc ý nghĩa, **generated** là cột MySQL tự tính (`GENERATED ALWAYS AS (...) STORED`),
-không ghi tay và không map để ghi trong JPA (`insertable = false, updatable = false`).
+enum hoặc ý nghĩa, **generated** là cột ảo MySQL tự tính (`GENERATED ALWAYS AS (...)`),
+không ghi tay và **không map** trong entity JPA.
 
 ```mermaid
 erDiagram
@@ -49,9 +49,9 @@ phép nhiều `NULL`, nên chỉ các dòng đang hiệu lực mới bị so tr�
 
 | Cột generated | Bảng | Biểu thức | Chặn |
 |---|---|---|---|
-| `head_of_household_id` | `resident` | `IF(relation_to_head = 'HEAD' AND status = 'ACTIVE', household_id, NULL)` | 2 chủ hộ trong một hộ |
-| `primary_owner_apartment_id` | `apartment_owner` | `IF(is_primary AND to_date IS NULL, apartment_id, NULL)` | 2 đại diện sở hữu một căn |
-| `active_apartment_id` | `household` | `IF(move_out_date IS NULL, apartment_id, NULL)` | 2 hộ đang ở cùng một căn |
+| `head_of_household_id` | `resident` | `CASE WHEN relation_to_head = 'HEAD' AND status = 'ACTIVE' THEN household_id END` | 2 chủ hộ trong một hộ |
+| `primary_owner_apartment_id` | `apartment_owner` | `CASE WHEN is_primary AND to_date IS NULL THEN apartment_id END` | 2 đại diện sở hữu một căn |
+| `active_apartment_id` | `household` | `CASE WHEN move_out_date IS NULL THEN apartment_id END` | 2 hộ đang ở cùng một căn |
 
 Ví dụ với `resident`:
 
@@ -67,6 +67,10 @@ Ví dụ với `resident`:
 
 Lưu ý:
 
+- Cột generated được khai báo dạng cột ảo (`GENERATED ALWAYS AS (CASE WHEN ... THEN ... END)`),
+  không dùng `IF()` hay `STORED` vì H2 (chế độ MySQL dùng cho test) không hỗ trợ; ý nghĩa ràng
+  buộc giữ nguyên theo [ADR 0006](../decisions/0006-head-of-household-as-resident-relation.md) và
+  [ADR 0008](../decisions/0008-apartment-ownership.md).
 - Cột generated không được dùng `CURDATE()`/`NOW()`, nên "đang hiệu lực" phải dựa vào
   `to_date IS NULL`, `move_out_date IS NULL` hoặc `status`. Vì vậy `apartment_owner.to_date` chỉ
   ghi khi việc sở hữu **đã kết thúc**.
@@ -279,7 +283,7 @@ query, [02-architecture.md](../02-architecture.md#quy-tắc-phụ-thuộc-giữa
 
 | Method | Trả về | Dùng bởi | Trạng thái | Ghi chú |
 |---|---|---|---|---|
-| `ApartmentQueryService.getApartmentsForBilling()` | `List<BillingApartmentDTO>` | `billing` (phát hành công nợ) | 🟡 chỉ có interface | Mọi căn, kể cả căn trống, sắp theo mã căn ([ADR 0009](../decisions/0009-billing-by-apartment.md)) |
+| `ApartmentQueryService.getApartmentsForBilling()` | `List<BillingApartmentDTO>` | `billing` (phát hành công nợ) | 🟢 implemented | Mọi căn, kể cả căn trống, sắp theo mã căn ([ADR 0009](../decisions/0009-billing-by-apartment.md)) |
 
 `BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2, Long activeHouseholdId)`.
 `activeHouseholdId` là hộ đang ở (`household.move_out_date IS NULL`) lúc gọi, `null` nếu căn trống.
@@ -293,17 +297,17 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 
 | Method | Path | Trạng thái | Thay cho API cũ |
 |---|---|---|---|
-| GET | `/apartments` | 🟡 planned | `GET /api/apartments/list`, `GET /api/apartments/filter`, `GET /api/admin/apartment-list` |
-| GET | `/apartments/{id}` | 🟡 planned | `GET /api/admin/apartment-list/edit-apartment/{id}` |
-| POST | `/apartments` | 🟡 planned | `POST /api/admin/apartment-list/add-apartment` |
-| PUT | `/apartments/{id}` | 🟡 planned | `POST /api/admin/apartment-list/edit-apartment` |
-| DELETE | `/apartments/{id}` | 🟡 planned | `DELETE /api/admin/apartment-list/delete/{id}` |
-| GET | `/apartments/floors` | 🟡 planned | `GET /api/apartments/floors` |
+| GET | `/apartments` | 🟢 implemented | `GET /api/apartments/list`, `GET /api/apartments/filter`, `GET /api/admin/apartment-list` |
+| GET | `/apartments/{id}` | 🟢 implemented | `GET /api/admin/apartment-list/edit-apartment/{id}` |
+| POST | `/apartments` | 🟢 implemented | `POST /api/admin/apartment-list/add-apartment` |
+| PUT | `/apartments/{id}` | 🟢 implemented | `POST /api/admin/apartment-list/edit-apartment` |
+| DELETE | `/apartments/{id}` | 🟢 implemented | `DELETE /api/admin/apartment-list/delete/{id}` |
+| GET | `/apartments/floors` | 🟢 implemented | `GET /api/apartments/floors` |
 | GET | `/apartments/export` | 🟡 planned | `GET /api/export/apartments` (chưa từng có ở backend) |
 | — | — | — | `POST /api/apartments/batch-update-status` — **bỏ** (trạng thái tự suy ra) |
-| GET | `/apartments/{id}/owners` | 🟡 planned | — (mới, ADR 0008; `?current=true` chỉ lấy chủ đang sở hữu) |
-| POST | `/apartments/{id}/owners` | 🟡 planned | — (mới: thêm chủ sở hữu hoặc đồng sở hữu) |
-| PUT | `/apartment-owners/{id}` | 🟡 planned | — (mới: sửa thông tin, đổi đại diện, đóng `to_date` khi sang tên) |
+| GET | `/apartments/{id}/owners` | 🟢 implemented | — (mới, ADR 0008; `?current=true` chỉ lấy chủ đang sở hữu) |
+| POST | `/apartments/{id}/owners` | 🟢 implemented | — (mới: thêm chủ sở hữu hoặc đồng sở hữu) |
+| PUT | `/apartment-owners/{id}` | 🟢 implemented | — (mới: sửa thông tin, đổi đại diện, đóng `to_date` khi sang tên) |
 | GET | `/households` | 🟡 planned | `GET /api/admin/apartment-list/residents/{apartmentId}` |
 | GET | `/households/{id}` | 🟡 planned | — |
 | POST | `/households` | 🟡 planned | — |
@@ -322,11 +326,111 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | POST | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
 | PUT | `/vehicles/{id}` (v2) | 🟡 planned | — |
 
-> TODO (Sơn): thêm ví dụ request/response cho từng endpoint khi chốt.
+> TODO (Sơn): bổ sung contract cho các endpoint hộ, nhân khẩu, tạm trú/tạm vắng ở PR 2.
+
+### Contract: căn hộ và chủ sở hữu
+
+#### Quyết định do plan chốt
+
+| Điểm | Quyết định |
+|---|---|
+| Chuẩn hóa chuỗi | **Mọi** trường `String` của request: trim, rỗng hoặc toàn khoảng trắng → `null` (trong compact constructor của record), để trường bắt buộc rỗng chỉ ra đúng 1 lỗi `Không được để trống`. `code` chuyển IN HOA sau khi trim |
+| Mã căn `code` | `^[A-Z0-9-]{1,10}$` sau chuẩn hóa. Trùng (không phân biệt hoa thường) → `409`. Khi sửa căn: so với các căn **khác** (`existsByCodeIgnoreCaseAndIdNot`), gửi lại mã của chính nó (kể cả chữ thường) → `200` |
+| `floor` | Số nguyên `>= 1` |
+| `areaM2` | `> 0`, tối đa 6 chữ số phần nguyên, 2 chữ số thập phân |
+| `idNumber` (chủ sở hữu) | Tùy chọn, đúng 12 chữ số. **Được trùng** giữa các dòng (một người sở hữu nhiều căn) |
+| `phone` | Tùy chọn, `^0\d{9}$` |
+| `residentId` của chủ sở hữu | PR 1 không nhận trong request; response luôn có trường này (`null`). PR 2 mở |
+| `status` của căn | Tạo mới luôn `VACANT`; không có trong request nào (suy ra từ hộ, PR 2 cập nhật) |
+| Tạo căn | Bắt buộc kèm danh sách chủ sở hữu ban đầu (ADR 0008: căn luôn có chủ), **đúng một** `isPrimary = true`. Cùng một transaction |
+| Sửa căn (`PUT`) | Gửi đủ `code`, `floor`, `areaM2`, `type`. Không sửa chủ sở hữu ở đây |
+| Xóa căn | Chỉ khi căn **chưa từng có hộ** và **chưa có chủ sở hữu nào đã kết thúc** (tức là tạo nhầm). Xóa luôn các dòng `apartment_owner`. Vi phạm ràng buộc DB khi xóa (vd công nợ của billing trỏ tới) → `409` |
+| Thêm chủ sở hữu có `isPrimary = true` | Hạ đại diện hiện tại, `flush`, rồi mới lưu người mới (MySQL kiểm tra `UNIQUE` sau từng câu lệnh) |
+| Sửa chủ sở hữu (`PUT /apartment-owners/{id}`) | Gửi đủ `fullName`, `idNumber`, `phone`, `isPrimary`, `fromDate`, `toDate` (sửa được `fromDate` nhập nhầm). Chỉ sửa được dòng đang hiệu lực (`to_date IS NULL`). Chỉ khi `!owner.isPrimary() && request.isPrimary()` mới hạ đại diện cũ, `flush`, rồi nâng; sửa thông tin của chính đại diện thì không hạ ai. Đại diện hiện tại không được tự hạ (`isPrimary = false`) hay kết thúc (`toDate` khác `null`): phải nâng người khác trước |
+| Thứ tự kiểm tra `PUT /apartment-owners/{id}` | `404` → `OWNER_ENDED` → `INVALID_DATE_RANGE` → `INVALID_PRIMARY_OWNER`; khi đại diện gửi cả `isPrimary = false` lẫn `toDate` thì nhận thông điệp của nhánh `toDate` |
+| Sang tên | `POST` chủ mới với `isPrimary = true`, rồi `PUT` từng chủ cũ với `toDate` |
+| `GET /apartments` | Query: `keyword` (chuỗi con của `code`, không phân biệt hoa thường; `%`, `_`, `\` hiểu theo nghĩa đen), `floor`, `status`, `type`, `page`, `size`, `sort`. `keyword` được trim, rỗng thì bỏ lọc; escape theo thứ tự `\` → `%` → `_`. `sort` client gửi chỉ nhận `code`, `floor`, `areaM2` (kiểm tra **trước** khi thêm mặc định); không gửi → `code,asc`; sau đó luôn nối `id,asc` làm khóa phụ; trường khác → `400 VALIDATION_ERROR` |
+| `GET /apartments/{id}/owners` | `?current=true`: chỉ dòng `to_date IS NULL`; mặc định trả cả lịch sử. Sắp `fromDate` giảm dần, rồi `id` giảm dần |
+| `GET /apartments/floors` | Mảng số tầng khác nhau, tăng dần, vd `[2, 3, 4, 5]` |
+
+#### DTO và endpoint
+
+`ApartmentResponse` (phần tử của `GET /apartments`):
+
+```json
+{
+  "id": 1,
+  "code": "1203",
+  "floor": 12,
+  "areaM2": 75.50,
+  "type": "STANDARD",
+  "status": "VACANT",
+  "primaryOwner": { "id": 3, "fullName": "Nguyễn Văn A", "phone": "0900000001" }
+}
+```
+
+`ApartmentDetailResponse` (`GET`/`POST`/`PUT /apartments/{id}`): các trường như trên, cộng `"currentOwners": [OwnerResponse]` (sắp `isPrimary` trước, rồi `fromDate` tăng dần, rồi `id` tăng dần; sắp ngay trong `ApartmentDetailResponse.of`, không phụ thuộc thứ tự request).
+
+`OwnerResponse`:
+
+```json
+{
+  "id": 3,
+  "apartmentId": 1,
+  "fullName": "Nguyễn Văn A",
+  "idNumber": "001099000001",
+  "phone": "0900000001",
+  "residentId": null,
+  "isPrimary": true,
+  "fromDate": "2020-05-01",
+  "toDate": null
+}
+```
+
+| Endpoint | Body | Thành công |
+|---|---|---|
+| `GET /apartments` | — | `200` `PageResponse<ApartmentResponse>` |
+| `GET /apartments/{id}` | — | `200` `ApartmentDetailResponse` |
+| `GET /apartments/floors` | — | `200` `[2, 3, 4]` |
+| `POST /apartments` | `{code, floor, areaM2, type, owners: [{fullName, idNumber, phone, isPrimary, fromDate}]}` | `201` `ApartmentDetailResponse` |
+| `PUT /apartments/{id}` | `{code, floor, areaM2, type}` | `200` `ApartmentDetailResponse` |
+| `DELETE /apartments/{id}` | — | `204` |
+| `GET /apartments/{id}/owners` | — | `200` `[OwnerResponse]` |
+| `POST /apartments/{id}/owners` | `{fullName, idNumber, phone, isPrimary, fromDate}` | `201` `OwnerResponse` |
+| `PUT /apartment-owners/{id}` | `{fullName, idNumber, phone, isPrimary, fromDate, toDate}` | `200` `OwnerResponse` |
+
+#### Mã lỗi
+
+| HTTP | `code` | `message` | Khi nào |
+|---|---|---|---|
+| 404 | `NOT_FOUND` | `Không tìm thấy căn hộ` | id căn không tồn tại |
+| 404 | `NOT_FOUND` | `Không tìm thấy chủ sở hữu` | id chủ sở hữu không tồn tại |
+| 409 | `CONFLICT` | `Mã căn hộ đã tồn tại` | trùng `code`, kể cả do request đồng thời |
+| 409 | `CONFLICT` | `Căn hộ đã có dữ liệu liên quan, không thể xóa` | xóa căn đã có hộ, có chủ đã kết thúc, hoặc bị khóa ngoại chặn |
+| 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | `UNIQUE` đại diện sở hữu bị vi phạm lúc `flush` |
+| 422 | `INVALID_PRIMARY_OWNER` | `Căn hộ phải có đúng một người đại diện sở hữu` | tạo căn với 0 hoặc nhiều hơn 1 đại diện; hạ đại diện hiện tại |
+| 422 | `INVALID_PRIMARY_OWNER` | `Hãy chọn người đại diện khác trước khi kết thúc sở hữu của người đại diện` | đặt `toDate` cho đại diện hiện tại, hoặc gửi `toDate` kèm `isPrimary = true` |
+| 422 | `OWNER_ENDED` | `Chủ sở hữu này đã kết thúc sở hữu, không thể sửa` | `PUT` dòng đã có `to_date` |
+| 422 | `INVALID_DATE_RANGE` | `Ngày kết thúc sở hữu phải sau hoặc bằng ngày bắt đầu` | `toDate < fromDate` |
+
+#### Thông điệp validation
+
+| Trường | Annotation | `message` |
+|---|---|---|
+| `code` | `@NotBlank` / `@Pattern(regexp = "^[A-Z0-9-]{1,10}$")` | `Không được để trống` / `Mã căn hộ tối đa 10 ký tự, chỉ gồm chữ không dấu, số và dấu gạch ngang` |
+| `floor` | `@NotNull` / `@Min(1)` | `Không được để trống` / `Tầng phải lớn hơn hoặc bằng 1` |
+| `areaM2` | `@NotNull` / `@DecimalMin(value = "0", inclusive = false)` / `@Digits(integer = 6, fraction = 2)` | `Không được để trống` / `Diện tích phải lớn hơn 0` / `Diện tích tối đa 6 chữ số phần nguyên và 2 chữ số thập phân` |
+| `type` | `@NotNull` | `Vui lòng chọn loại căn hộ` |
+| `owners` | `@NotEmpty` trên `List<@NotNull @Valid OwnerRequest>` | `Căn hộ phải có ít nhất một chủ sở hữu` (`@NotEmpty`) / `Không được để trống` (`@NotNull` phần tử) |
+| `fullName` | `@NotBlank` / `@Size(max = 100)` | `Không được để trống` / `Họ tên tối đa 100 ký tự` |
+| `idNumber` | `@Pattern(regexp = "^\\d{12}$")` | `CCCD phải gồm đúng 12 chữ số` |
+| `phone` | `@Pattern(regexp = "^0\\d{9}$")` | `Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0` |
+| `isPrimary` | `@NotNull` | `Không được để trống` |
+| `fromDate` (cả `OwnerRequest` lẫn `UpdateOwnerRequest`) | `@NotNull` | `Không được để trống` |
 
 ## Việc cần chốt
 
-- Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?).
+- Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?). Riêng chủ sở hữu căn hộ: CCCD tùy chọn, nếu có phải gồm đúng 12 chữ số.
 - Mẫu xuất thông tin cho cơ quan chức năng gồm những cột nào.
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.

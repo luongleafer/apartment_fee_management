@@ -71,8 +71,14 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── entity/                   # UserAccount, Role, AccountStatus
 │   ├── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
 │   └── api/                      # AccountQueryService + AccountSummaryDTO (cho module khác tra tên tài khoản)
-├── residence/
-│   └── api/                      # ApartmentQueryService + BillingApartmentDTO (chỉ interface, chưa có code)
+├── residence/                    # căn hộ, chủ sở hữu (PR 1); hộ, nhân khẩu (PR 2)
+│   ├── controller/               # ApartmentController, ApartmentOwnerController
+│   ├── service/                  # ApartmentService, ApartmentOwnerService, ApartmentQueryServiceImpl
+│   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository
+│   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household
+│   ├── dto/                      # ApartmentResponse, ApartmentDetailResponse, OwnerSummary, OwnerResponse,
+│   │                             # CreateApartmentRequest, UpdateApartmentRequest, OwnerRequest, UpdateOwnerRequest
+│   └── api/                      # ApartmentQueryService + BillingApartmentDTO
 ├── fee/                          # (chưa có)
 ├── billing/                      # (chưa có)
 └── reporting/                    # (chưa có)
@@ -102,7 +108,8 @@ backend/bluemoon/src/test/resources/application-test.properties   # H2, secret g
 ```
 
 Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạo migration cùng lúc không trùng
-số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261212_1__add_password_changed_at.sql`.
+số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261212_1__add_password_changed_at.sql`,
+`V20261213_1__create_residence_tables.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 
@@ -117,7 +124,9 @@ flowchart LR
     identity --> common_sec["common.security"]
     identity --> common_val["common.validation"]
     identity --> id_api["identity.api"]
-    residence_api["residence.api"]
+    residence --> common_ex
+    residence --> common_web["common.web"]
+    residence --> residence_api["residence.api"]
 ```
 
 | Package | Được dùng bởi | Ghi chú |
@@ -126,7 +135,7 @@ flowchart LR
 | `identity.security` | `config.SecurityConfig` | `SecurityConfig` tự `new` hai filter (không khai báo bean) |
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
 | `identity.api` | `identity` (implementation); sau này: `billing`, có thể cả `residence` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
-| `residence.api` | sau này: `billing` | Hiện chỉ có interface, chưa ai gọi |
+| `residence.api` | `residence` (cài đặt), sau này: `billing` | Đã có `ApartmentQueryServiceImpl`, chờ `billing` gọi |
 
 Cách module lấy "ai đang đăng nhập": gọi `SecurityUtils.currentUserId()` (ở `common`), không import gì
 từ `identity`. `fee`, `billing`, `residence` cần lưu người thao tác thì lưu `Long` id này.
