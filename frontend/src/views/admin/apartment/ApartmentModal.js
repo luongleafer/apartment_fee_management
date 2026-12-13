@@ -71,7 +71,10 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
     }
     if (String(formData.areaM2).trim() === '') {
       errors.areaM2 = 'Area is required.';
-    } else if (Number.isNaN(Number(formData.areaM2)) || Number(formData.areaM2) <= 0) {
+    } else if (
+      Number.isNaN(Number(formData.areaM2)) ||
+      Number(formData.areaM2) <= 0
+    ) {
       errors.areaM2 = 'Area must be greater than 0.';
     }
     if (!formData.type) errors.type = 'Type is required.';
@@ -123,11 +126,20 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
       footer={
         <>
           {!readOnly && (
-            <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
+            <ActionButton
+              type="submit"
+              isLoading={isSubmitting}
+              isDisabled={isSubmitting}
+            >
               Save
             </ActionButton>
           )}
-          <ActionButton type="button" variant="whiteBrand" onClick={onClose} ml={3}>
+          <ActionButton
+            type="button"
+            variant="whiteBrand"
+            onClick={onClose}
+            ml={3}
+          >
             Close
           </ActionButton>
         </>
