@@ -61,6 +61,7 @@ erDiagram
         date from_date "MỚI - bắt đầu sở hữu"
         date to_date "MỚI - NULL = đang sở hữu; chỉ ghi khi đã kết thúc"
         bigint primary_owner_apartment_id UK "MỚI, generated - apartment_id nếu is_primary và to_date NULL; chặn 2 đại diện"
+        bigint version "MỚI - NOT NULL, DEFAULT 0; khóa lạc quan (@Version) chặn lost update"
     }
 
     household {

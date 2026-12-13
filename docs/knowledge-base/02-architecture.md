@@ -77,7 +77,8 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository
 │   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household
 │   ├── dto/                      # ApartmentResponse, ApartmentDetailResponse, OwnerSummary, OwnerResponse,
-│   │                             # CreateApartmentRequest, UpdateApartmentRequest, OwnerRequest, UpdateOwnerRequest
+│   │                             # CreateApartmentRequest, UpdateApartmentRequest, OwnerRequest, UpdateOwnerRequest,
+│   │                             # RequestNormalizer
 │   └── api/                      # ApartmentQueryService + BillingApartmentDTO
 ├── fee/                          # (chưa có)
 ├── billing/                      # (chưa có)
