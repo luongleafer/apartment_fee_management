@@ -1,5 +1,4 @@
 import {
-  Button,
   Flex,
   Icon,
   Menu,
@@ -7,12 +6,10 @@ import {
   MenuItem,
   MenuList,
   Text,
-  useColorMode,
   useColorModeValue,
   useToast,
 } from '@chakra-ui/react';
 import { FiLogOut, FiUser } from 'react-icons/fi';
-import { IoMdMoon, IoMdSunny } from 'react-icons/io';
 import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 // Custom Components
@@ -34,7 +31,6 @@ export default function HeaderLinks(props) {
   const currentUser = me || getStoredUser();
   const authorizedRoutes =
     routesProp ?? filterAuthorizedRoutes(currentUser?.role, routes);
-  const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -77,23 +73,6 @@ export default function HeaderLinks(props) {
       borderRadius='30px'
       boxShadow={shadow}>
       <SidebarResponsive routes={authorizedRoutes} />
-      <Button
-        variant='no-hover'
-        bg='transparent'
-        p='0px'
-        minW='unset'
-        minH='unset'
-        h='18px'
-        w='max-content'
-        onClick={toggleColorMode}>
-        <Icon
-          me='10px'
-          h='18px'
-          w='18px'
-          color={navbarIcon}
-          as={colorMode === 'light' ? IoMdMoon : IoMdSunny}
-        />
-      </Button>
       <Menu>
         <MenuButton p='0px'>
           <Icon

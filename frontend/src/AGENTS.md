@@ -5,7 +5,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
 ## Top-level files
 
 - `index.js` — mounts `QueryClientProvider` → `BrowserRouter` → `App`. Keep
-  providers here, not in individual pages.
+  providers here, not in individual pages. It also clears the legacy
+  `chakra-ui-color-mode` localStorage key before mount (light-only theme; see
+  [theme/AGENTS.md](theme/AGENTS.md)).
 - `App.js` — wraps routes in `ChakraProvider` (`theme/theme.js`) and owns the
   top-level route tree: `/auth/*` (`AuthLayout`, public), `/admin/*`
   (`AuthGuard` + `AdminLayout`), `/user/*` (`AuthGuard` + `UserLayout`, legacy
