@@ -4,8 +4,6 @@ import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
 import com.bluemoon.identity.repository.UserAccountRepository;
-import com.bluemoon.identity.security.JwtProperties;
-import com.bluemoon.identity.security.JwtService;
 import com.bluemoon.support.TestUsers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,9 +62,6 @@ class MeControllerTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private JwtProperties jwtProperties;
 
     @Autowired
     private Clock clock;
@@ -179,7 +174,7 @@ class MeControllerTest {
     @Test
     void firstLoginFlow() throws Exception {
         UserAccount staff = testUsers.create("first01", Role.STAFF, AccountStatus.ACTIVE, true);
-        String oldToken = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+        String oldToken = testUsers.tokenIssuedInPast(staff, Duration.ofMinutes(1));
 
         mockMvc.perform(get("/api/test/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
@@ -254,7 +249,7 @@ class MeControllerTest {
     @Test
     void changePasswordRevokesOldTokenAndReturnsWorkingNewToken() throws Exception {
         UserAccount staff = testUsers.create("pw_revoke", Role.STAFF, AccountStatus.ACTIVE, false);
-        String oldToken = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+        String oldToken = testUsers.tokenIssuedInPast(staff, Duration.ofMinutes(1));
 
         MvcResult result = mockMvc.perform(put("/api/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
@@ -291,7 +286,7 @@ class MeControllerTest {
         staff.setPasswordChangedAt(initialChangedAt);
         staff = userAccountRepository.save(staff);
 
-        String oldToken = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+        String oldToken = testUsers.tokenIssuedInPast(staff, Duration.ofMinutes(1));
 
         mockMvc.perform(put("/api/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
@@ -329,7 +324,7 @@ class MeControllerTest {
     @Test
     void changePasswordTwiceInARowWithReturnedToken() throws Exception {
         UserAccount staff = testUsers.create("pw_twice", Role.STAFF, AccountStatus.ACTIVE, false);
-        String token1 = tokenIssuedInPast(staff, Duration.ofMinutes(1));
+        String token1 = testUsers.tokenIssuedInPast(staff, Duration.ofMinutes(1));
 
         MvcResult firstResult = mockMvc.perform(put("/api/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1)
@@ -516,10 +511,5 @@ class MeControllerTest {
                 .andExpect(jsonPath("$.errors[?(@.field == 'phone')].message",
                         hasItem("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")))
                 .andExpect(jsonPath("$.errors[*].message", everyItem(not(containsString("must")))));
-    }
-
-    private String tokenIssuedInPast(UserAccount account, Duration age) {
-        JwtService pastJwtService = new JwtService(jwtProperties, Clock.offset(clock, age.negated()));
-        return pastJwtService.issue(account).token();
     }
 }

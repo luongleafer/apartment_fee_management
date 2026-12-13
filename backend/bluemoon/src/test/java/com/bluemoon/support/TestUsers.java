@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -59,5 +60,9 @@ public class TestUsers {
 
     public String tokenFor(UserAccount account) {
         return jwtService.issue(account).token();
+    }
+
+    public String tokenIssuedInPast(UserAccount account, Duration ago) {
+        return jwtService.issue(account, clock.instant().minus(ago)).token();
     }
 }

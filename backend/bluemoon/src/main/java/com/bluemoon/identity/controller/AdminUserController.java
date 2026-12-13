@@ -7,6 +7,8 @@ import com.bluemoon.identity.dto.ChangeStatusRequest;
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
 import com.bluemoon.identity.dto.ProfileUpdateRequest;
+import com.bluemoon.identity.dto.ResetPasswordRequest;
+import com.bluemoon.identity.dto.TemporaryPasswordResponse;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.service.AdminUserService;
@@ -90,5 +92,14 @@ public class AdminUserController {
             @Valid @RequestBody ChangeStatusRequest request
     ) {
         return adminUserService.changeStatus(id, request);
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public TemporaryPasswordResponse resetPassword(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) ResetPasswordRequest request
+    ) {
+        return adminUserService.resetPassword(id, request);
     }
 }

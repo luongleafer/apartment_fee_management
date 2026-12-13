@@ -2,6 +2,7 @@ package com.bluemoon.identity;
 
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
+import com.bluemoon.identity.dto.ResetPasswordRequest;
 import com.bluemoon.identity.dto.TemporaryPasswordResponse;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
@@ -19,6 +20,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -792,6 +794,7 @@ class AdminUserControllerTest {
                 Role.STAFF, AccountStatus.ACTIVE, null, LocalDateTime.of(2026, 12, 13, 9, 0, 0), secret
         );
         TemporaryPasswordResponse reset = new TemporaryPasswordResponse(secret);
+        ResetPasswordRequest resetRequest = new ResetPasswordRequest(secret);
 
         assertTrue(request.toString().contains("temporaryPassword=[REDACTED]"));
         assertFalse(request.toString().contains(secret));
@@ -799,6 +802,10 @@ class AdminUserControllerTest {
         assertFalse(created.toString().contains(secret));
         assertTrue(reset.toString().contains("temporaryPassword=[REDACTED]"));
         assertFalse(reset.toString().contains(secret));
+        assertTrue(resetRequest.toString().contains("temporaryPassword=[REDACTED]"));
+        assertFalse(resetRequest.toString().contains(secret));
+        assertNull(new ResetPasswordRequest("   ").temporaryPassword());
+        assertEquals(" " + secret + " ", new ResetPasswordRequest(" " + secret + " ").temporaryPassword());
     }
 
     @Test
@@ -1187,5 +1194,337 @@ class AdminUserControllerTest {
                         .content(objectMapper.writeValueAsString(Map.of("status", "LOCKED"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void resetPasswordRevokesOldTokensAndForcesChange() throws Exception {
+        UserAccount accountant = testUsers.create("ketoan_reset", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        String oldToken = testUsers.tokenIssuedInPast(accountant, Duration.ofMinutes(1));
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isOk());
+
+        MvcResult result = mockMvc.perform(post("/api/admin/users/{id}/reset-password", accountant.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)))
+                .andExpect(content().string(not(containsString("passwordHash"))))
+                .andReturn();
+
+        String generatedPassword = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("temporaryPassword")
+                .asText();
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Phiên đăng nhập không hợp lệ hoặc đã hết hạn"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "ketoan_reset",
+                                "password", generatedPassword
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "ketoan_reset",
+                                "password", TestUsers.DEFAULT_PASSWORD
+                        ))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+
+        UserAccount reloaded = userAccountRepository.findById(accountant.getId()).orElseThrow();
+        assertTrue(reloaded.isMustChangePassword());
+        assertNotNull(reloaded.getPasswordChangedAt());
+        assertTrue(passwordEncoder.matches(generatedPassword, reloaded.getPasswordHash()));
+    }
+
+    @Test
+    void resetPasswordWorksOnLockedAccount() throws Exception {
+        UserAccount locked = testUsers.create("locked_reset", Role.STAFF, AccountStatus.LOCKED, false);
+
+        MvcResult result = mockMvc.perform(post("/api/admin/users/{id}/reset-password", locked.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)))
+                .andReturn();
+
+        String generatedPassword = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("temporaryPassword")
+                .asText();
+
+        UserAccount reloaded = userAccountRepository.findById(locked.getId()).orElseThrow();
+        assertEquals(AccountStatus.LOCKED, reloaded.getStatus());
+        assertTrue(reloaded.isMustChangePassword());
+        assertNotNull(reloaded.getPasswordChangedAt());
+        assertTrue(passwordEncoder.matches(generatedPassword, reloaded.getPasswordHash()));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "locked_reset",
+                                "password", generatedPassword
+                        ))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+    }
+
+    @Test
+    void resetWithEmptyObjectGenerates() throws Exception {
+        UserAccount staff = testUsers.create("empty_reset", Role.STAFF, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)));
+
+        Map<String, Object> nullPasswordMap = new LinkedHashMap<>();
+        nullPasswordMap.put("temporaryPassword", null);
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(nullPasswordMap)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)));
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("temporaryPassword", "   "))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)));
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword", matchesPattern(TEMP_PASSWORD_PATTERN)));
+    }
+
+    @Test
+    void resetWithTypedPasswordReturnsNull() throws Exception {
+        UserAccount accountant = testUsers.create("typed_reset", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        String oldToken = testUsers.tokenIssuedInPast(accountant, Duration.ofMinutes(1));
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", accountant.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("temporaryPassword", "Chosen123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasKey("temporaryPassword")))
+                .andExpect(jsonPath("$.temporaryPassword", nullValue()));
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"typed_reset\",\"password\":\"Chosen123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"typed_reset\",\"password\":\"" + TestUsers.DEFAULT_PASSWORD + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+    }
+
+    @Test
+    void resetPreservesSurroundingSpacesInTypedPassword() throws Exception {
+        UserAccount staff = testUsers.create("spaced_reset", Role.STAFF, AccountStatus.ACTIVE, false);
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("temporaryPassword", " Chosen123 "))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasKey("temporaryPassword")))
+                .andExpect(jsonPath("$.temporaryPassword", nullValue()));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"spaced_reset\",\"password\":\" Chosen123 \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"spaced_reset\",\"password\":\"Chosen123\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+    }
+
+    @Test
+    void resetRejectsWeakTypedPassword() throws Exception {
+        UserAccount staff = testUsers.create("weak_reset", Role.STAFF, AccountStatus.ACTIVE, false);
+        String oldToken = testUsers.tokenIssuedInPast(staff, Duration.ofMinutes(1));
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("temporaryPassword", "abcdefgh"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'temporaryPassword')].message",
+                        hasItem("Mật khẩu tối thiểu 8 ký tự (tối đa 72 byte), gồm cả chữ và số")));
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isOk());
+
+        UserAccount reloaded = userAccountRepository.findById(staff.getId()).orElseThrow();
+        assertFalse(reloaded.isMustChangePassword());
+        assertNull(reloaded.getPasswordChangedAt());
+    }
+
+    @Test
+    void resetTwiceGivesDifferentPasswords() throws Exception {
+        UserAccount staff = testUsers.create("twice_reset", Role.STAFF, AccountStatus.ACTIVE, false);
+
+        MvcResult first = mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        MvcResult second = mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String pw1 = objectMapper.readTree(first.getResponse().getContentAsString()).get("temporaryPassword").asText();
+        String pw2 = objectMapper.readTree(second.getResponse().getContentAsString()).get("temporaryPassword").asText();
+        assertNotEquals(pw1, pw2);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("username", "twice_reset", "password", pw1))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("username", "twice_reset", "password", pw2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void resetPasswordIsAuditedWithoutPassword(CapturedOutput output) throws Exception {
+        UserAccount target = testUsers.create("audit_reset", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+
+        MvcResult genResult = mockMvc.perform(post("/api/admin/users/{id}/reset-password", target.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String generatedPassword = objectMapper.readTree(genResult.getResponse().getContentAsString())
+                .get("temporaryPassword")
+                .asText();
+
+        String typedPassword = "Chosen123";
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", target.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("temporaryPassword", typedPassword))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasKey("temporaryPassword")))
+                .andExpect(jsonPath("$.temporaryPassword", nullValue()));
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("temporaryPassword"))))
+                .andExpect(content().string(not(containsString(generatedPassword))))
+                .andExpect(content().string(not(containsString(typedPassword))));
+
+        mockMvc.perform(get("/api/admin/users/{id}", target.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("temporaryPassword"))))
+                .andExpect(content().string(not(containsString(generatedPassword))))
+                .andExpect(content().string(not(containsString(typedPassword))));
+
+        String logs = output.getAll();
+        assertTrue(
+                logs.contains("ACCOUNT_PASSWORD_RESET actorId=" + admin.getId()
+                        + " targetId=" + target.getId()
+                        + " targetUsername=audit_reset passwordSource=GENERATED"),
+                "Audit log should contain ACCOUNT_PASSWORD_RESET with exact fields for generated password"
+        );
+        assertTrue(
+                logs.contains("ACCOUNT_PASSWORD_RESET actorId=" + admin.getId()
+                        + " targetId=" + target.getId()
+                        + " targetUsername=audit_reset passwordSource=ENTERED"),
+                "Audit log should contain ACCOUNT_PASSWORD_RESET with exact fields for entered password"
+        );
+        assertFalse(logs.contains(generatedPassword), "Logs must not contain generated temporary password");
+        assertFalse(logs.contains(typedPassword), "Logs must not contain typed temporary password");
+    }
+
+    @Test
+    void adminCannotResetOwnPassword() throws Exception {
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SELF_MODIFICATION_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message")
+                        .value("Không thể tự khóa, tự đổi quyền hoặc tự đặt lại mật khẩu của chính mình"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("temporaryPassword", "Chosen123"))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SELF_MODIFICATION_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message")
+                        .value("Không thể tự khóa, tự đổi quyền hoặc tự đặt lại mật khẩu của chính mình"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        UserAccount reloaded = userAccountRepository.findById(admin.getId()).orElseThrow();
+        assertFalse(reloaded.isMustChangePassword());
+        assertNull(reloaded.getPasswordChangedAt());
+        assertTrue(passwordEncoder.matches(TestUsers.DEFAULT_PASSWORD, reloaded.getPasswordHash()));
+    }
+
+    @Test
+    void resetPasswordUnknownIdAndAuthorization() throws Exception {
+        UserAccount staff = testUsers.create("staff_reset", Role.STAFF, AccountStatus.ACTIVE, false);
+        UserAccount accountant = testUsers.create("acct_reset", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        UserAccount pendingAdmin = testUsers.create("pending_reset_admin", Role.ADMIN, AccountStatus.ACTIVE, true);
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", 999999L)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy tài khoản"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(staff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(accountant)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        mockMvc.perform(post("/api/admin/users/{id}/reset-password", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(pendingAdmin)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
     }
 }

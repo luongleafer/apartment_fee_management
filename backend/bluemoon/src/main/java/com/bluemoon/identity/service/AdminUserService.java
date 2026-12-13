@@ -12,6 +12,8 @@ import com.bluemoon.identity.dto.ChangeStatusRequest;
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
 import com.bluemoon.identity.dto.ProfileUpdateRequest;
+import com.bluemoon.identity.dto.ResetPasswordRequest;
+import com.bluemoon.identity.dto.TemporaryPasswordResponse;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
@@ -249,6 +251,36 @@ public class AdminUserService {
                 newStatus
         );
         return AdminUserResponse.from(account);
+    }
+
+    @Transactional
+    public TemporaryPasswordResponse resetPassword(Long id, ResetPasswordRequest request) {
+        UserAccount account = findAccount(id);
+
+        Long actorId = SecurityUtils.currentUserId();
+        if (Objects.equals(id, actorId)) {
+            throw new BusinessRuleException(SELF_MODIFICATION_CODE, SELF_MODIFICATION_MESSAGE);
+        }
+
+        Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime changedAt = LocalDateTime.ofInstant(now, clock.getZone());
+        String typed = request == null ? null : request.temporaryPassword();
+        String generated = typed == null ? temporaryPasswordGenerator.generate() : null;
+        String rawPassword = generated != null ? generated : typed;
+
+        account.changePassword(passwordEncoder.encode(rawPassword), changedAt);
+        account.setMustChangePassword(true);
+        userAccountRepository.save(account);
+
+        String passwordSource = generated != null ? "GENERATED" : "ENTERED";
+        log.info(
+                "ACCOUNT_PASSWORD_RESET actorId={} targetId={} targetUsername={} passwordSource={}",
+                actorId,
+                account.getId(),
+                account.getUsername(),
+                passwordSource
+        );
+        return new TemporaryPasswordResponse(generated);
     }
 
     UserAccount findAccount(Long id) {
