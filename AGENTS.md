@@ -67,3 +67,6 @@ Start MySQL first (`sudo service mysql start`). Details: [docs/knowledge-base/06
 - A change to a module's behavior or schema updates `docs/knowledge-base/modules/<module>.md`
   in the same PR.
 - Code, identifiers and commit messages in English; the knowledge base is in Vietnamese.
+- Files for git to ignore: If the files are only locally used in a single machine, do not put them in `.gitignore`, instead put them in `.git/info/exclude`. This make sure `.gitignore` is not cluttered with personal notes/agents guides/...
+  - This rule applies to both project-level `.gitignore` and directory-level `.gitignore`
+  - Some exceptions for this rule are well-known editors/IDEs' configuration folder such as `.idea` and `.vscode`, which might be put in `.gitignore`.
