@@ -1,16 +1,23 @@
 package com.bluemoon.residence.service;
 
 import com.bluemoon.common.exception.ApiException;
+import com.bluemoon.common.exception.BusinessRuleException;
+import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.residence.dto.ApartmentDetailResponse;
 import com.bluemoon.residence.dto.ApartmentResponse;
+import com.bluemoon.residence.dto.CreateApartmentRequest;
+import com.bluemoon.residence.dto.OwnerRequest;
+import com.bluemoon.residence.dto.UpdateApartmentRequest;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.ApartmentOwner;
 import com.bluemoon.residence.entity.ApartmentStatus;
 import com.bluemoon.residence.entity.ApartmentType;
 import com.bluemoon.residence.repository.ApartmentOwnerRepository;
 import com.bluemoon.residence.repository.ApartmentRepository;
+import com.bluemoon.residence.repository.HouseholdRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,8 +33,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Read operations for apartments ({@code GET /api/apartments}, {@code GET /api/apartments/{id}},
- * {@code GET /api/apartments/floors}).
+ * Read and write operations for apartments ({@code /api/apartments}).
  */
 @Service
 public class ApartmentService {
@@ -36,13 +42,16 @@ public class ApartmentService {
 
     private final ApartmentRepository apartmentRepository;
     private final ApartmentOwnerRepository apartmentOwnerRepository;
+    private final HouseholdRepository householdRepository;
 
     public ApartmentService(
             ApartmentRepository apartmentRepository,
-            ApartmentOwnerRepository apartmentOwnerRepository
+            ApartmentOwnerRepository apartmentOwnerRepository,
+            HouseholdRepository householdRepository
     ) {
         this.apartmentRepository = apartmentRepository;
         this.apartmentOwnerRepository = apartmentOwnerRepository;
+        this.householdRepository = householdRepository;
     }
 
     @Transactional(readOnly = true)
@@ -86,6 +95,96 @@ public class ApartmentService {
     @Transactional(readOnly = true)
     public List<Integer> floors() {
         return apartmentRepository.findDistinctFloors();
+    }
+
+    @Transactional
+    public ApartmentDetailResponse create(CreateApartmentRequest request) {
+        long primaryCount = request.owners().stream()
+                .filter(owner -> Boolean.TRUE.equals(owner.isPrimary()))
+                .count();
+        if (primaryCount != 1) {
+            throw new BusinessRuleException(
+                    "INVALID_PRIMARY_OWNER",
+                    "Căn hộ phải có đúng một người đại diện sở hữu"
+            );
+        }
+        if (apartmentRepository.existsByCodeIgnoreCase(request.code())) {
+            throw new ConflictException("Mã căn hộ đã tồn tại");
+        }
+
+        Apartment apartment = new Apartment();
+        apartment.setCode(request.code());
+        apartment.setFloor(request.floor());
+        apartment.setAreaM2(request.areaM2());
+        apartment.setType(request.type());
+        apartment.setStatus(ApartmentStatus.VACANT);
+
+        Apartment savedApartment;
+        try {
+            savedApartment = apartmentRepository.saveAndFlush(apartment);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Mã căn hộ đã tồn tại");
+        }
+
+        List<ApartmentOwner> owners = request.owners().stream()
+                .map(ownerRequest -> toNewOwner(savedApartment, ownerRequest))
+                .toList();
+        List<ApartmentOwner> savedOwners = apartmentOwnerRepository.saveAllAndFlush(owners);
+        return ApartmentDetailResponse.of(savedApartment, savedOwners);
+    }
+
+    @Transactional
+    public ApartmentDetailResponse update(Long id, UpdateApartmentRequest request) {
+        Apartment apartment = apartmentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy căn hộ"));
+        if (apartmentRepository.existsByCodeIgnoreCaseAndIdNot(request.code(), id)) {
+            throw new ConflictException("Mã căn hộ đã tồn tại");
+        }
+
+        apartment.setCode(request.code());
+        apartment.setFloor(request.floor());
+        apartment.setAreaM2(request.areaM2());
+        apartment.setType(request.type());
+
+        Apartment savedApartment;
+        try {
+            savedApartment = apartmentRepository.saveAndFlush(apartment);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Mã căn hộ đã tồn tại");
+        }
+
+        List<ApartmentOwner> currentOwners = apartmentOwnerRepository.findByApartmentIdAndToDateIsNull(id);
+        return ApartmentDetailResponse.of(savedApartment, currentOwners);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Apartment apartment = apartmentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy căn hộ"));
+        if (householdRepository.existsByApartmentId(id)
+                || apartmentOwnerRepository.existsByApartmentIdAndToDateIsNotNull(id)) {
+            throw new ConflictException("Căn hộ đã có dữ liệu liên quan, không thể xóa");
+        }
+
+        try {
+            apartmentOwnerRepository.deleteByApartmentId(id);
+            apartmentOwnerRepository.flush();
+            apartmentRepository.delete(apartment);
+            apartmentRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Căn hộ đã có dữ liệu liên quan, không thể xóa");
+        }
+    }
+
+    private ApartmentOwner toNewOwner(Apartment apartment, OwnerRequest request) {
+        ApartmentOwner owner = new ApartmentOwner();
+        owner.setApartment(apartment);
+        owner.setFullName(request.fullName());
+        owner.setIdNumber(request.idNumber());
+        owner.setPhone(request.phone());
+        owner.setPrimary(Boolean.TRUE.equals(request.isPrimary()));
+        owner.setFromDate(request.fromDate());
+        return owner;
     }
 
     private Pageable normalizePageable(Pageable pageable) {

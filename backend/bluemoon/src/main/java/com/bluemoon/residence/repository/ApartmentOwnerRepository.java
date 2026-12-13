@@ -22,4 +22,8 @@ public interface ApartmentOwnerRepository extends JpaRepository<ApartmentOwner, 
     List<ApartmentOwner> findCurrentPrimaryOwnersByApartmentIds(@Param("apartmentIds") Collection<Long> apartmentIds);
 
     List<ApartmentOwner> findByApartmentIdAndToDateIsNull(Long apartmentId);
+
+    boolean existsByApartmentIdAndToDateIsNotNull(Long apartmentId);
+
+    void deleteByApartmentId(Long apartmentId);
 }

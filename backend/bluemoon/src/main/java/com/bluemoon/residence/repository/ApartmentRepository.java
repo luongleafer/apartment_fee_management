@@ -44,4 +44,8 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
 
     @Query("select distinct a.floor from Apartment a order by a.floor asc")
     List<Integer> findDistinctFloors();
+
+    boolean existsByCodeIgnoreCase(String code);
+
+    boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
 }
