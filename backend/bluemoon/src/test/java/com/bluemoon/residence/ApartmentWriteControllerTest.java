@@ -399,6 +399,34 @@ class ApartmentWriteControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.currentOwners[0].idNumber").value(nullValue()))
                 .andExpect(jsonPath("$.currentOwners[0].phone").value(nullValue()));
+
+        // Non-ASCII letters whose Locale.ROOT uppercase would become ASCII (e.g. 'ı' -> 'I', 'ſ' -> 'S', 'ﬀ' -> 'FF')
+        for (String nonAsciiCode : new String[]{"\u013101", "\u017f1", "\ufb001"}) {
+            String nonAsciiBody = """
+                    {
+                      "code": "%s",
+                      "floor": 1,
+                      "areaM2": 65.00,
+                      "type": "STANDARD",
+                      "owners": [
+                        {
+                          "fullName": "Nguyễn Văn A",
+                          "isPrimary": true,
+                          "fromDate": "2024-01-01"
+                        }
+                      ]
+                    }
+                    """.formatted(nonAsciiCode);
+
+            mockMvc.perform(post("/api/apartments")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(nonAsciiBody))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[?(@.field == 'code')].message",
+                            contains("Mã căn hộ tối đa 10 ký tự, chỉ gồm chữ không dấu, số và dấu gạch ngang")));
+        }
     }
 
     @Test
@@ -483,7 +511,28 @@ class ApartmentWriteControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[*].field", hasItem("code")))
-                .andExpect(jsonPath("$.errors[?(@.field == 'code')]", hasSize(1)));
+                .andExpect(jsonPath("$.errors[?(@.field == 'code')]", hasSize(1)))
+                .andExpect(jsonPath("$.errors[?(@.field == 'code')].message",
+                        contains("Không được để trống")));
+
+        // Non-ASCII code whose uppercase would become ASCII must be rejected on PUT as well
+        String nonAsciiUpdate = """
+                {
+                  "code": "\u013101",
+                  "floor": 29,
+                  "areaM2": 160.25,
+                  "type": "STANDARD"
+                }
+                """;
+
+        mockMvc.perform(put("/api/apartments/{id}", ph01.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(nonAsciiUpdate))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'code')].message",
+                        contains("Mã căn hộ tối đa 10 ký tự, chỉ gồm chữ không dấu, số và dấu gạch ngang")));
     }
 
     @Test

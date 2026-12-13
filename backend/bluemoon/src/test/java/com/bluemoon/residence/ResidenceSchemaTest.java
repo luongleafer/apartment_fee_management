@@ -102,6 +102,15 @@ class ResidenceSchemaTest {
         assertThrows(DataIntegrityViolationException.class, () ->
                 insertResidenceChange(member, "DEATH", household1, null, null, "CHILD", recorderId)
         );
+        assertThrows(DataIntegrityViolationException.class, () ->
+                insertResidenceChange(member, "BIRTH", household1, household2, null, "CHILD", recorderId)
+        );
+        assertThrows(DataIntegrityViolationException.class, () ->
+                insertResidenceChange(member, "TRANSFER", household2, household1, head, "CHILD_IN_LAW", recorderId)
+        );
+        assertThrows(DataIntegrityViolationException.class, () ->
+                insertResidenceChange(member, "MOVE_OUT", household1, null, null, "CHILD", recorderId)
+        );
 
         insertResidenceChange(member, "BIRTH", household1, null, null, "CHILD", recorderId);
         insertResidenceChange(member, "DEATH", household1, null, null, null, recorderId);

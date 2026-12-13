@@ -29,16 +29,8 @@ public record OwnerRequest(
 ) {
 
     public OwnerRequest {
-        fullName = trimToNull(fullName);
-        idNumber = trimToNull(idNumber);
-        phone = trimToNull(phone);
-    }
-
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        fullName = RequestNormalizer.trimToNull(fullName);
+        idNumber = RequestNormalizer.trimToNull(idNumber);
+        phone = RequestNormalizer.trimToNull(phone);
     }
 }

@@ -12,7 +12,6 @@ import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Request body for {@code POST /api/apartments}. An apartment always starts with at least one owner,
@@ -47,14 +46,6 @@ public record CreateApartmentRequest(
 ) {
 
     public CreateApartmentRequest {
-        code = normalizeCode(code);
-    }
-
-    private static String normalizeCode(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed.toUpperCase(Locale.ROOT);
+        code = RequestNormalizer.normalizeCode(code);
     }
 }

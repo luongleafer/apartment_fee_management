@@ -282,6 +282,7 @@ class ApartmentControllerTest {
                 .andExpect(jsonPath("$.currentOwners[0].phone").value("0900000001"))
                 .andExpect(jsonPath("$.currentOwners[0].residentId").value(nullValue()))
                 .andExpect(jsonPath("$.currentOwners[0].isPrimary").value(true))
+                .andExpect(jsonPath("$.currentOwners[0].primary").doesNotExist())
                 .andExpect(jsonPath("$.currentOwners[0].fromDate").value("2021-06-01"))
                 .andExpect(jsonPath("$.currentOwners[0].toDate").value(nullValue()))
                 .andExpect(jsonPath("$.currentOwners[1].id").value(coOwner.getId()))

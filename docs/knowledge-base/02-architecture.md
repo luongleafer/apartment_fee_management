@@ -41,7 +41,7 @@ apartment_fee_management/
 
 ## Tổ chức package backend
 
-Cây dưới đây là code **đã có** sau `refactor/be-foundation`; module chưa làm ghi `(chưa có)`.
+Cây dưới đây liệt kê code hiện có trong backend; phần chưa làm ghi `(chưa có)`.
 Mỗi class trong code có Javadoc ghi vai trò và class nó nối tới.
 
 ```
@@ -71,7 +71,7 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── entity/                   # UserAccount, Role, AccountStatus
 │   ├── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
 │   └── api/                      # AccountQueryService + AccountSummaryDTO (cho module khác tra tên tài khoản)
-├── residence/                    # căn hộ, chủ sở hữu (PR 1); hộ, nhân khẩu (PR 2)
+├── residence/                    # căn hộ, chủ sở hữu (hộ, nhân khẩu chưa có)
 │   ├── controller/               # ApartmentController, ApartmentOwnerController
 │   ├── service/                  # ApartmentService, ApartmentOwnerService, ApartmentQueryServiceImpl
 │   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository
@@ -103,7 +103,9 @@ Resource:
 backend/bluemoon/src/main/resources/
 ├── application.properties                 # cấu hình chung, secret chỉ là ${BIẾN_MÔI_TRƯỜNG}
 ├── application-local.properties.example   # mẫu cho máy dev (bản thật bị gitignore)
-└── db/migration/                          # Flyway: V<yyyyMMdd>_<n>__<mô_tả>.sql
+└── db/
+    ├── migration/                         # Flyway: V<yyyyMMdd>_<n>__<mô_tả>.sql
+    └── dev-data/                          # seed repeatable R__<nn>_<module>_seed.sql (chỉ profile local nạp, xem 06-database.md)
 backend/bluemoon/src/test/resources/application-test.properties   # H2, secret giả chỉ cho test
 ```
 

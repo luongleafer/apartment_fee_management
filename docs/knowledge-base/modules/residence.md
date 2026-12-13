@@ -432,7 +432,8 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 
 ## Việc cần chốt
 
-- Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?). Riêng chủ sở hữu căn hộ: CCCD tùy chọn, nếu có phải gồm đúng 12 chữ số.
+- Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?). Riêng chủ sở hữu căn
+  hộ: CCCD tùy chọn, nếu có phải gồm đúng 12 chữ số.
 - Mẫu xuất thông tin cho cơ quan chức năng gồm những cột nào.
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.

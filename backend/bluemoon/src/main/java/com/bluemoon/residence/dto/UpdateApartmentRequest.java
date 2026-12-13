@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
-import java.util.Locale;
 
 /**
  * Request body for {@code PUT /api/apartments/{id}}. Updates unit metadata only; status and owners are unchanged.
@@ -40,14 +39,6 @@ public record UpdateApartmentRequest(
 ) {
 
     public UpdateApartmentRequest {
-        code = normalizeCode(code);
-    }
-
-    private static String normalizeCode(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed.toUpperCase(Locale.ROOT);
+        code = RequestNormalizer.normalizeCode(code);
     }
 }

@@ -12,11 +12,12 @@
   điểm phát hành, để đổi diện tích hoặc đơn giá sau này không làm sai lịch sử.
 - Không xóa dữ liệu tiền: thanh toán chỉ hủy (`status = CANCELLED` + lý do), không `DELETE`.
 - Biến đổi nhân khẩu, tạm trú, tạm vắng lưu thành **lịch sử**, không ghi đè.
-- **"Tối đa một X đang hiệu lực"** chặn bằng cột generated ảo (`GENERATED ALWAYS AS (CASE WHEN ... THEN ... END)`) + `UNIQUE`: cột chỉ có giá
-  trị khi dòng đang hiệu lực, các dòng khác là `NULL` (`UNIQUE` cho phép nhiều `NULL`). Dùng cho
-  chủ hộ, chủ sở hữu đại diện và hộ đang ở. Cột generated không được dùng `CURDATE()`, nên
-  "đang hiệu lực" phải dựa vào `to_date IS NULL` / `move_out_date IS NULL` / `status`.
-  "Ít nhất một" thì DB không chặn được, service chặn.
+- **"Tối đa một X đang hiệu lực"** chặn bằng cột generated ảo
+  (`GENERATED ALWAYS AS (CASE WHEN ... THEN ... END)`) + `UNIQUE`: cột chỉ có giá trị khi dòng
+  đang hiệu lực, các dòng khác là `NULL` (`UNIQUE` cho phép nhiều `NULL`). Dùng cho chủ hộ,
+  chủ sở hữu đại diện và hộ đang ở. Cột generated không được dùng `CURDATE()`, nên "đang hiệu
+  lực" phải dựa vào `to_date IS NULL` / `move_out_date IS NULL` / `status`. "Ít nhất một" thì
+  DB không chặn được, service chặn.
 - Mỗi người là **một** dòng `resident`; chủ hộ là quan hệ `HEAD` của nhân khẩu, không phải cột
   trên `household` ([ADR 0006](decisions/0006-head-of-household-as-resident-relation.md)).
 - Schema do Flyway quản lý (`ddl-auto=validate`).

@@ -118,6 +118,68 @@ class ApartmentOwnerServiceTest {
         assertEquals(EXPECTED_CONFLICT_MESSAGE, updateConflict.getMessage());
         assertFalse(previousPrimary.isPrimary());
         verify(ownerRepoUpdate, times(2)).flush();
+
+        // Case 3: update promoting co-owner hits DataIntegrityViolationException on first flush (while demoting primary)
+        ApartmentRepository apartmentRepoDemote = mock(ApartmentRepository.class);
+        ApartmentOwnerRepository ownerRepoDemote = mock(ApartmentOwnerRepository.class);
+        ApartmentOwnerService serviceDemote = new ApartmentOwnerService(apartmentRepoDemote, ownerRepoDemote);
+
+        ApartmentOwner demotePrimary = new ApartmentOwner();
+        demotePrimary.setId(12L);
+        demotePrimary.setApartment(apartment);
+        demotePrimary.setFullName("Chủ Chính Cũ");
+        demotePrimary.setPrimary(true);
+        demotePrimary.setFromDate(LocalDate.of(2020, 1, 1));
+
+        ApartmentOwner demoteCoOwner = new ApartmentOwner();
+        demoteCoOwner.setId(21L);
+        demoteCoOwner.setApartment(apartment);
+        demoteCoOwner.setFullName("Đồng Sở Hữu");
+        demoteCoOwner.setPrimary(false);
+        demoteCoOwner.setFromDate(LocalDate.of(2021, 1, 1));
+
+        when(ownerRepoDemote.findById(21L)).thenReturn(Optional.of(demoteCoOwner));
+        when(ownerRepoDemote.findCurrentPrimaryOwnerByApartmentId(1L)).thenReturn(Optional.of(demotePrimary));
+        when(ownerRepoDemote.save(any(ApartmentOwner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new DataIntegrityViolationException("uk_apartment_owner_one_primary"))
+                .when(ownerRepoDemote).flush();
+
+        ConflictException demoteConflict = assertThrows(
+                ConflictException.class,
+                () -> serviceDemote.update(21L, promoteRequest)
+        );
+        assertEquals(HttpStatus.CONFLICT, demoteConflict.getStatus());
+        assertEquals("CONFLICT", demoteConflict.getCode());
+        assertEquals(EXPECTED_CONFLICT_MESSAGE, demoteConflict.getMessage());
+        verify(ownerRepoDemote, times(1)).flush();
+
+        // Case 4: add primary owner hits DataIntegrityViolationException directly on save (IDENTITY insert in production)
+        ApartmentRepository apartmentRepoAddSave = mock(ApartmentRepository.class);
+        ApartmentOwnerRepository ownerRepoAddSave = mock(ApartmentOwnerRepository.class);
+        ApartmentOwnerService serviceAddSave = new ApartmentOwnerService(apartmentRepoAddSave, ownerRepoAddSave);
+
+        ApartmentOwner existingPrimary = new ApartmentOwner();
+        existingPrimary.setId(13L);
+        existingPrimary.setApartment(apartment);
+        existingPrimary.setFullName("Chủ Chính Cũ");
+        existingPrimary.setPrimary(true);
+        existingPrimary.setFromDate(LocalDate.of(2020, 1, 1));
+
+        when(apartmentRepoAddSave.findById(1L)).thenReturn(Optional.of(apartment));
+        when(ownerRepoAddSave.findCurrentPrimaryOwnerByApartmentId(1L)).thenReturn(Optional.of(existingPrimary));
+        when(ownerRepoAddSave.save(any(ApartmentOwner.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0))
+                .thenThrow(new DataIntegrityViolationException("uk_apartment_owner_one_primary"));
+
+        ConflictException addSaveConflict = assertThrows(
+                ConflictException.class,
+                () -> serviceAddSave.add(1L, addRequest)
+        );
+        assertEquals(HttpStatus.CONFLICT, addSaveConflict.getStatus());
+        assertEquals("CONFLICT", addSaveConflict.getCode());
+        assertEquals(EXPECTED_CONFLICT_MESSAGE, addSaveConflict.getMessage());
+        verify(ownerRepoAddSave, times(2)).save(any(ApartmentOwner.class));
+        verify(ownerRepoAddSave, times(1)).flush();
     }
 
     @Test
