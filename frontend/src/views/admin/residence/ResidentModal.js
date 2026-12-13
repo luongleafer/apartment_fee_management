@@ -16,7 +16,7 @@ import {
   RESIDENCE_TYPE_VALUES,
   residenceChangeColumns,
 } from './ColumnsData';
-import { isFormError } from './ServerTable';
+import { isFormError } from 'components/tables/ServerTable';
 
 const emptyResident = {
   householdId: '',

@@ -8,11 +8,11 @@ import {
   useApartmentMutations,
   useApartmentOwnerMutations,
 } from 'hooks/admin/useAdminApartments';
+import { useBlobExport } from 'hooks/useBlobExport';
 import { parseApiError } from 'services/apiErrors';
-import { exportApartments, getApartment, parseExportError } from 'services/residenceApi';
-import { saveBlobAsFile } from 'utils/download';
+import { exportApartments, getApartment } from 'services/residenceApi';
 import { formatEnumLabel } from 'utils/formatters';
-import ServerTable, { toFormError } from 'views/admin/residence/ServerTable';
+import ServerTable, { toFormError } from 'components/tables/ServerTable';
 import ApartmentModal from './ApartmentModal';
 import ApartmentOwnerModal from './ApartmentOwnerModal';
 import ApartmentFilterModal from './FilterModal';
@@ -54,13 +54,14 @@ export default function ApartmentTable({
   const [detailError, setDetailError] = React.useState(null);
   const [deleteError, setDeleteError] = React.useState(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
-  const [isExporting, setIsExporting] = React.useState(false);
+  const { isExporting, runBlobExport } = useBlobExport();
   const apartmentModal = useDisclosure();
   const filterModal = useDisclosure();
   const deleteModal = useDisclosure();
   const ownersModal = useDisclosure();
 
   const handleParams = (partial) => {
+    setDetailError(null);
     if (partial.keyword !== undefined) {
       onFilterChange?.({ keyword: partial.keyword, page: 0 });
     } else {
@@ -69,6 +70,7 @@ export default function ApartmentTable({
   };
 
   const handleFilterSuccess = (filters = {}) => {
+    setDetailError(null);
     onFilterChange?.({
       type: filters.type || '',
       status: filters.status || '',
@@ -143,30 +145,12 @@ export default function ApartmentTable({
     }
   };
 
-  const handleExport = async () => {
-    setIsExporting(true);
-    try {
-      const { blob, filename } = await exportApartments(currentFilters);
-      saveBlobAsFile(blob, filename);
-      toast({
-        title: 'Export started',
-        description: `Downloading ${filename}`,
-        status: 'success',
-        duration: 3000,
-        isClosable: true,
-      });
-    } catch (error) {
-      const parsed = await parseExportError(error);
-      toast({
-        title: 'Failed!',
-        description: parsed.message,
-        status: 'error',
-        duration: 3000,
-        isClosable: true,
-      });
-    } finally {
-      setIsExporting(false);
-    }
+  const handleExport = () =>
+    runBlobExport(() => exportApartments(currentFilters));
+
+  const handleCloseApartmentModal = () => {
+    setDetailError(null);
+    apartmentModal.onClose();
   };
 
   const handleCreateOwner = async ({ apartmentId, payload }) => {
@@ -253,7 +237,7 @@ export default function ApartmentTable({
       />
       <ApartmentModal
         isOpen={apartmentModal.isOpen}
-        onClose={apartmentModal.onClose}
+        onClose={handleCloseApartmentModal}
         mode={mode}
         apartmentData={selected || EMPTY_APARTMENT}
         onSubmit={handleSubmit}
@@ -288,8 +272,9 @@ export default function ApartmentTable({
       >
         <Flex direction="column" gap="8px">
           <Text fontSize="sm">
-            Delete apartment {selected?.code ?? ''}? This cannot be undone for
-            apartments with history.
+            Delete apartment {selected?.code ?? ''}? Apartments with history
+            cannot be deleted; the server will refuse deletion for them. This
+            action cannot be undone.
           </Text>
           {deleteError && <FormErrors errors={deleteError} />}
         </Flex>

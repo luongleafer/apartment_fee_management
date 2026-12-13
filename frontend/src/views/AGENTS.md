@@ -57,7 +57,7 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 1. `index.jsx` — owns `filters` state, calls `useXQuery(filters)`, renders table.
 2. `XTable.js` — table state, sorting, 300 ms debounced search, pagination
    (user table: server-paginated since M1-11 with windowed page controls;
-   apartment table: server-paginated on the shared residence `ServerTable`
+   apartment table: server-paginated on the shared `components/tables/ServerTable`
    since M2-02; bill still client-side, 5 rows/page, until M4-03 in
    [PROGRESS.md](../../PROGRESS.md)),
    selection, modals, and `useXMutations()` (`mutateAsync` + local toasts).

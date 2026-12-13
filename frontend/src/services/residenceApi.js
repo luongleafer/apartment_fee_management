@@ -321,6 +321,14 @@ export function normalizeApartmentFloors(data) {
   return list
     .map((item) => {
       const raw = item && typeof item === 'object' ? item.floor : item;
+      if (
+        raw === null ||
+        raw === undefined ||
+        raw === false ||
+        (typeof raw === 'string' && raw.trim() === '')
+      ) {
+        return null;
+      }
       const number = Number(raw);
       return Number.isFinite(number) ? number : null;
     })

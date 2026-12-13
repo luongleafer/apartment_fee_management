@@ -4,7 +4,7 @@ import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
 import BaseModal from 'components/modals/BaseModal';
-import { isFormError } from './ServerTable';
+import { isFormError } from 'components/tables/ServerTable';
 
 const emptyForm = {
   residentId: '',

@@ -31,13 +31,14 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   server list params per tab, calls the residence queries, current user
   from `useMeQuery` (fallback stored user) for `RESIDENCE_WRITE` gating.
 - `HouseholdTable.js` / `ResidentTable.js` / `TempTable.js` — server-page
-  tables (no client slicing/search/sort) built on `ServerTable.js`
-  (windowed pagination + `getPageRange` label). Detail is fetched directly
+  tables (no client slicing/search/sort) built on the shared
+  `components/tables/ServerTable.js` (windowed pagination + `getPageRange`
+  label). Detail is fetched directly
   via `residenceApi.getHousehold`/`getResident` (+ `listResidenceChanges`
   for the resident view history). `TempTable` toggles temp-residences /
   temp-absences.
-- `ServerTable.js` — shared server-rendered table shell + `toFormError`
-  (`parseApiError`: per-field errors, server message otherwise incl. 409).
+- `ServerTable` (shared, not in this folder) — `toFormError`/`isFormError`
+  live in `components/tables/ServerTable.js` (shared with the apartment screen).
 - `HouseholdModal.js` — create (with head fields; parent builds the
   `headResident` body, rule 5), edit/view, and `MoveOutHouseholdModal`
   (ConfirmModal-style with a date input, posts `{moveOutDate}`).

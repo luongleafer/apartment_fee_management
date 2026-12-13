@@ -283,6 +283,10 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     fireEvent.change(screen.getByLabelText(/Status/), {
       target: { value: 'VACANT' },
     });
+    // Floor options come from the floors mock ([1, 12]); 12 must be offered.
+    const floorSelect = screen.getByLabelText(/Floor/);
+    expect([...floorSelect.options].map((o) => o.value)).toContain('12');
+    fireEvent.change(floorSelect, { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
 
     await waitFor(() =>
@@ -290,6 +294,7 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
         expect.objectContaining({
           type: 'STANDARD',
           status: 'VACANT',
+          floor: '12',
           page: 0,
         }),
       ),
@@ -461,6 +466,113 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Full Name/)).toHaveValue('Trần Thị B');
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('apartment screen has NO residents/view-residents action (M2-14 separation)', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    expect(
+      screen.queryByRole('button', { name: /residents/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/view residents/i)).not.toBeInTheDocument();
+    // Row actions are apartment-only: View/Owners/Edit/Delete.
+    expect(screen.getByRole('button', { name: 'Owners' })).toBeInTheDocument();
+  });
+
+  it('floors fallback: empty floors query shows a numeric floor input and create posts the floor number', async () => {
+    listApartmentFloors.mockResolvedValue([]);
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'New Apartment' }));
+    const floorInput = screen.getByLabelText(/Floor/);
+    expect(floorInput.tagName).toBe('INPUT');
+    fireEvent.change(screen.getByLabelText(/Code/), {
+      target: { value: '1205' },
+    });
+    fireEvent.change(floorInput, { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(/Area/), {
+      target: { value: '50' },
+    });
+    fireEvent.change(screen.getByLabelText(/Type/), {
+      target: { value: 'STANDARD' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(createApartment).toHaveBeenCalledTimes(1));
+    expect(createApartment).toHaveBeenCalledWith(
+      expect.objectContaining({ code: '1205', floor: 5 }),
+    );
+  });
+
+  it('owner-list error shows the server message via parseApiError, not the raw axios message', async () => {
+    listApartmentOwners.mockRejectedValue(
+      axiosError(403, { code: 'FORBIDDEN', message: 'Owners list forbidden' }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    expect(await screen.findByText(/Owners list forbidden/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Request failed with status code/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('STAFF sees Create/Edit/Delete/Export on the apartment screen', async () => {
+    seedSession({ ...adminMe, id: 8, username: 'staff1', role: 'STAFF' });
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    expect(
+      screen.getByRole('button', { name: 'New Apartment' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Export Excel' }),
+    ).toBeInTheDocument();
+  });
+
+  it('export threads the applied type filter into exportApartments', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(await screen.findByLabelText(/Type/), {
+      target: { value: 'STANDARD' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await waitFor(() =>
+      expect(listApartments).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'STANDARD', page: 0 }),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+    await waitFor(() => expect(exportApartments).toHaveBeenCalledTimes(1));
+    expect(exportApartments).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'STANDARD' }),
+    );
+  });
+
+  it('owners Next requests page 1 params for owners', async () => {
+    listApartmentOwners.mockImplementation((id, params = {}) =>
+      Promise.resolve({
+        ...residence.apartmentOwnerPage,
+        content: [residence.apartmentOwner],
+        page: params.page ?? 0,
+        size: 20,
+        totalElements: 21,
+        totalPages: 2,
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    const nextButtons = screen.getAllByRole('button', { name: 'Next' });
+    fireEvent.click(nextButtons[nextButtons.length - 1]);
+    await waitFor(() =>
+      expect(listApartmentOwners).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ page: 1 }),
+      ),
+    );
   });
 
   it('owner toDate<fromDate is blocked client-side', async () => {

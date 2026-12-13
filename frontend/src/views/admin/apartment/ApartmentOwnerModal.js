@@ -1,4 +1,5 @@
 import {
+  Button,
   Checkbox,
   Flex,
   Table,
@@ -16,8 +17,10 @@ import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
 import BaseModal from 'components/modals/BaseModal';
 import { useApartmentOwnersQuery } from 'hooks/admin/useAdminApartments';
+import { parseApiError } from 'services/apiErrors';
+import { getPageRange } from 'services/pagination';
 import { formatDate } from 'utils/formatters';
-import { isFormError } from 'views/admin/residence/ServerTable';
+import { isFormError } from 'components/tables/ServerTable';
 
 const emptyForm = {
   fullName: '',
@@ -47,6 +50,7 @@ const ApartmentOwnerModal = ({
 }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [currentOnly, setCurrentOnly] = React.useState(false);
+  const [page, setPage] = React.useState(0);
   const [editing, setEditing] = React.useState(null);
   const [formData, setFormData] = React.useState(emptyForm);
   const [fieldErrors, setFieldErrors] = React.useState({});
@@ -55,14 +59,23 @@ const ApartmentOwnerModal = ({
 
   const ownersQuery = useApartmentOwnersQuery(isOpen ? apartment?.id : null, {
     current: currentOnly,
-    page: 0,
+    page,
     size: 20,
   });
   const owners = ownersQuery.data?.content || [];
+  const pageMeta = ownersQuery.data;
+  const totalPages = pageMeta?.totalPages ?? 0;
+  const totalElements = pageMeta?.totalElements ?? owners.length;
+  const { from, to } = getPageRange({
+    page: pageMeta?.page ?? page,
+    size: pageMeta?.size ?? 20,
+    totalElements,
+  });
 
   React.useEffect(() => {
     if (!isOpen) return;
     setCurrentOnly(false);
+    setPage(0);
     setEditing(null);
     setFormData(emptyForm);
     setFieldErrors({});
@@ -187,10 +200,11 @@ const ApartmentOwnerModal = ({
         {ownersQuery.isLoading ? (
           <Text fontSize="sm">Loading owners…</Text>
         ) : ownersQuery.error ? (
-          <FormErrors errors={ownersQuery.error?.message} />
+          <FormErrors errors={parseApiError(ownersQuery.error).message} />
         ) : owners.length === 0 ? (
           <Text fontSize="sm">No owners found.</Text>
         ) : (
+          <>
           <Table variant="simple" color="gray.500" size="sm" mb="12px">
             <Thead>
               <Tr>
@@ -228,12 +242,41 @@ const ApartmentOwnerModal = ({
               ))}
             </Tbody>
           </Table>
+          <Flex justifyContent="center" align="center" gap="8px" mt={4} mb={4} flexWrap="wrap">
+            <Text fontSize="sm" color={textColor}>
+              {totalElements === 0 ? '0 of 0' : `${from}–${to} of ${totalElements}`}
+            </Text>
+            <Button
+              type="button"
+              onClick={() => setPage((p) => Math.max(p - 1, 0))}
+              isDisabled={page <= 0}
+              size="sm"
+              variant="outline"
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              onClick={() =>
+                setPage((p) => Math.min(p + 1, Math.max(totalPages - 1, 0)))
+              }
+              isDisabled={totalPages === 0 || page >= totalPages - 1}
+              size="sm"
+              variant="outline"
+            >
+              Next
+            </Button>
+          </Flex>
+          </>
         )}
 
         <Checkbox
           name="currentOnly"
           isChecked={currentOnly}
-          onChange={(e) => setCurrentOnly(e.target.checked)}
+          onChange={(e) => {
+            setCurrentOnly(e.target.checked);
+            setPage(0);
+          }}
           mb="8px"
         >
           <Text fontSize="sm" color={textColor}>

@@ -2,16 +2,15 @@ import { Button, Flex, useDisclosure, useToast } from '@chakra-ui/react';
 import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import { useResidenceMutations } from 'hooks/admin/useAdminResidence';
+import { useBlobExport } from 'hooks/useBlobExport';
 import {
   exportResidents,
   getResident,
   listResidenceChanges,
-  parseExportError,
 } from 'services/residenceApi';
 import { parseApiError } from 'services/apiErrors';
-import { saveBlobAsFile } from 'utils/download';
 import { formatDate, formatEnumLabel } from 'utils/formatters';
-import ServerTable, { toFormError } from './ServerTable';
+import ServerTable, { toFormError } from 'components/tables/ServerTable';
 import ResidentModal, { ResidenceChangeModal } from './ResidentModal';
 import { ResidentFilterModal } from './FilterModal';
 
@@ -56,7 +55,7 @@ export default function ResidentTable({
   const [selected, setSelected] = React.useState(null);
   const [changes, setChanges] = React.useState([]);
   const [detailError, setDetailError] = React.useState(null);
-  const [isExporting, setIsExporting] = React.useState(false);
+  const { isExporting, runBlobExport } = useBlobExport();
   const residentModal = useDisclosure();
   const changeModal = useDisclosure();
   const filterModal = useDisclosure();
@@ -116,31 +115,8 @@ export default function ResidentTable({
     }
   };
 
-  const handleExport = async () => {
-    setIsExporting(true);
-    try {
-      const { blob, filename } = await exportResidents(currentFilters);
-      saveBlobAsFile(blob, filename);
-      toast({
-        title: 'Export started',
-        description: `Downloading ${filename}`,
-        status: 'success',
-        duration: 3000,
-        isClosable: true,
-      });
-    } catch (error) {
-      const parsed = await parseExportError(error);
-      toast({
-        title: 'Failed!',
-        description: parsed.message,
-        status: 'error',
-        duration: 3000,
-        isClosable: true,
-      });
-    } finally {
-      setIsExporting(false);
-    }
-  };
+  const handleExport = () =>
+    runBlobExport(() => exportResidents(currentFilters));
 
   const residentPayload = (formData) => ({
     fullName: formData.fullName?.trim(),

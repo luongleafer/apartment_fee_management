@@ -309,6 +309,11 @@ describe('residenceApi apartments', () => {
     expect(normalizeApartmentFloors({ floors: [{ floor: 2 }] })).toEqual([2]);
     expect(normalizeApartmentFloors({ content: [5] })).toEqual([5]);
     expect(normalizeApartmentFloors(undefined)).toEqual([]);
+    // null/false/blank entries are skipped, never turned into floor 0
+    // (Number(null) === 0 and Number(false) === 0 would pass isFinite).
+    expect(normalizeApartmentFloors([null, 1, false, '12'])).toEqual([1, 12]);
+    expect(normalizeApartmentFloors([{ floor: null }, { floor: false }, 2, '', '  '])).toEqual([2]);
+    expect(normalizeApartmentFloors([null, false, undefined, ''])).toEqual([]);
   });
 });
 

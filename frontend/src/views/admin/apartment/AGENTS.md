@@ -28,7 +28,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   calls `useApartmentsQuery`, renders `ApartmentTable`; current user from
   `useMeQuery` (fallback stored user) for `RESIDENCE_WRITE` gating.
 - `ApartmentTable.js` — server-page table on the shared
-  `views/admin/residence/ServerTable` (no client slicing/search/sort, no
+  `components/tables/ServerTable` (no client slicing/search/sort, no
   checkbox selection, no batch status, no local row copy). Columns:
   code/floor/areaM2/type/status (`formatEnumLabel`; areaM2 as-is). Row
   actions: View, Owners, Edit, Delete (ConfirmModal, writes only; server
@@ -55,7 +55,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   when available (input fallback), feeding server params with page reset
   to 0. Keyword search lives in the table search box.
 - `ColumnsData.js` — target column configs (`code`, `floor`, `areaM2`,
-  `type`, `status`) + type/status value lists + owner columns. The legacy
+  `type`, `status`) + type/status value lists. (Owner columns are hardcoded
+  in `ApartmentOwnerModal.js`, not here.) The legacy
   `variables/columnsData` re-export is gone from this folder.
 
 ## Protections

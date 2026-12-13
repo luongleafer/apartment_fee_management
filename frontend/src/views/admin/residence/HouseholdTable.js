@@ -5,7 +5,7 @@ import { useResidenceMutations } from 'hooks/admin/useAdminResidence';
 import { getHousehold } from 'services/residenceApi';
 import { parseApiError } from 'services/apiErrors';
 import { formatDate } from 'utils/formatters';
-import ServerTable, { toFormError } from './ServerTable';
+import ServerTable, { toFormError } from 'components/tables/ServerTable';
 import HouseholdModal, { MoveOutHouseholdModal } from './HouseholdModal';
 import { HouseholdFilterModal } from './FilterModal';
 

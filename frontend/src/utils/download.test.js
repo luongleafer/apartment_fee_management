@@ -4,6 +4,13 @@ describe('saveBlobAsFile', () => {
   let createObjectURL;
   let revokeObjectURL;
   let clickSpy;
+  let originalCreateObjectURL;
+  let originalRevokeObjectURL;
+
+  beforeAll(() => {
+    originalCreateObjectURL = URL.createObjectURL;
+    originalRevokeObjectURL = URL.revokeObjectURL;
+  });
 
   beforeEach(() => {
     createObjectURL = jest.fn(() => 'blob:mock-url');
@@ -17,6 +24,10 @@ describe('saveBlobAsFile', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    // Plain assignments are not undone by restoreAllMocks: restore the
+    // original URL helpers explicitly for test isolation.
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
     document.body.innerHTML = '';
   });
 

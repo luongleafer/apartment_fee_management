@@ -4,6 +4,8 @@ Parent rules: [../../AGENTS.md](../../AGENTS.md).
 
 Hooks own **server-state orchestration** only: no Chakra imports, toasts,
 navigation, or UI state. Components call `mutateAsync` and handle UX locally.
+**Exception:** `useBlobExport.js` (below) uses `useToast` — it is a UX-only
+wrapper around a caller-supplied blob-export request, not server state.
 
 ## Files
 
@@ -12,6 +14,15 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
   only when a token is stored, and syncs the result into the stored user
   (`services/session.js:setStoredUser`). Consumers: `AuthGuard`, the
   forced-change screen, and `views/common/Profile.jsx`.
+
+- `useBlobExport.js` — `useBlobExport({ successMessage }?)` →
+  `{ isExporting, runBlobExport }`: runs a caller-supplied
+  `requestFn()` returning `{ blob, filename }`, saves it via
+  `utils/download.js:saveBlobAsFile`, success-toasts; on error toasts
+  `services/residenceApi.js:parseExportError`. Used by the apartment and
+  resident tables' Excel export buttons (requestFn =
+  `exportApartments(currentFilters)` / `exportResidents(currentFilters)`).
+  Toast-in-hook exception to the rule above (UX-only export helper).
 
 ## Files (`hooks/admin/`)
 

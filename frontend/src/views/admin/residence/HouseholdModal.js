@@ -7,7 +7,7 @@ import FormSelect from 'components/fields/FormSelect';
 import BaseModal from 'components/modals/BaseModal';
 import ConfirmModal from 'components/modals/ConfirmModal';
 import { RESIDENCE_TYPE_VALUES } from './ColumnsData';
-import { isFormError } from './ServerTable';
+import { isFormError } from 'components/tables/ServerTable';
 
 const emptyCreate = {
   apartmentId: '',

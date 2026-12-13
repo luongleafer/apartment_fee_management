@@ -2,7 +2,7 @@ import { Button, Flex, useDisclosure } from '@chakra-ui/react';
 import * as React from 'react';
 import { useResidenceMutations } from 'hooks/admin/useAdminResidence';
 import { formatDate } from 'utils/formatters';
-import ServerTable, { toFormError } from './ServerTable';
+import ServerTable, { toFormError } from 'components/tables/ServerTable';
 import TempModal from './TempModal';
 import {
   tempAbsenceColumns,

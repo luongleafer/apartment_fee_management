@@ -29,6 +29,10 @@ preserve `default` exports.
   `variant="auth"` unpadded).
 - `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`, `PaginatedTableModal`
   (see [modals/AGENTS.md](modals/AGENTS.md)).
+- `tables/ServerTable.js` — shared server-rendered (server-paginated)
+  table shell for the apartment/residence admin screens, plus
+  `getPaginationItems` and the `toFormError`/`isFormError` form-error
+  helpers (`parseApiError`: per-field errors, server message otherwise).
 - `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking)
   and `NavbarLinksAdmin.js` (`SidebarResponsive`, color-mode toggle, logout that
   immediately calls `clearSession()` + `queryClient.clear()` and navigates to

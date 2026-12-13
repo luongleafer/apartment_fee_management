@@ -8,7 +8,7 @@ import BaseModal from 'components/modals/BaseModal';
 import { useApartmentFloorsQuery } from 'hooks/admin/useAdminApartments';
 import { formatEnumLabel } from 'utils/formatters';
 import { APARTMENT_TYPE_VALUES } from './ColumnsData';
-import { isFormError } from 'views/admin/residence/ServerTable';
+import { isFormError } from 'components/tables/ServerTable';
 
 const emptyForm = {
   code: '',
