@@ -30,7 +30,40 @@ export const adminKeys = {
   },
   apartments: {
     root: ['admin', 'apartments'],
-    list: (filters) => ['admin', 'apartments', 'list', filters],
+    list: (filters = {}) => [
+      'admin',
+      'apartments',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: {
+          keyword: filters.keyword,
+          type: filters.type,
+          status: filters.status,
+          floor: filters.floor,
+        },
+      }),
+    ],
+    floors: ['admin', 'apartments', 'floors'],
+    owners: (apartmentId, params = {}) => [
+      'admin',
+      'apartments',
+      'owners',
+      apartmentId,
+      buildPageQuery({
+        page: params.page,
+        size: params.size,
+        sort: params.sort,
+        filters: {
+          current:
+            params.current === true || params.current === 'true'
+              ? true
+              : undefined,
+        },
+      }),
+    ],
   },
   households: {
     root: ['admin', 'households'],
@@ -45,7 +78,6 @@ export const adminKeys = {
         filters: { keyword: filters.keyword, apartmentId: filters.apartmentId },
       }),
     ],
-    detail: (id) => ['admin', 'households', 'detail', id],
   },
   residents: {
     root: ['admin', 'residents'],
@@ -65,7 +97,6 @@ export const adminKeys = {
         },
       }),
     ],
-    detail: (id) => ['admin', 'residents', 'detail', id],
   },
   tempResidences: {
     root: ['admin', 'temp-residences'],

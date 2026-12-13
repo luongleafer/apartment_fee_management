@@ -1,8 +1,15 @@
 import { Button, Flex, useDisclosure, useToast } from '@chakra-ui/react';
 import * as React from 'react';
+import ActionButton from 'components/buttons/ActionButton';
 import { useResidenceMutations } from 'hooks/admin/useAdminResidence';
-import { getResident, listResidenceChanges } from 'services/residenceApi';
+import {
+  exportResidents,
+  getResident,
+  listResidenceChanges,
+  parseExportError,
+} from 'services/residenceApi';
 import { parseApiError } from 'services/apiErrors';
+import { saveBlobAsFile } from 'utils/download';
 import { formatDate, formatEnumLabel } from 'utils/formatters';
 import ServerTable, { toFormError } from './ServerTable';
 import ResidentModal, { ResidenceChangeModal } from './ResidentModal';
@@ -37,6 +44,7 @@ export default function ResidentTable({
   queryLoading = false,
   queryError = null,
   canWrite = false,
+  canExport = false,
   householdOptions = [],
   currentFilters = {},
   onParamsChange,
@@ -48,6 +56,7 @@ export default function ResidentTable({
   const [selected, setSelected] = React.useState(null);
   const [changes, setChanges] = React.useState([]);
   const [detailError, setDetailError] = React.useState(null);
+  const [isExporting, setIsExporting] = React.useState(false);
   const residentModal = useDisclosure();
   const changeModal = useDisclosure();
   const filterModal = useDisclosure();
@@ -96,7 +105,7 @@ export default function ResidentTable({
       residentModal.onOpen();
     } catch (error) {
       const parsed = parseApiError(error);
-      setDetailError(parsed.message);
+      setDetailError(error);
       toast({
         title: 'Failed!',
         description: parsed.message,
@@ -104,6 +113,32 @@ export default function ResidentTable({
         duration: 3000,
         isClosable: true,
       });
+    }
+  };
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await exportResidents(currentFilters);
+      saveBlobAsFile(blob, filename);
+      toast({
+        title: 'Export started',
+        description: `Downloading ${filename}`,
+        status: 'success',
+        duration: 3000,
+        isClosable: true,
+      });
+    } catch (error) {
+      const parsed = await parseExportError(error);
+      toast({
+        title: 'Failed!',
+        description: parsed.message,
+        status: 'error',
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -185,7 +220,7 @@ export default function ResidentTable({
         tableData={tableData}
         pageMeta={pageMeta}
         queryLoading={queryLoading}
-        queryError={detailError ? parseApiError({ response: { data: { message: detailError } } }) : queryError}
+        queryError={detailError || queryError}
         emptyText="No residents found."
         searchLabel="Search residents"
         searchPlaceholder="Search by full name or CCCD"
@@ -193,6 +228,17 @@ export default function ResidentTable({
         createLabel={canWrite ? 'New Resident' : undefined}
         onCreate={openCreate}
         onFilter={filterModal.onOpen}
+        headerExtra={
+          canExport ? (
+            <ActionButton
+              variant="whiteBrand"
+              onClick={handleExport}
+              isDisabled={isExporting}
+            >
+              Export Excel
+            </ActionButton>
+          ) : undefined
+        }
         formatCell={cellValue}
         renderActions={(row) => (
           <Flex gap="4px" flexWrap="wrap">

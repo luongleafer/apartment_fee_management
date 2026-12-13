@@ -28,6 +28,53 @@ export const apartmentPage = {
   totalPages: 1,
 };
 
+// ASSUMPTION (pending owner examples, residence.md line 314 TODO): apartment
+// create/update bodies are exactly {code,floor,areaM2,type} (status derived,
+// never sent) and owner bodies are exactly {fullName,idNumber,phone,
+// residentId,isPrimary,fromDate,toDate} (ADR 0008; apartmentId is path-only
+// on create, never in the update body). Kept in services/residenceApi.js only.
+export const createApartmentRequest = {
+  code: '1203',
+  floor: 12,
+  areaM2: 85.5,
+  type: 'STANDARD',
+};
+
+export const apartmentOwner = {
+  id: 501,
+  apartmentId: 1,
+  fullName: 'Nguyễn Văn A',
+  idNumber: '001085000001',
+  phone: '0900000001',
+  residentId: 101,
+  isPrimary: true,
+  fromDate: '2024-02-01',
+  toDate: null,
+};
+
+export const apartmentOwnerPage = {
+  content: [apartmentOwner],
+  page: 0,
+  size: 20,
+  totalElements: 1,
+  totalPages: 1,
+};
+
+export const createApartmentOwnerRequest = {
+  fullName: 'Nguyễn Văn A',
+  idNumber: '001085000001',
+  phone: '0900000001',
+  residentId: 101,
+  isPrimary: true,
+  fromDate: '2024-02-01',
+  toDate: null,
+};
+
+export const updateApartmentOwnerRequest = {
+  ...createApartmentOwnerRequest,
+  toDate: '2026-06-30',
+};
+
 export const household = {
   id: 12,
   apartmentId: 1,

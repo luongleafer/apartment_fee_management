@@ -1,0 +1,488 @@
+import React from 'react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import Settings from './index';
+import { renderWithProviders } from 'test/renderWithProviders';
+import { getMe } from 'services/identityApi';
+import {
+  createApartment,
+  createApartmentOwner,
+  deleteApartment,
+  exportApartments,
+  getApartment,
+  listApartmentFloors,
+  listApartmentOwners,
+  listApartments,
+  parseExportError,
+  updateApartment,
+  updateApartmentOwner,
+} from 'services/residenceApi';
+import { saveBlobAsFile } from 'utils/download';
+import { residence } from 'test/fixtures';
+import { axiosError } from 'test/fixtures/errors';
+
+// Stacked-modal screen flows exceed the default 5s timeout under full-suite load.
+jest.setTimeout(30000);
+
+jest.mock('services/identityApi', () => ({
+  __esModule: true,
+  getMe: jest.fn(),
+}));
+
+jest.mock('services/residenceApi', () => ({
+  __esModule: true,
+  listApartments: jest.fn(),
+  getApartment: jest.fn(),
+  createApartment: jest.fn(),
+  updateApartment: jest.fn(),
+  deleteApartment: jest.fn(),
+  listApartmentFloors: jest.fn(),
+  listApartmentOwners: jest.fn(),
+  createApartmentOwner: jest.fn(),
+  updateApartmentOwner: jest.fn(),
+  exportApartments: jest.fn(),
+  parseExportError: jest.fn(async (error) => ({
+    status: error?.response?.status ?? null,
+    code: null,
+    message: error?.response?.data?.message || 'Export failed',
+    errors: [],
+    fieldErrors: {},
+    isNetworkError: false,
+  })),
+}));
+
+jest.mock('utils/download', () => ({
+  __esModule: true,
+  saveBlobAsFile: jest.fn(),
+}));
+
+const adminMe = {
+  id: 99,
+  username: 'root',
+  fullName: 'Root',
+  email: 'root@example.com',
+  role: 'ADMIN',
+  mustChangePassword: false,
+};
+
+const accountantMe = {
+  ...adminMe,
+  id: 7,
+  username: 'ketoan',
+  role: 'ACCOUNTANT',
+};
+
+const secondApartment = {
+  ...residence.apartment,
+  id: 2,
+  code: '1204',
+  status: 'VACANT',
+};
+
+function pageOf(content, overrides = {}) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: 1,
+    ...overrides,
+  };
+}
+
+function seedSession(user = adminMe) {
+  localStorage.clear();
+  localStorage.setItem('token', 'dummy-token');
+  localStorage.setItem(
+    'expiresAt',
+    new Date(Date.now() + 3600000).toISOString(),
+  );
+  localStorage.setItem('user', JSON.stringify(user));
+  getMe.mockResolvedValue(user);
+}
+
+describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-17)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    seedSession();
+    listApartments.mockImplementation((params = {}) =>
+      Promise.resolve(
+        params.page === 1
+          ? pageOf([secondApartment], {
+              page: 1,
+              size: 1,
+              totalElements: 2,
+              totalPages: 2,
+            })
+          : pageOf([residence.apartment], {
+              page: 0,
+              size: 1,
+              totalElements: 2,
+              totalPages: 2,
+            }),
+      ),
+    );
+    listApartmentFloors.mockResolvedValue([1, 12]);
+    getApartment.mockResolvedValue(residence.apartment);
+    createApartment.mockResolvedValue(residence.apartment);
+    updateApartment.mockResolvedValue(residence.apartment);
+    deleteApartment.mockResolvedValue(undefined);
+    listApartmentOwners.mockResolvedValue(residence.apartmentOwnerPage);
+    createApartmentOwner.mockResolvedValue(residence.apartmentOwner);
+    updateApartmentOwner.mockResolvedValue(residence.apartmentOwner);
+    exportApartments.mockResolvedValue({
+      blob: new Blob(['xlsx']),
+      filename: 'apartments.xlsx',
+    });
+    parseExportError.mockImplementation(async (error) => ({
+      status: error?.response?.status ?? null,
+      code: null,
+      message: error?.response?.data?.message || 'Export failed',
+      errors: [],
+      fieldErrors: {},
+      isNetworkError: false,
+    }));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('renders the server page with derived status label and Next requests page 1 params', async () => {
+    renderWithProviders(<Settings />);
+    expect(await screen.findByText(/1–1 of 2/)).toBeInTheDocument();
+    expect(screen.getByText('1203')).toBeInTheDocument();
+    // Server status OCCUPIED rendered via formatEnumLabel, type STANDARD too.
+    expect(screen.getByText('Đang ở')).toBeInTheDocument();
+    expect(screen.getByText('Tiêu chuẩn')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect(listApartments).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1 }),
+      ),
+    );
+    expect(await screen.findByText(/2–2 of 2/)).toBeInTheDocument();
+  });
+
+  it('create posts exactly {code,floor,areaM2,type} with no status and STANDARD/PENTHOUSE only', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New Apartment' }));
+    // No editable status field in create (derived, rule 2).
+    expect(screen.queryByLabelText(/^Status/)).not.toBeInTheDocument();
+
+    const typeSelect = screen.getByLabelText(/Type/);
+    const optionValues = [...typeSelect.options]
+      .map((o) => o.value)
+      .filter(Boolean);
+    expect(optionValues).toEqual(['STANDARD', 'PENTHOUSE']);
+    expect(optionValues).not.toContain('PENHOUSE');
+    expect(optionValues).not.toContain('KIOT');
+
+    fireEvent.change(screen.getByLabelText(/Code/), {
+      target: { value: '1203' },
+    });
+    // Floor select comes from the floors query (12 is an option).
+    const floorSelect = screen.getByLabelText(/Floor/);
+    expect(floorSelect.tagName).toBe('SELECT');
+    expect([...floorSelect.options].map((o) => o.value)).toContain('12');
+    fireEvent.change(floorSelect, { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/Area/), {
+      target: { value: '85.5' },
+    });
+    fireEvent.change(typeSelect, { target: { value: 'STANDARD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(createApartment).toHaveBeenCalledTimes(1));
+    expect(createApartment).toHaveBeenCalledWith({
+      code: '1203',
+      floor: 12,
+      areaM2: 85.5,
+      type: 'STANDARD',
+    });
+    expect(createApartment.mock.calls[0][0]).not.toHaveProperty('status');
+    expect(listApartmentFloors).toHaveBeenCalled();
+  });
+
+  it('create validates required fields and floor/area values', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'New Apartment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Code is required/)).toBeInTheDocument();
+    expect(screen.getByText(/Floor is required/)).toBeInTheDocument();
+    expect(createApartment).not.toHaveBeenCalled();
+  });
+
+  it('edit sends PUT payload via updateApartment(id, {code,floor,areaM2,type}) with no status field', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByLabelText(/Code/)).toHaveValue('1203');
+    expect(screen.queryByLabelText(/^Status/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Area/), {
+      target: { value: '90' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(updateApartment).toHaveBeenCalledTimes(1));
+    expect(updateApartment).toHaveBeenCalledWith(1, {
+      code: '1203',
+      floor: 12,
+      areaM2: 90,
+      type: 'STANDARD',
+    });
+    expect(getApartment).toHaveBeenCalledWith(1);
+  });
+
+  it('view shows server status read-only and no Save', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(await screen.findByLabelText(/^Status/)).toHaveValue('Đang ở');
+    expect(
+      screen.queryByRole('button', { name: 'Save' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('delete via ConfirmModal calls deleteApartment', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(deleteApartment).toHaveBeenCalledWith(1));
+  });
+
+  it('delete surfaces a server 409 message and keeps the table', async () => {
+    deleteApartment.mockRejectedValueOnce(
+      axiosError(409, {
+        code: 'CONFLICT',
+        message: 'Apartment has history and cannot be deleted',
+        errors: [],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/cannot be deleted/)).toBeInTheDocument();
+    expect(screen.getByText('1203')).toBeInTheDocument();
+  });
+
+  it('filter applies type/status/floor server params resetting to page 0', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(await screen.findByLabelText(/Type/), {
+      target: { value: 'STANDARD' },
+    });
+    fireEvent.change(screen.getByLabelText(/Status/), {
+      target: { value: 'VACANT' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+
+    await waitFor(() =>
+      expect(listApartments).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'STANDARD',
+          status: 'VACANT',
+          page: 0,
+        }),
+      ),
+    );
+  });
+
+  it('ADMIN sees Export Excel; click exports with current filters and saves the blob (M2-05)', async () => {
+    const blob = new Blob(['xlsx']);
+    exportApartments.mockResolvedValue({ blob, filename: 'apartments.xlsx' });
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+
+    await waitFor(() => expect(exportApartments).toHaveBeenCalledTimes(1));
+    expect(exportApartments).toHaveBeenCalledWith(
+      expect.objectContaining({
+        keyword: '',
+        type: '',
+        status: '',
+        floor: '',
+        page: 0,
+        size: 20,
+      }),
+    );
+    await waitFor(() =>
+      expect(saveBlobAsFile).toHaveBeenCalledWith(blob, 'apartments.xlsx'),
+    );
+  });
+
+  it('export error toasts the parsed message and keeps the table (M2-05)', async () => {
+    exportApartments.mockRejectedValueOnce(
+      axiosError(500, { message: 'Export failed' }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+    await waitFor(() => expect(parseExportError).toHaveBeenCalled());
+    expect(await screen.findByText(/Export failed/)).toBeInTheDocument();
+    expect(screen.getByText('1203')).toBeInTheDocument();
+    expect(saveBlobAsFile).not.toHaveBeenCalled();
+  });
+
+  it('ACCOUNTANT sees reads but no create/edit/delete/owner-write', async () => {
+    seedSession(accountantMe);
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    expect(
+      screen.queryByRole('button', { name: 'Export Excel' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'New Apartment' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Full Name/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('owners list honors the Current owners only toggle', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(listApartmentOwners).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ current: false }),
+    );
+
+    fireEvent.click(screen.getByLabelText(/Current owners only/));
+    await waitFor(() =>
+      expect(listApartmentOwners).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ current: true }),
+      ),
+    );
+  });
+
+  it('owner create posts to the apartment owners endpoint payload', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    await screen.findByText('Nguyễn Văn A');
+
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Trần Thị B' },
+    });
+    fireEvent.change(screen.getByLabelText(/From Date/), {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(createApartmentOwner).toHaveBeenCalledTimes(1));
+    expect(createApartmentOwner).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        fullName: 'Trần Thị B',
+        fromDate: '2026-01-01',
+        isPrimary: false,
+      }),
+    );
+  });
+
+  it('owner edit closing toDate posts via updateApartmentOwner', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    await screen.findByText('Nguyễn Văn A');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText(/To Date/), {
+      target: { value: '2026-06-30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(updateApartmentOwner).toHaveBeenCalledTimes(1));
+    expect(updateApartmentOwner).toHaveBeenCalledWith(
+      501,
+      expect.objectContaining({
+        fullName: 'Nguyễn Văn A',
+        phone: '0900000001',
+        idNumber: '001085000001',
+        residentId: 101,
+        toDate: '2026-06-30',
+        fromDate: '2024-02-01',
+      }),
+    );
+    expect(updateApartmentOwner.mock.calls[0][1]).not.toHaveProperty(
+      'apartmentId',
+    );
+  });
+
+  it('owner create surfaces a server 409 second-primary message keeping the form', async () => {
+    createApartmentOwner.mockRejectedValueOnce(
+      axiosError(409, {
+        code: 'CONFLICT',
+        message: 'Apartment already has a primary current owner',
+        errors: [],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    await screen.findByText('Nguyễn Văn A');
+
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Trần Thị B' },
+    });
+    fireEvent.change(screen.getByLabelText(/From Date/), {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.click(screen.getByLabelText(/Primary representative/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/already has a primary/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Full Name/)).toHaveValue('Trần Thị B');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('owner toDate<fromDate is blocked client-side', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    await screen.findByText('Nguyễn Văn A');
+
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Trần Thị B' },
+    });
+    fireEvent.change(screen.getByLabelText(/From Date/), {
+      target: { value: '2026-02-01' },
+    });
+    fireEvent.change(screen.getByLabelText(/To Date/), {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/To date must be on or after from date/),
+    ).toBeInTheDocument();
+    expect(createApartmentOwner).not.toHaveBeenCalled();
+  });
+});

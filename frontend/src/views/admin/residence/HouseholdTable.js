@@ -69,7 +69,7 @@ export default function HouseholdTable({
       householdModal.onOpen();
     } catch (error) {
       const parsed = parseApiError(error);
-      setDetailError(parsed.message);
+      setDetailError(error);
       toast({
         title: 'Failed!',
         description: parsed.message,
@@ -131,7 +131,7 @@ export default function HouseholdTable({
         tableData={tableData}
         pageMeta={pageMeta}
         queryLoading={queryLoading}
-        queryError={detailError ? parseApiError({ response: { data: { message: detailError } } }) : queryError}
+        queryError={detailError || queryError}
         emptyText="No households found."
         searchLabel="Search households"
         searchPlaceholder="Search by apartment or household"

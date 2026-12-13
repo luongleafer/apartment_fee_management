@@ -4,7 +4,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Milestones: [../../../TODO.md](../..
 
 | Folder       | Branch file                                | Route / purpose                                                                                  | Owning module doc |
 | ------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------ | ----------------- |
-| `apartment/` | [apartment/AGENTS.md](apartment/AGENTS.md) | `/admin/apartment` — apartment CRUD, residents, legacy batch status                              | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
+| `apartment/` | [apartment/AGENTS.md](apartment/AGENTS.md) | `/admin/apartment` — server-paginated apartment CRUD + ADR 0008 owners (reads all roles, writes ADMIN/STAFF) | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
 | `bill/`      | [bill/AGENTS.md](bill/AGENTS.md)           | `/admin/bill` — legacy bill CRUD, batch status, payment verify (target M4: obligations/payments) | [billing.md](../../../../docs/knowledge-base/modules/billing.md), [fee.md](../../../../docs/knowledge-base/modules/fee.md) |
 | `user/`      | [user/AGENTS.md](user/AGENTS.md)           | `/admin/resident` — account-administration screen (ADMIN-only via policy)                        | [identity.md](../../../../docs/knowledge-base/modules/identity.md) |
 | `residence/` | [residence/AGENTS.md](residence/AGENTS.md) | `/admin/residence` — households/residents/temporary stays (reads all roles, writes ADMIN/STAFF) | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
@@ -12,12 +12,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Milestones: [../../../TODO.md](../..
 
 Screens follow the list/table/modal/filter pattern in `views/AGENTS.md`. Server
 state comes from `hooks/admin/*`; transport comes from `services/adminApi.js`
-for apartment/bill, `services/identityApi.js` for `user/` account
-administration, `services/residenceApi.js` for `residence/` (exception: the
-utilities screens call `api` directly — tracked as M5-05). Residence writes
-(create/edit/move-out/change/temp-create) are ADMIN/STAFF only via
+for bill (legacy until M4), `services/identityApi.js` for `user/` account
+administration, `services/residenceApi.js` for `apartment/` and `residence/`
+(exception: the utilities screens call `api` directly — tracked as M5-05).
+Residence writes (create/edit/move-out/change/temp-create, apartment
+create/edit/delete/owner-write) are ADMIN/STAFF only via
 `ACTIONS.RESIDENCE_WRITE`; reads are visible to all roles
-(`ACTIONS.RESIDENCE_READ` on `/admin/residence`).
+(`ACTIONS.RESIDENCE_READ` on `/admin/residence` and `/admin/apartment`).
 
 ## Cross-cutting rules
 

@@ -17,7 +17,13 @@ import {
   updateHousehold,
   updateResident,
 } from 'services/residenceApi';
-import { useResidenceMutations } from './useAdminResidence';
+import {
+  useHouseholdsQuery,
+  useResidenceMutations,
+  useResidentsQuery,
+  useTempAbsencesQuery,
+  useTempResidencesQuery,
+} from './useAdminResidence';
 
 jest.mock('services/residenceApi', () => ({
   __esModule: true,
@@ -145,11 +151,65 @@ describe('useResidenceMutations', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('exposes the list query fns through the service', async () => {
-    expect(listHouseholds).toBeDefined();
-    expect(listResidents).toBeDefined();
-    expect(listTempResidences).toBeDefined();
-    expect(listTempAbsences).toBeDefined();
-    await waitFor(() => expect(true).toBe(true));
+});
+
+describe('residence list query hooks', () => {
+  let queryClient;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    queryClient = createTestQueryClient();
+  });
+
+  it('useHouseholdsQuery calls listHouseholds with params and exposes the page', async () => {
+    const params = { keyword: '1203', apartmentId: 1, page: 0, size: 20, sort: 'moveInDate,desc' };
+    const page = { content: [{ id: 12 }], page: 0, size: 20, totalElements: 1, totalPages: 1 };
+    listHouseholds.mockResolvedValue(page);
+    const { result } = renderHookWithClient(() => useHouseholdsQuery(params), queryClient);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listHouseholds).toHaveBeenCalledWith(params);
+    expect(result.current.data).toEqual(page);
+    expect(queryClient.getQueryData(adminKeys.households.list(params))).toEqual(page);
+  });
+
+  it('useResidentsQuery calls listResidents with params and exposes the page', async () => {
+    const params = { keyword: 'An', householdId: 12, status: 'ACTIVE', residenceType: 'PERMANENT', page: 0, size: 20 };
+    const page = { content: [{ id: 101 }], page: 0, size: 20, totalElements: 1, totalPages: 1 };
+    listResidents.mockResolvedValue(page);
+    const { result } = renderHookWithClient(() => useResidentsQuery(params), queryClient);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listResidents).toHaveBeenCalledWith(params);
+    expect(result.current.data).toEqual(page);
+    expect(queryClient.getQueryData(adminKeys.residents.list(params))).toEqual(page);
+  });
+
+  it('useTempResidencesQuery calls listTempResidences with params and exposes the page', async () => {
+    const params = { residentId: 101, page: 0, size: 20 };
+    const page = { content: [{ id: 21 }], page: 0, size: 20, totalElements: 1, totalPages: 1 };
+    listTempResidences.mockResolvedValue(page);
+    const { result } = renderHookWithClient(() => useTempResidencesQuery(params), queryClient);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listTempResidences).toHaveBeenCalledWith(params);
+    expect(result.current.data).toEqual(page);
+    expect(queryClient.getQueryData(adminKeys.tempResidences.list(params))).toEqual(page);
+  });
+
+  it('useTempAbsencesQuery calls listTempAbsences with params and exposes the page', async () => {
+    const params = { residentId: 101, page: 0, size: 20 };
+    const page = { content: [{ id: 31 }], page: 0, size: 20, totalElements: 1, totalPages: 1 };
+    listTempAbsences.mockResolvedValue(page);
+    const { result } = renderHookWithClient(() => useTempAbsencesQuery(params), queryClient);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listTempAbsences).toHaveBeenCalledWith(params);
+    expect(result.current.data).toEqual(page);
+    expect(queryClient.getQueryData(adminKeys.tempAbsences.list(params))).toEqual(page);
+  });
+
+  it('useHouseholdsQuery exposes the query error without retrying', async () => {
+    const error = new Error('boom');
+    listHouseholds.mockRejectedValue(error);
+    const { result } = renderHookWithClient(() => useHouseholdsQuery({ page: 0 }), queryClient);
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBe(error);
+    expect(listHouseholds).toHaveBeenCalledTimes(1);
   });
 });

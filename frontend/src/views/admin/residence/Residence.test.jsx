@@ -8,6 +8,7 @@ import {
   createResidenceChange,
   createResident,
   createTempAbsence,
+  exportResidents,
   getHousehold,
   getResident,
   listHouseholds,
@@ -16,7 +17,9 @@ import {
   listTempAbsences,
   listTempResidences,
   moveOutHousehold,
+  parseExportError,
 } from 'services/residenceApi';
+import { saveBlobAsFile } from 'utils/download';
 import { residence } from 'test/fixtures';
 import { axiosError } from 'test/fixtures/errors';
 
@@ -45,6 +48,20 @@ jest.mock('services/residenceApi', () => ({
   createTempResidence: jest.fn(),
   listTempAbsences: jest.fn(),
   createTempAbsence: jest.fn(),
+  exportResidents: jest.fn(),
+  parseExportError: jest.fn(async (error) => ({
+    status: error?.response?.status ?? null,
+    code: null,
+    message: error?.response?.data?.message || 'Export failed',
+    errors: [],
+    fieldErrors: {},
+    isNetworkError: false,
+  })),
+}));
+
+jest.mock('utils/download', () => ({
+  __esModule: true,
+  saveBlobAsFile: jest.fn(),
 }));
 
 const adminMe = {
@@ -57,6 +74,7 @@ const adminMe = {
 };
 
 const accountantMe = { ...adminMe, id: 7, username: 'ketoan', role: 'ACCOUNTANT' };
+const staffMe = { ...adminMe, id: 8, username: 'nhanvien', role: 'STAFF' };
 
 const secondHousehold = { ...residence.household, id: 13, apartmentId: 2 };
 
@@ -105,6 +123,18 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     createResident.mockResolvedValue(residence.resident);
     createResidenceChange.mockResolvedValue(residence.residenceChange);
     createTempAbsence.mockResolvedValue(residence.tempAbsence);
+    exportResidents.mockResolvedValue({
+      blob: new Blob(['xlsx']),
+      filename: 'residents.xlsx',
+    });
+    parseExportError.mockImplementation(async (error) => ({
+      status: error?.response?.status ?? null,
+      code: null,
+      message: error?.response?.data?.message || 'Export failed',
+      errors: [],
+      fieldErrors: {},
+      isNetworkError: false,
+    }));
   });
 
   afterEach(() => {
@@ -333,11 +363,100 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
+  it('active household (moveOutDate null) renders an empty move-out in list and detail (M2-15 one-active-household)', async () => {
+    renderWithProviders(<Settings />);
+    expect(await screen.findByText(/1–1 of 2/)).toBeInTheDocument();
+    // Active household: move-out cell is the em-dash placeholder, not a date.
+    expect(screen.getByText('—')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(await screen.findByLabelText(/Move Out Date/)).toHaveValue('');
+  });
+
+  it('household create surfaces a 409 active-apartment conflict keeping the form (M2-15)', async () => {
+    createHousehold.mockRejectedValueOnce(
+      axiosError(409, {
+        code: 'CONFLICT',
+        message: 'Apartment already has an active household',
+        errors: [],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New Household' }));
+    fireEvent.change(screen.getByLabelText(/Apartment ID/), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Move In Date/), { target: { value: '2024-02-01' } });
+    fireEvent.change(screen.getByLabelText(/Head Full Name/), { target: { value: 'Nguyễn Văn A' } });
+    fireEvent.change(screen.getByLabelText(/Head Date of Birth/), { target: { value: '1985-05-20' } });
+    fireEvent.change(screen.getByLabelText(/Head Gender/), { target: { value: 'Nam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/already has an active household/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Apartment ID/)).toHaveValue(1);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('resident change history is append-only: rows render with no edit/delete controls (M2-15)', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+    expect(await screen.findByText(/Residence Changes/)).toBeInTheDocument();
+    expect(screen.getByText(/Chuyển đến/)).toBeInTheDocument();
+    // The only write affordance on the detail is adding a new change; the
+    // recorded history rows themselves have no edit/delete controls.
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add change' })).toBeInTheDocument();
+  });
+
+  it('STAFF sees Residents Export Excel; click exports with resident params and saves the blob (M2-13)', async () => {
+    seedSession(staffMe);
+    const blob = new Blob(['xlsx']);
+    exportResidents.mockResolvedValue({ blob, filename: 'residents.xlsx' });
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+
+    await waitFor(() => expect(exportResidents).toHaveBeenCalledTimes(1));
+    expect(exportResidents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        keyword: '',
+        householdId: '',
+        status: '',
+        residenceType: '',
+        page: 0,
+        size: 20,
+      }),
+    );
+    await waitFor(() => expect(saveBlobAsFile).toHaveBeenCalledWith(blob, 'residents.xlsx'));
+  });
+
+  it('resident export error toasts the parsed message and keeps the list (M2-13)', async () => {
+    exportResidents.mockRejectedValueOnce(axiosError(500, { message: 'Resident export failed' }));
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+    await waitFor(() => expect(parseExportError).toHaveBeenCalled());
+    expect(await screen.findByText(/Resident export failed/)).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(saveBlobAsFile).not.toHaveBeenCalled();
+  });
+
   it('ACCOUNTANT sees reads but no write actions', async () => {
     seedSession(accountantMe);
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 of 2/);
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export Excel' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New Household' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move out' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New Resident' })).not.toBeInTheDocument();

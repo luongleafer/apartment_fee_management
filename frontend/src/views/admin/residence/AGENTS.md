@@ -7,9 +7,17 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 `createResidenceChange`, `listTempResidences`, `createTempResidence`,
 `listTempAbsences`, `createTempAbsence`), `hooks/admin/useAdminResidence.js`.
 
-> Households / residents / temporary stays (M2-06..M2-12) against the
-> residence.md data tables. The backend endpoints are 🟡 planned, so this
-> screen is verified against contract mocks, not a real endpoint yet.
+> Households / residents / temporary stays (M2-06..M2-12) plus resident
+> Excel export (M2-13) against the residence.md data tables. The backend
+> endpoints are 🟡 planned, so this screen is verified against contract
+> mocks, not a real endpoint yet. Resident export (M2-13, 🟡
+> mock-verified): "Export Excel" in the Residents tab `ServerTable` header
+> (`headerExtra`, `ResidentTable.handleExport`) calls
+> `residenceApi.exportResidents` with the current resident list filters
+> (no pagination) and saves the blob via `utils/download.js:saveBlobAsFile`;
+> gated by `can(role, ACTIONS.RESIDENCE_EXPORT)` (ADMIN/STAFF) as
+> `canExport` from `index.jsx`; errors toast via `parseExportError` and
+> keep the list.
 > Caveat: residence.md gives no request/response examples (TODO) — the
 > `POST /households` head-resident body shape, the `{moveOutDate}` move-out
 > body, and the change body are documented assumptions kept only in

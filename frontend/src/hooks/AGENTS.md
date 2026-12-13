@@ -15,9 +15,17 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
 
 ## Files (`hooks/admin/`)
 
-- `useAdminApartments.js` — `useApartmentsQuery(filters)` + `useApartmentMutations()`
-  (`create`, `update`, `remove`, `batchUpdateStatus`; invalidates `adminKeys.apartments.root`).
-  Note: `update` expects the payload including `id` (`{ ...formData, id: idEdit }`).
+- `useAdminApartments.js` — `useApartmentsQuery(params)` +
+  `useApartmentFloorsQuery()` + `useApartmentMutations()` (`create`,
+  `update({ id, payload })`, `remove`) and `useApartmentOwnersQuery(apartmentId, params)`
+  (enabled only with an apartmentId) + `useApartmentOwnerMutations()`
+  (`create({ apartmentId, payload })`, `update({ id, payload })`) via
+  `services/residenceApi.js`. All mutations invalidate
+  `adminKeys.apartments.root` (owners nested under it). The residence backend
+  endpoints are 🟡 planned (not yet implemented) — this hook is
+  contract/mock-verified only. `update` takes `{ id, payload }` like
+  `useAdminUsers` (the legacy payload-with-id shape and `batchUpdateStatus`
+  are removed).
 - `useAdminBills.js` — `useBillsQuery(filters)` + `useBillMutations()` (`create`,
   `update({ id, payload })`, `remove`, `confirmPayment`, `batchUpdateStatus({ ids, status })`;
   invalidates `adminKeys.bills.root`).
@@ -48,8 +56,9 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
 - Add transport in [services/](../services/AGENTS.md) and keys in `services/adminKeys.js` before
   adding a hook; the API-boundary rule is in [../../AGENTS.md](../../AGENTS.md).
 - Query errors are surfaced by consuming views/tables, not translated here.
-- Note: Several current apartment/bill mutations (`remove`, `confirmPayment`,
-  `batchUpdateStatus`, and the legacy `create`/`update` paths) belong to the
-  legacy contract, among others; their replacement is owned by the M2/M4 rows
+- Note: Several current bill mutations (`remove`, `confirmPayment`,
+  `batchUpdateStatus`, and the legacy bill `create`/`update` paths) belong to the
+  legacy contract, among others; their replacement is owned by the M4 rows
   in [../../PROGRESS.md](../../PROGRESS.md). Account mutations migrated in M1
-  (see `useAdminUsers.js` above).
+  (see `useAdminUsers.js` above); apartment mutations migrated in M2 (see
+  `useAdminApartments.js` above).

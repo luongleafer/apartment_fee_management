@@ -99,12 +99,13 @@ body, no envelope) — do not copy into new services: the shared `unwrap` tolera
 
 Account administration moved to `identityApi.js` (`/admin/users*` per
 [identity.md](../../../docs/knowledge-base/modules/identity.md)); `usersApi` was removed in M1.
+Apartment transport moved to `residenceApi.js` (`/apartments*`,
+`/apartment-owners/*` per [residence.md](../../../docs/knowledge-base/modules/residence.md));
+the legacy `apartmentsApi` was removed in M2-01 (Excel export M2-05 now lives in `residenceApi.js`, below).
 - `billsApi` — legacy `/admin/bills/*` + `/bills/filter`; target
   [billing.md](../../../docs/knowledge-base/modules/billing.md) and
   [fee.md](../../../docs/knowledge-base/modules/fee.md).
-- `apartmentsApi` — legacy `/apartments/list`, `/apartments/filter`,
-  `/admin/apartment-list/*`; target
-  [residence.md](../../../docs/knowledge-base/modules/residence.md).
+
 
 Some legacy writes use `POST`; the method/path replacement for each old path is
 in the module *API* tables (its *Thay cho API cũ* column) — never change paths by
@@ -113,11 +114,19 @@ guesswork.
 ### `residenceApi.js`
 
 Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
-(M2-06..M2-12, all 🟡 planned — mock-verified only): `listHouseholds`/`getHousehold`/
+(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17, all 🟡 planned — mock-verified only): apartments
+`listApartments`/`getApartment`/`createApartment`/`updateApartment`/`deleteApartment`/
+`listApartmentFloors`, owners `listApartmentOwners`/`createApartmentOwner`/`updateApartmentOwner`
+(no delete — transfers close `toDate`, ADR 0008), then `listHouseholds`/`getHousehold`/
 `createHousehold`/`updateHousehold`/`moveOutHousehold`, `listResidents`/`getResident`/
 `createResident` (POST `/households/{id}/residents`)/`updateResident`,
 `listResidenceChanges`/`createResidenceChange`, `listTempResidences`/`createTempResidence`,
-`listTempAbsences`/`createTempAbsence`. Lists use `buildPageQuery`/`normalizePageResponse`
+`listTempAbsences`/`createTempAbsence`, Excel exports `exportApartments`/`exportResidents`
+(`GET /<resource>/export?format=xlsx` with `responseType:'blob'`; current list filters only,
+via `buildQueryParams` — no `page`/`size`; returns `{blob, filename}`). Helpers:
+`parseContentDispositionFilename(header, fallback)` (UTF-8''/quoted/bare `filename`, strips
+paths/quotes) and `parseExportError(error)` (async; reads the JSON error out of a blob
+response body, delegates to `parseApiError` otherwise, never throws). Lists use `buildPageQuery`/`normalizePageResponse`
 like `identityApi.listAdminUsers`; payloads are whitelisted by destructuring (update
 household sends exactly `{apartmentId,moveInDate,moveOutDate}`; resident update never
 sends `householdId` — transfers go via changes; empty `idNumber` is sent as `null`).
@@ -125,7 +134,13 @@ sends `householdId` — transfers go via changes; empty `idNumber` is sent as `n
 `{apartmentId,moveInDate,headResident:{fullName,dateOfBirth,gender,idNumber,relationToHead:'HEAD',residenceType}}`
 (rule 5: head in the same transaction), move-out body `{moveOutDate}`, and the change body
 (required fields per type are documented in residence.md lines 185-192; undefined/null
-fields omitted). All shapes live only in this file so they are easy to correct.
+fields omitted). Apartment/owner assumptions pending the same examples: list filter
+params `keyword`/`type`/`status`/`floor` (only in `listApartments`), floors response
+normalized to `number[]` tolerantly in `listApartmentFloors`, apartment body exactly
+`{code,floor,areaM2,type}` (status derived, never sent; floor/areaM2 numeric), owner body
+exactly `{fullName,idNumber,phone,residentId,isPrimary,fromDate,toDate}` (empty
+optional -> `null`; `apartmentId` path-only on create, never in update). All shapes
+live only in this file so they are easy to correct.
 
 ### `adminKeys.js`
 

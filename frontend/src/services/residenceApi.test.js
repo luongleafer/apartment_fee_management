@@ -1,6 +1,8 @@
 import api from 'services/apiConfig';
 import { residence } from 'test/fixtures';
 import {
+  createApartment,
+  createApartmentOwner,
   createHousehold,
   createResident,
   createResidenceChange,
@@ -16,11 +18,23 @@ import {
   moveOutHousehold,
   updateHousehold,
   updateResident,
+  deleteApartment,
+  getApartment,
+  listApartmentFloors,
+  listApartmentOwners,
+  listApartments,
+  normalizeApartmentFloors,
+  updateApartment,
+  updateApartmentOwner,
+  exportApartments,
+  exportResidents,
+  parseContentDispositionFilename,
+  parseExportError,
 } from './residenceApi';
 
 jest.mock('services/apiConfig', () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
+  default: { get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() },
 }));
 
 describe('residenceApi households', () => {
@@ -229,5 +243,274 @@ describe('residenceApi temporary stays', () => {
       destination: 'Đà Nẵng',
       reason: 'Về quê',
     });
+  });
+});
+
+describe('residenceApi apartments', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('listApartments sends keyword/type/status/floor paging params and normalizes', async () => {
+    api.get.mockResolvedValue({ data: residence.apartmentPage });
+    await expect(
+      listApartments({ keyword: ' 1203 ', type: 'STANDARD', status: 'OCCUPIED', floor: 12, page: 1, size: 20, sort: 'code,asc', stray: 'drop' }),
+    ).resolves.toEqual(residence.apartmentPage);
+    expect(api.get).toHaveBeenCalledWith('/apartments', {
+      params: { page: 1, size: 20, sort: 'code,asc', keyword: '1203', type: 'STANDARD', status: 'OCCUPIED', floor: 12 },
+    });
+  });
+
+  it('listApartments drops blank filters and defaults paging', async () => {
+    api.get.mockResolvedValue({ data: residence.apartmentPage });
+    await listApartments({ keyword: '', type: '', status: undefined, floor: '' });
+    expect(api.get).toHaveBeenCalledWith('/apartments', { params: { page: 0, size: 20 } });
+  });
+
+  it('getApartment calls GET /apartments/{id}', async () => {
+    api.get.mockResolvedValue({ data: residence.apartment });
+    await expect(getApartment(1)).resolves.toEqual(residence.apartment);
+    expect(api.get).toHaveBeenCalledWith('/apartments/1');
+  });
+
+  it('createApartment posts exactly {code,floor,areaM2,type} with numeric floor/area and drops status/legacy fields', async () => {
+    api.post.mockResolvedValue({ data: residence.apartment, status: 201 });
+    await createApartment({
+      code: '1203',
+      floor: '12',
+      areaM2: '85.5',
+      type: 'STANDARD',
+      status: 'VACANT',
+      apartmentNumber: '1203',
+      roomNumber: '3',
+      area: 85.5,
+    });
+    expect(api.post).toHaveBeenCalledWith('/apartments', residence.createApartmentRequest);
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('status');
+  });
+
+  it('updateApartment PUTs exactly {code,floor,areaM2,type} to /apartments/{id} and never sends status', async () => {
+    api.put.mockResolvedValue({ data: residence.apartment });
+    await updateApartment(1, { ...residence.createApartmentRequest, floor: '12', status: 'OCCUPIED', area: 'x' });
+    expect(api.put).toHaveBeenCalledWith('/apartments/1', residence.createApartmentRequest);
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('status');
+  });
+
+  it('deleteApartment calls DELETE /apartments/{id}', async () => {
+    api.delete.mockResolvedValue({ data: undefined });
+    await deleteApartment(1);
+    expect(api.delete).toHaveBeenCalledWith('/apartments/1');
+  });
+
+  it('listApartmentFloors GETs /apartments/floors and normalizes number[]/{floor}/string variants to number[]', async () => {
+    api.get.mockResolvedValue({ data: [1, 12] });
+    await expect(listApartmentFloors()).resolves.toEqual([1, 12]);
+    expect(api.get).toHaveBeenCalledWith('/apartments/floors');
+
+    expect(normalizeApartmentFloors([{ floor: 1 }, { floor: '12' }, 3, '4', { floor: 'x' }])).toEqual([1, 12, 3, 4]);
+    expect(normalizeApartmentFloors({ floors: [{ floor: 2 }] })).toEqual([2]);
+    expect(normalizeApartmentFloors({ content: [5] })).toEqual([5]);
+    expect(normalizeApartmentFloors(undefined)).toEqual([]);
+  });
+});
+
+describe('residenceApi apartment owners', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('listApartmentOwners GETs /apartments/{id}/owners with current=true only when true', async () => {
+    api.get.mockResolvedValue({ data: residence.apartmentOwnerPage });
+    await expect(listApartmentOwners(1, { current: true, page: 0, size: 20 })).resolves.toEqual(
+      residence.apartmentOwnerPage,
+    );
+    expect(api.get).toHaveBeenCalledWith('/apartments/1/owners', {
+      params: { page: 0, size: 20, current: true },
+    });
+
+    api.get.mockResolvedValue({ data: residence.apartmentOwnerPage });
+    await listApartmentOwners(1, { current: false, page: 0 });
+    expect(api.get).toHaveBeenCalledWith('/apartments/1/owners', {
+      params: { page: 0, size: 20 },
+    });
+    expect(api.get.mock.calls[1][1].params).not.toHaveProperty('current');
+  });
+
+  it('createApartmentOwner posts the whitelist to /apartments/{id}/owners (apartmentId path-only, empty optionals -> null)', async () => {
+    api.post.mockResolvedValue({ data: residence.apartmentOwner, status: 201 });
+    await createApartmentOwner(1, {
+      ...residence.createApartmentOwnerRequest,
+      apartmentId: 999,
+      idNumber: '001085000001',
+      residentId: '101',
+      stray: 'drop',
+    });
+    expect(api.post).toHaveBeenCalledWith('/apartments/1/owners', residence.createApartmentOwnerRequest);
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('apartmentId');
+
+    api.post.mockResolvedValue({ data: residence.apartmentOwner, status: 201 });
+    await createApartmentOwner(1, {
+      fullName: 'B',
+      idNumber: '',
+      phone: '',
+      residentId: '',
+      isPrimary: false,
+      fromDate: '2026-01-01',
+      toDate: '',
+    });
+    expect(api.post.mock.calls[1][1]).toEqual({
+      fullName: 'B',
+      idNumber: null,
+      phone: null,
+      residentId: null,
+      isPrimary: false,
+      fromDate: '2026-01-01',
+      toDate: null,
+    });
+  });
+
+  it('updateApartmentOwner PUTs the whitelist to /apartment-owners/{id} and never sends apartmentId', async () => {
+    api.put.mockResolvedValue({ data: residence.apartmentOwner });
+    await updateApartmentOwner(501, {
+      ...residence.updateApartmentOwnerRequest,
+      apartmentId: 1,
+      stray: 'drop',
+    });
+    expect(api.put).toHaveBeenCalledWith('/apartment-owners/501', residence.updateApartmentOwnerRequest);
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('apartmentId');
+  });
+});
+
+describe('residenceApi Excel exports (M2-05/M2-13)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('parseContentDispositionFilename handles UTF-8 encoded, quoted and bare filenames, strips paths and falls back', () => {
+    expect(
+      parseContentDispositionFilename(
+        "attachment; filename*=UTF-8''can%20h%E1%BB%99.xlsx",
+        'fallback.xlsx',
+      ),
+    ).toBe('can hộ.xlsx');
+    expect(
+      parseContentDispositionFilename('attachment; filename="my file.xlsx"', 'fallback.xlsx'),
+    ).toBe('my file.xlsx');
+    expect(
+      parseContentDispositionFilename('attachment; filename=apartments.xlsx', 'fallback.xlsx'),
+    ).toBe('apartments.xlsx');
+    expect(
+      parseContentDispositionFilename('attachment; filename="../evil/apartments.xlsx"', 'fallback.xlsx'),
+    ).toBe('apartments.xlsx');
+    expect(
+      parseContentDispositionFilename('attachment; filename=C:\\exports\\residents.xlsx', 'fallback.xlsx'),
+    ).toBe('residents.xlsx');
+    expect(parseContentDispositionFilename(undefined, 'fallback.xlsx')).toBe('fallback.xlsx');
+    expect(parseContentDispositionFilename('', 'fallback.xlsx')).toBe('fallback.xlsx');
+    expect(parseContentDispositionFilename('attachment', 'fallback.xlsx')).toBe('fallback.xlsx');
+    expect(parseContentDispositionFilename('attachment; filename=""', 'fallback.xlsx')).toBe('fallback.xlsx');
+    expect(parseContentDispositionFilename('attachment; filename=', 'fallback.xlsx')).toBe('fallback.xlsx');
+  });
+
+  it('exportApartments GETs /apartments/export as blob with only set filters + format=xlsx (no page/size), filename from header', async () => {
+    const blob = new Blob(['xlsx']);
+    api.get.mockResolvedValue({
+      data: blob,
+      headers: { 'content-disposition': "attachment; filename*=UTF-8''can%20h%E1%BB%99.xlsx" },
+    });
+
+    await expect(
+      exportApartments({ keyword: ' 1203 ', type: 'STANDARD', status: '', floor: 12, page: 3, size: 50, sort: 'code,asc' }),
+    ).resolves.toEqual({ blob, filename: 'can hộ.xlsx' });
+
+    expect(api.get).toHaveBeenCalledWith('/apartments/export', {
+      params: { keyword: '1203', type: 'STANDARD', floor: 12, format: 'xlsx' },
+      responseType: 'blob',
+    });
+    expect(api.get.mock.calls[0][1].params).not.toHaveProperty('page');
+    expect(api.get.mock.calls[0][1].params).not.toHaveProperty('size');
+  });
+
+  it('exportApartments falls back to apartments.xlsx when the header is absent and reads a quoted filename', async () => {
+    const blob = new Blob(['xlsx']);
+    api.get.mockResolvedValue({ data: blob, headers: {} });
+    await expect(exportApartments()).resolves.toEqual({ blob, filename: 'apartments.xlsx' });
+    expect(api.get).toHaveBeenCalledWith('/apartments/export', {
+      params: { format: 'xlsx' },
+      responseType: 'blob',
+    });
+
+    api.get.mockResolvedValue({
+      data: blob,
+      headers: { 'content-disposition': 'attachment; filename="apartments 2026.xlsx"' },
+    });
+    await expect(exportApartments({ status: 'OCCUPIED' })).resolves.toEqual({
+      blob,
+      filename: 'apartments 2026.xlsx',
+    });
+  });
+
+  it('exportResidents GETs /residents/export as blob with only set filters + format=xlsx (no page/size), filename from header', async () => {
+    const blob = new Blob(['xlsx']);
+    api.get.mockResolvedValue({
+      data: blob,
+      headers: { 'content-disposition': 'attachment; filename="residents.xlsx"' },
+    });
+
+    await expect(
+      exportResidents({ keyword: ' An ', householdId: 12, status: 'ACTIVE', residenceType: '', page: 2, size: 10 }),
+    ).resolves.toEqual({ blob, filename: 'residents.xlsx' });
+
+    expect(api.get).toHaveBeenCalledWith('/residents/export', {
+      params: { keyword: 'An', householdId: 12, status: 'ACTIVE', format: 'xlsx' },
+      responseType: 'blob',
+    });
+    expect(api.get.mock.calls[0][1].params).not.toHaveProperty('page');
+    expect(api.get.mock.calls[0][1].params).not.toHaveProperty('size');
+  });
+
+  it('exportResidents falls back to residents.xlsx when the header is absent', async () => {
+    const blob = new Blob(['xlsx']);
+    api.get.mockResolvedValue({ data: blob });
+    await expect(exportResidents({ residenceType: 'PERMANENT' })).resolves.toEqual({
+      blob,
+      filename: 'residents.xlsx',
+    });
+  });
+
+  it('parseExportError reads a JSON error delivered as a Blob', async () => {
+    const error = {
+      response: {
+        status: 409,
+        data: new Blob([JSON.stringify({ code: 'CONFLICT', message: 'Export conflict' })], {
+          type: 'application/json',
+        }),
+      },
+    };
+    await expect(parseExportError(error)).resolves.toEqual(
+      expect.objectContaining({ status: 409, code: 'CONFLICT', message: 'Export conflict' }),
+    );
+  });
+
+  it('parseExportError delegates non-Blob errors to parseApiError', async () => {
+    const error = {
+      response: { status: 403, data: { code: 'FORBIDDEN', message: 'Not allowed' } },
+    };
+    await expect(parseExportError(error)).resolves.toEqual(
+      expect.objectContaining({ status: 403, code: 'FORBIDDEN', message: 'Not allowed' }),
+    );
+  });
+
+  it('parseExportError falls back on malformed Blob text and never throws', async () => {
+    const malformed = {
+      message: '',
+      response: { status: 500, data: new Blob(['not json{'], { type: 'application/json' }) },
+    };
+    await expect(parseExportError(malformed)).resolves.toEqual(
+      expect.objectContaining({ status: 500, message: 'An unexpected error occurred.' }),
+    );
+    await expect(parseExportError(null)).resolves.toEqual(
+      expect.objectContaining({ message: 'An unexpected error occurred.' }),
+    );
+    await expect(parseExportError(undefined)).resolves.toEqual(
+      expect.objectContaining({ message: 'An unexpected error occurred.' }),
+    );
+    await expect(
+      parseExportError({ response: { status: 500, data: new Blob(['x']) }, message: '' }),
+    ).resolves.toEqual(expect.objectContaining({ message: 'An unexpected error occurred.' }));
   });
 });

@@ -10,6 +10,7 @@ const FIXTURE_GROUPS = { identity, residence, fee, billing };
 const PAGES = {
   'identity.accountPage': identity.accountPage,
   'residence.apartmentPage': residence.apartmentPage,
+  'residence.apartmentOwnerPage': residence.apartmentOwnerPage,
   'residence.householdPage': residence.householdPage,
   'residence.residentPage': residence.residentPage,
   'fee.feeTypePage': fee.feeTypePage,

@@ -1,587 +1,299 @@
-import {
-  Flex,
-  Box,
-  Table,
-  Tbody,
-  Td,
-  Text,
-  Th,
-  Thead,
-  Tr,
-  Input,
-  useColorModeValue,
-  Button,
-  useDisclosure,
-  Spinner,
-  Checkbox,
-  Select,
-} from '@chakra-ui/react';
+import { Button, Flex, Text, useDisclosure, useToast } from '@chakra-ui/react';
 import * as React from 'react';
-import { useToast } from '@chakra-ui/react';
-import {
-  createColumnHelper,
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
-} from '@tanstack/react-table';
-import { getApiErrorMessage } from 'services/apiConfig';
-import { apartmentsApi } from 'services/adminApi';
-import { useApartmentMutations } from 'hooks/admin/useAdminApartments';
-import ApartmentFilterModal from './FilterModal';
-import Card from 'components/card/Card';
-import AppartmentModal from './ApartmentModal';
-import columnsDataIcon from './AppartmentIconButton';
-import UserListModal from 'components/profile/UserListModal';
-import { FiCheckSquare, FiXSquare, FiEdit } from 'react-icons/fi';
 import ActionButton from 'components/buttons/ActionButton';
+import FormErrors from 'components/errors/FormErrors';
 import ConfirmModal from 'components/modals/ConfirmModal';
+import {
+  useApartmentFloorsQuery,
+  useApartmentMutations,
+  useApartmentOwnerMutations,
+} from 'hooks/admin/useAdminApartments';
+import { parseApiError } from 'services/apiErrors';
+import { exportApartments, getApartment, parseExportError } from 'services/residenceApi';
+import { saveBlobAsFile } from 'utils/download';
+import { formatEnumLabel } from 'utils/formatters';
+import ServerTable, { toFormError } from 'views/admin/residence/ServerTable';
+import ApartmentModal from './ApartmentModal';
+import ApartmentOwnerModal from './ApartmentOwnerModal';
+import ApartmentFilterModal from './FilterModal';
 
-const columnHelper = createColumnHelper();
+const EMPTY_APARTMENT = {};
 
-const generateColumns = (
-  columnsConfig,
-  textColor,
-  setData,
-  toast,
-  handleEdit,
-  handleView,
-  selectedRows,
-  setSelectedRows,
-) => {
-  return [
-    {
-      id: 'select',
-      header: () => (
-        <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-          Select
-        </Text>
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          isChecked={selectedRows.includes(row.original.id)}
-          onChange={(e) => {
-            if (e.target.checked) {
-              setSelectedRows([...selectedRows, row.original.id]);
-            } else {
-              setSelectedRows(selectedRows.filter((id) => id !== row.original.id));
-            }
-          }}
-        />
-      ),
-    },
-    ...columnsConfig.map(({ Header, accessor }) =>
-      columnHelper.accessor(accessor, {
-        id: accessor,
-        header: () => (
-          <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-            {Header}
-          </Text>
-        ),
-        cell: (info) => {
-          const cellValue = info.getValue();
+function cellValue(apartment, accessor) {
+  if (accessor === 'status' || accessor === 'type') {
+    return formatEnumLabel(apartment[accessor]) || apartment[accessor] || '';
+  }
+  // areaM2 renders as-is (server decimal), floor/code plain.
+  return apartment[accessor] ?? '';
+}
 
-          return (
-            <Text color={textColor} fontSize="sm" fontWeight="700">
-              {cellValue}
-            </Text>
-          );
-        },
-      }),
-    ),
-    ...columnsDataIcon({ handleEdit, handleView }),
-  ];
-};
-
-export default function ColumnTable({
-  tableData,
-  columnsConfig,
-  onFilterChange,
+/**
+ * Server-paginated apartment list (M2-02/M2-03) on the shared ServerTable:
+ * no client slicing/search/sort, no checkbox selection, no batch status,
+ * no local row copy. Status is derived server-side and shown read-only.
+ * Residents/households live in views/admin/residence (M2-14 separation).
+ */
+export default function ApartmentTable({
+  columnsConfig = [],
+  tableData = [],
+  pageMeta,
   queryLoading = false,
+  queryError = null,
+  canWrite = false,
+  canExport = false,
+  currentFilters = {},
+  onParamsChange,
+  onFilterChange,
 }) {
-  const { create, update, batchUpdateStatus } = useApartmentMutations();
-  const [userList, setUserList] = React.useState([]);
-  const [isUserListOpen, setUserListOpen] = React.useState(false);
-  const [sorting, setSorting] = React.useState([]);
-  const textColor = useColorModeValue('secondaryGray.900', 'white');
-  const borderColor = useColorModeValue('gray.200', 'whiteAlpha.100');
+  const mutations = useApartmentMutations();
+  const ownerMutations = useApartmentOwnerMutations();
+  const floorsQuery = useApartmentFloorsQuery();
   const toast = useToast();
-  const [data, setData] = React.useState([]);
-  const [originalData, setOriginalData] = React.useState([]);
-  const [error, setError] = React.useState('');
-  const [currentPage, setCurrentPage] = React.useState(1);
-  const [isVisible, setIsVisible] = React.useState(true);
-  const rowsPerPage = 5;
-  const [idEdit, setIdEdit] = React.useState(0);
   const [mode, setMode] = React.useState('');
-  const { isOpen, onOpen, onClose } = useDisclosure();
-  const { isOpen: isFilterOpen, onOpen: onFilterOpen, onClose: onFilterClose } = useDisclosure();
-  const { isOpen: isStatusModalOpen, onOpen: onStatusModalOpen, onClose: onStatusModalClose } = useDisclosure();
-  const [selectedRows, setSelectedRows] = React.useState([]);
-  const [selectedStatus, setSelectedStatus] = React.useState('');
-  const [searchTerm, setSearchTerm] = React.useState('');
-  const [isAllSelected, setIsAllSelected] = React.useState(false);
+  const [selected, setSelected] = React.useState(null);
+  const [detailError, setDetailError] = React.useState(null);
+  const [deleteError, setDeleteError] = React.useState(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isExporting, setIsExporting] = React.useState(false);
+  const apartmentModal = useDisclosure();
+  const filterModal = useDisclosure();
+  const deleteModal = useDisclosure();
+  const ownersModal = useDisclosure();
 
-  const [newUser, setNewUser] = React.useState({
-    apartmentNumber: '',
-    roomNumber: '',
-    floor: '',
-    area: '',
-    type: '',
-    status: ''
-  });
-
-  // Debounce search term to prevent excessive filtering
-  const debounce = (func, wait) => {
-    let timeout;
-    return (...args) => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => func(...args), wait);
-    };
+  const handleParams = (partial) => {
+    if (partial.keyword !== undefined) {
+      onFilterChange?.({ keyword: partial.keyword, page: 0 });
+    } else {
+      onParamsChange?.(partial);
+    }
   };
 
-  const handleFilterSuccess = (filters) => {
-    if (onFilterChange) {
-      onFilterChange(filters || {});
+  const handleFilterSuccess = (filters = {}) => {
+    onFilterChange?.({
+      type: filters.type || '',
+      status: filters.status || '',
+      floor: filters.floor || '',
+      page: 0,
+    });
+  };
+
+  const openCreate = () => {
+    setMode('create');
+    setSelected(null);
+    apartmentModal.onOpen();
+  };
+
+  const openWithDetail = async (apartment, nextMode) => {
+    try {
+      const detail = await getApartment(apartment.id);
+      setDetailError(null);
+      setSelected(detail || apartment);
+      setMode(nextMode);
+      apartmentModal.onOpen();
+    } catch (error) {
+      const parsed = parseApiError(error);
+      setDetailError(error);
+      toast({
+        title: 'Failed!',
+        description: parsed.message,
+        status: 'error',
+        duration: 3000,
+        isClosable: true,
+      });
     }
-    setCurrentPage(1);
   };
 
   const handleSubmit = async (formData) => {
-    setError('');
     try {
       if (mode === 'create') {
-        await create.mutateAsync(formData);
-        toast({
-          title: 'Creation Successful!',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
+        await mutations.create.mutateAsync({
+          code: formData.code,
+          floor: formData.floor,
+          areaM2: formData.areaM2,
+          type: formData.type,
         });
-        onClose();
       } else if (mode === 'edit') {
-        await update.mutateAsync({ ...formData, id: idEdit });
-        toast({
-          title: 'Updating Successful!',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
+        await mutations.update.mutateAsync({
+          id: selected.id,
+          payload: {
+            code: formData.code,
+            floor: formData.floor,
+            areaM2: formData.areaM2,
+            type: formData.type,
+          },
         });
-
-        const updatedApartment = {
-          id: idEdit,
-          ...formData,
-          billIds: [],
-          residentIds: [],
-          parkingRentals: [],
-        };
-        setData((prevData) =>
-          prevData.map((item) =>
-            item.id === idEdit ? updatedApartment : item,
-          ),
-        );
-        setOriginalData((prevData) =>
-          prevData.map((item) =>
-            item.id === idEdit ? updatedApartment : item,
-          ),
-        );
-        onClose();
       }
-    } catch (err) {
-      console.error('API Error:', err);
-      setError(getApiErrorMessage(err));
-    }
-  };
-
-  const handleView = async (id) => {
-    try {
-      const data = await apartmentsApi.viewResidents(id);
-      setUserList(data);
-      setUserListOpen(true);
+      return null;
     } catch (error) {
-      console.error('Error fetching residents:', error);
-      toast({
-        title: 'Failed!',
-        description: getApiErrorMessage(error),
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
+      return toFormError(error);
     }
   };
 
-  const handleEdit = async (id) => {
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
-      const rawData = await apartmentsApi.editDetail(id);
-
-      setNewUser({
-        apartmentNumber: rawData.apartmentNumber || '',
-        roomNumber: rawData.roomNumber || '',
-        floor: rawData.floor || '',
-        area: rawData.area || '',
-        type: rawData.type || '',
-        status: rawData.status || ''
-      });
-
-      setMode('edit');
-      setIdEdit(id);
-      onOpen();
+      await mutations.remove.mutateAsync(selected.id);
+      deleteModal.onClose();
     } catch (error) {
-      console.error('Error fetching apartment:', error);
-      toast({
-        title: 'Failed!',
-        description: getApiErrorMessage(error),
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
+      // Surface the server message (e.g. 409 has history) and keep the table.
+      setDeleteError(parseApiError(error).message);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
-  const handleSelectAll = () => {
-    setSelectedRows(data.map((item) => item.id));
-  };
-
-  const handleDeselectAll = () => {
-    setSelectedRows([]);
-  };
-
-  const handleSetStatus = async () => {
-    if (!selectedRows.length) {
-      toast({
-        title: 'No apartments selected!',
-        description: 'Please select at least one apartment to update status.',
-        status: 'warning',
-        duration: 2000,
-        isClosable: true,
-      });
-      return;
-    }
-    onStatusModalOpen();
-  };
-
-  const handleStatusSubmit = async () => {
-    if (!selectedStatus) {
-      toast({
-        title: 'No status selected!',
-        description: 'Please select a status to update.',
-        status: 'warning',
-        duration: 2000,
-        isClosable: true,
-      });
-      return;
-    }
-
+  const handleExport = async () => {
+    setIsExporting(true);
     try {
-      await batchUpdateStatus.mutateAsync({
-        ids: selectedRows,
-        status: selectedStatus,
-      });
-
+      const { blob, filename } = await exportApartments(currentFilters);
+      saveBlobAsFile(blob, filename);
       toast({
-        title: 'Status Updated!',
-        description: `Status for ${selectedRows.length} apartments updated to ${selectedStatus}.`,
+        title: 'Export started',
+        description: `Downloading ${filename}`,
         status: 'success',
-        duration: 2000,
+        duration: 3000,
         isClosable: true,
       });
-
-      setData((prevData) =>
-        prevData.map((item) =>
-          selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-        ),
-      );
-      setOriginalData((prevData) =>
-        prevData.map((item) =>
-          selectedRows.includes(item.id) ? { ...item, status: selectedStatus } : item,
-        ),
-      );
-      setSelectedRows([]);
-      onStatusModalClose();
     } catch (error) {
-      console.error('Error updating status:', error);
+      const parsed = await parseExportError(error);
       toast({
-        title: 'Update Failed!',
-        description: getApiErrorMessage(error),
+        title: 'Failed!',
+        description: parsed.message,
         status: 'error',
-        duration: 2000,
+        duration: 3000,
         isClosable: true,
       });
+    } finally {
+      setIsExporting(false);
     }
   };
 
-  // Memoize filtered data to prevent unnecessary re-computations
-  const filteredData = React.useMemo(() => {
-    if (searchTerm.trim() === '') {
-      return originalData;
-    }
-    return originalData.filter((item) =>
-      Object.values(item).some((value) =>
-        String(value).toLowerCase().includes(searchTerm.toLowerCase()),
-      ),
-    );
-  }, [searchTerm, originalData]);
-
-  // Debounced search handler
-  const debouncedSetSearchTerm = React.useCallback(
-    debounce((value) => {
-      setSearchTerm(value);
-      setCurrentPage(1);
-    }, 300),
-    [],
-  );
-  const handleToggleSelectAll = () => {
-    if (isAllSelected) {
-      setSelectedRows([]);
-      setIsAllSelected(false);
-    } else {
-      setSelectedRows(data.map((item) => item.id));
-      setIsAllSelected(true);
+  const handleCreateOwner = async ({ apartmentId, payload }) => {
+    try {
+      await ownerMutations.create.mutateAsync({ apartmentId, payload });
+      return null;
+    } catch (error) {
+      return toFormError(error);
     }
   };
 
-  React.useEffect(() => {
-    if (Array.isArray(tableData)) {
-      setOriginalData(tableData);
-      setData(tableData);
-    } else {
-      console.warn('tableData is not an array, skipping update');
+  const handleUpdateOwner = async ({ id, payload }) => {
+    try {
+      await ownerMutations.update.mutateAsync({ id, payload });
+      return null;
+    } catch (error) {
+      return toFormError(error);
     }
-  }, [tableData]);
-
-  const columns = React.useMemo(
-    () =>
-      generateColumns(
-        columnsConfig,
-        textColor,
-        setData,
-        toast,
-        handleEdit,
-        handleView,
-        selectedRows,
-        setSelectedRows,
-      ),
-    [columnsConfig, textColor, selectedRows],
-  );
-
-  const table = useReactTable({
-    data: filteredData,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  });
-
-  const totalPages = Math.ceil(table.getRowModel().rows.length / rowsPerPage);
-  const paginatedRows = table
-    .getRowModel()
-    .rows.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
-
-  const maxPageNumbers = 5;
-  const startPage = Math.max(1, currentPage - 2);
-  const endPage = Math.min(totalPages, startPage + maxPageNumbers - 1);
-  const pageNumbers = [];
-  for (let i = startPage; i <= endPage; i++) {
-    pageNumbers.push(i);
-  }
+  };
 
   return (
-    <Card
-      flexDirection="column"
-      w="100%"
-      px="0px"
-      overflowX={{ sm: 'scroll', lg: 'hidden' }}
-    >
-      <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
-        <Flex align="center">
-          <Text
-            color={textColor}
-            fontSize="22px"
-            fontWeight="700"
-            lineHeight="100%"
-            mr="12px"
-          >
-            Apartment Table
-          </Text>
-        </Flex>
-      </Flex>
-      <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
-        <Flex align="center" gap="8px" flexWrap="wrap">
-          <ActionButton
-            leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
-            onClick={handleToggleSelectAll}
-          >
-            {isAllSelected ? 'Deselect All' : 'Select All'}
-          </ActionButton>
-          <ActionButton
-            leftIcon={<FiEdit />}
-            onClick={handleSetStatus}
-          >
-            Set Status
-          </ActionButton>
-        </Flex>
-        <Box w={{ base: '100%', md: '300px' }}>
-          <Input
-            placeholder="Search by apartment number..."
-            onChange={(e) => debouncedSetSearchTerm(e.target.value)}
-            size="md"
-            bg="whiteAlpha.800"
-            borderRadius="8px"
-            _placeholder={{ color: 'gray.500' }}
-          />
-        </Box>
-      </Flex>
-
-      {isVisible && (
-        <>
-          {queryLoading ? (
-            <Flex 
-              justify="center" 
-              align="center" 
-              py="20px" 
-              minH="200px" 
-              flexDirection="column"
-              gap="4"
+    <>
+      <ServerTable
+        title="Apartments"
+        columnsConfig={columnsConfig}
+        tableData={tableData}
+        pageMeta={pageMeta}
+        queryLoading={queryLoading}
+        queryError={detailError || queryError}
+        emptyText="No apartments found."
+        searchLabel="Search apartments"
+        searchPlaceholder="Search by code"
+        onSearch={handleParams}
+        createLabel={canWrite ? 'New Apartment' : undefined}
+        onCreate={openCreate}
+        onFilter={filterModal.onOpen}
+        headerExtra={
+          canExport ? (
+            <ActionButton
+              variant="whiteBrand"
+              onClick={handleExport}
+              isDisabled={isExporting}
             >
-              <Spinner
-                thickness="4px"
-                speed="0.65s"
-                emptyColor="gray.200"
-                color="blue.500"
-                size="xl"
-              />
-              <Text color={textColor} fontSize="md">
-                Loading apartment data...
-              </Text>
-            </Flex>
-          ) : (
-            <>
-              <Table variant="simple" color="gray.500" mb="24px" mt="12px">
-                <Thead>
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <Tr key={headerGroup.id}>
-                      {headerGroup.headers.map((header) => (
-                        <Th
-                          key={header.id}
-                          pe="10px"
-                          borderColor={borderColor}
-                          cursor="pointer"
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          <Flex
-                            justifyContent="space-between"
-                            align="center"
-                            fontSize={{ sm: '10px', lg: '12px' }}
-                            color="gray.400"
-                          >
-                            {flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
-                          </Flex>
-                        </Th>
-                      ))}
-                    </Tr>
-                  ))}
-                </Thead>
-                <Tbody>
-                  {paginatedRows.map((row) => (
-                    <Tr key={row.id}>
-                      {row.getVisibleCells().map((cell) => (
-                        <Td
-                          key={cell.id}
-                          fontSize={{ sm: '14px' }}
-                          minW={{ sm: '150px', md: '200px', lg: 'auto' }}
-                          borderColor="transparent"
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </Td>
-                      ))}
-                    </Tr>
-                  ))}
-                </Tbody>
-              </Table>
-              <Flex justifyContent="center" mt={4} mb={4}>
-                <Button
-                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                  isDisabled={currentPage === 1}
-                  mr={2}
-                  variant="outline"
-                  size="sm"
-                >
-                  Previous
+              Export Excel
+            </ActionButton>
+          ) : undefined
+        }
+        formatCell={cellValue}
+        renderActions={(row) => (
+          <Flex gap="4px" flexWrap="wrap">
+            <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'view')}>
+              View
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                setSelected(row);
+                ownersModal.onOpen();
+              }}
+            >
+              Owners
+            </Button>
+            {canWrite && (
+              <>
+                <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'edit')}>
+                  Edit
                 </Button>
-                {pageNumbers.map((page) => (
-                  <Button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    variant={currentPage === page ? 'solid' : 'outline'}
-                    mx={1}
-                    size="sm"
-                  >
-                    {page}
-                  </Button>
-                ))}
                 <Button
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                  }
-                  isDisabled={currentPage === totalPages}
-                  ml={2}
-                  variant="outline"
-                  size="sm"
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setSelected(row);
+                    setDeleteError(null);
+                    deleteModal.onOpen();
+                  }}
                 >
-                  Next
+                  Delete
                 </Button>
-              </Flex>
-            </>
-          )}
-        </>
-      )}
-
-      <AppartmentModal
-        isOpen={isOpen}
-        onClose={onClose}
-        userData={newUser}
-        mode={mode}
-        onSubmit={handleSubmit}
-        error={error}
+              </>
+            )}
+          </Flex>
+        )}
       />
-      <UserListModal
-        isOpen={isUserListOpen}
-        onClose={() => setUserListOpen(false)}
-        users={userList}
+      <ApartmentModal
+        isOpen={apartmentModal.isOpen}
+        onClose={apartmentModal.onClose}
+        mode={mode}
+        apartmentData={selected || EMPTY_APARTMENT}
+        onSubmit={handleSubmit}
+      />
+      <ApartmentOwnerModal
+        isOpen={ownersModal.isOpen}
+        onClose={ownersModal.onClose}
+        apartment={selected}
+        canWrite={canWrite}
+        onCreate={handleCreateOwner}
+        onUpdate={handleUpdateOwner}
       />
       <ApartmentFilterModal
-        isOpen={isFilterOpen}
-        onClose={onFilterClose}
+        key={String(filterModal.isOpen)}
+        isOpen={filterModal.isOpen}
+        onClose={filterModal.onClose}
         onFilterSuccess={handleFilterSuccess}
+        floorOptions={floorsQuery.data || []}
+        initialValues={{
+          type: currentFilters.type || '',
+          status: currentFilters.status || '',
+          floor: currentFilters.floor || '',
+        }}
       />
-
       <ConfirmModal
-        isOpen={isStatusModalOpen}
-        onClose={onStatusModalClose}
-        title="Setup Apartment Status"
-        confirmLabel="Submit"
-        onConfirm={handleStatusSubmit}
+        isOpen={deleteModal.isOpen}
+        onClose={deleteModal.onClose}
+        title="Delete Apartment"
+        confirmLabel="Delete"
+        onConfirm={handleDelete}
+        isConfirming={isDeleting}
       >
-        <Text mb={4}>
-          You are setting up status for {selectedRows.length} apartment(s).
-        </Text>
-        <Select
-          placeholder="Select status"
-          value={selectedStatus}
-          onChange={(e) => setSelectedStatus(e.target.value)}
-        >
-          <option value="OCCUPIED">OCCUPIED</option>
-          <option value="VACANT">VACANT</option>
-          <option value="RENT">RENT</option>
-        </Select>
+        <Flex direction="column" gap="8px">
+          <Text fontSize="sm">
+            Delete apartment {selected?.code ?? ''}? This cannot be undone for
+            apartments with history.
+          </Text>
+          {deleteError && <FormErrors errors={deleteError} />}
+        </Flex>
       </ConfirmModal>
-    </Card>
+    </>
   );
 }

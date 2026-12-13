@@ -38,7 +38,7 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/theme/`                 | [src/theme/AGENTS.md](src/theme/AGENTS.md)                               | Chakra theme, tokens, component variants                        |
 | `src/views/`                 | [src/views/AGENTS.md](src/views/AGENTS.md)                               | Auth, shared pages, legacy resident screens                     |
 | `src/views/admin/`           | [src/views/admin/AGENTS.md](src/views/admin/AGENTS.md)                   | Board screens index + cross-cutting rules                       |
-| `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and residents (legacy until M2; target also covers ADR 0008 apartment owners, M2-16/M2-17) |
+| `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and ADR 0008 apartment owners (migrated M2; residents/households live in `views/admin/residence/`) |
 | `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4; target obligations/payments per ADR 0009 — see PROGRESS open decision 7) |
 | `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Account-administration screen (ADMIN-only via policy)           |
 | `src/views/admin/utilities/` | [AGENTS.md](src/views/admin/utilities/AGENTS.md)                         | Batch bill creation screens (not routed)                        |

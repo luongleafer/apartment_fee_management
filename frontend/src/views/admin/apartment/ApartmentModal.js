@@ -1,167 +1,229 @@
-import { Flex, Box, useColorModeValue } from '@chakra-ui/react';
-import { useState, useEffect } from 'react';
+import { Flex, useColorModeValue } from '@chakra-ui/react';
+import * as React from 'react';
+import ActionButton from 'components/buttons/ActionButton';
+import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
-import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
-import FormErrors from 'components/errors/FormErrors';
+import { useApartmentFloorsQuery } from 'hooks/admin/useAdminApartments';
+import { formatEnumLabel } from 'utils/formatters';
+import { APARTMENT_TYPE_VALUES } from './ColumnsData';
+import { isFormError } from 'views/admin/residence/ServerTable';
 
-const emptyForm = (mode) => ({
-  ...(mode !== 'view' ? { apartmentNumber: '' } : {}),
-  ...(mode !== 'view' ? { roomNumber: '' } : {}),
-  ...(mode !== 'view' ? { floor: '' } : {}),
-  ...(mode !== 'view' ? { area: '' } : {}),
-  ...(mode !== 'view' ? { type: '' } : {}),
-  ...(mode !== 'view' ? { status: '' } : {}),
-  ...(mode === 'view' ? { residents: '' } : {}),
-});
+const emptyForm = {
+  code: '',
+  floor: '',
+  areaM2: '',
+  type: '',
+};
 
-const AppartmentModal = ({
-  isOpen,
-  onClose,
-  mode,
-  userData,
-  onSubmit,
-  error,
-}) => {
+/**
+ * Create / edit / view apartment against the target schema in residence.md:
+ * {code, floor, areaM2, type: STANDARD|PENTHOUSE}. Status is derived from
+ * the active household (residence.md rule 2) — there is NO status field in
+ * create/edit; view mode shows the server status read-only. Floor options
+ * come from GET /apartments/floors (useApartmentFloorsQuery) when non-empty,
+ * with a numeric input fallback. Errors ({fieldErrors,message} returned by
+ * the parent's onSubmit) keep the modal open and the entered values intact.
+ */
+const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
-  const [formData, setFormData] = useState(emptyForm(mode));
+  const [formData, setFormData] = React.useState(emptyForm);
+  const [fieldErrors, setFieldErrors] = React.useState({});
+  const [summary, setSummary] = React.useState(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const floorsQuery = useApartmentFloorsQuery();
+  const floorOptions = floorsQuery.data || [];
 
-  useEffect(() => {
-    if (mode === 'edit' || mode === 'view') {
-      setFormData(userData);
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setFieldErrors({});
+    setSummary(null);
+    setIsSubmitting(false);
+    if (mode === 'create') {
+      setFormData(emptyForm);
     } else {
-      setFormData(emptyForm(mode));
+      setFormData({
+        code: apartmentData?.code || '',
+        floor: apartmentData?.floor ?? '',
+        areaM2: apartmentData?.areaM2 ?? '',
+        type: apartmentData?.type || '',
+      });
     }
-  }, [mode, userData]);
+  }, [isOpen, mode, apartmentData]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
   };
+
+  const validate = () => {
+    const errors = {};
+    if (!String(formData.code).trim()) errors.code = 'Code is required.';
+    if (String(formData.floor).trim() === '') {
+      errors.floor = 'Floor is required.';
+    } else if (
+      !Number.isInteger(Number(formData.floor)) ||
+      Number(formData.floor) <= 0
+    ) {
+      errors.floor = 'Floor must be a positive integer.';
+    }
+    if (String(formData.areaM2).trim() === '') {
+      errors.areaM2 = 'Area is required.';
+    } else if (Number.isNaN(Number(formData.areaM2)) || Number(formData.areaM2) <= 0) {
+      errors.areaM2 = 'Area must be greater than 0.';
+    }
+    if (!formData.type) errors.type = 'Type is required.';
+    return errors;
+  };
+
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const result = await onSubmit({
+        code: String(formData.code).trim(),
+        floor: Number(formData.floor),
+        areaM2: Number(formData.areaM2),
+        type: formData.type,
+      });
+      if (isFormError(result)) {
+        setFieldErrors(result.fieldErrors || {});
+        setSummary(result.message || null);
+      } else {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const readOnly = mode === 'view';
+  const title =
+    mode === 'create'
+      ? 'Create Apartment'
+      : mode === 'edit'
+        ? 'Edit Apartment'
+        : 'Apartment Details';
+  const floorValue = String(formData.floor ?? '');
 
   return (
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title={
-        mode === 'create'
-          ? 'Create Apartment'
-          : mode === 'edit'
-            ? 'Edit Apartment'
-            : 'Apartment Details'
-      }
+      title={title}
+      size="3xl"
+      formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
-          {mode !== 'view' && (
-            <ActionButton onClick={() => onSubmit(formData)}>Save</ActionButton>
+          {!readOnly && (
+            <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
+              Save
+            </ActionButton>
           )}
-          <ActionButton variant="whiteBrand" onClick={onClose}>
+          <ActionButton type="button" variant="whiteBrand" onClick={onClose} ml={3}>
             Close
           </ActionButton>
         </>
       }
     >
-      <Flex direction="row" w="100%" gap="20px">
-        <Box flex="1">
-          {mode !== 'view' && (
-            <>
-              <FormInput
-                label="Apartment Number"
-                labelColor={textColor}
-                showRequired
-                type="text"
-                name="apartmentNumber"
-                value={formData.apartmentNumber}
-                onChange={handleChange}
-                isReadOnly={mode === 'edit'}
-              />
-              <FormInput
-                label="Room Number"
-                labelColor={textColor}
-                showRequired
-                name="roomNumber"
-                value={formData.roomNumber}
-                onChange={handleChange}
-              />
-            </>
-          )}
-
-          {mode !== 'view' ? (
-            <FormSelect
-              label="Type"
-              labelColor={textColor}
-              showRequired
-              name="type"
-              value={formData.type}
-              onChange={handleChange}
-              placeholder="Select type"
-            >
-              <option value="PENHOUSE">PENHOUSE</option>
-              <option value="STANDARD">STANDARD</option>
-              <option value="KIOT">KIOT</option>
-            </FormSelect>
-          ) : (
-            <FormInput
-              label="Type"
-              labelColor={textColor}
-              name="type"
-              value={formData.type}
-              isReadOnly={true}
-            />
-          )}
-        </Box>
-
-        <Box flex="1">
-          <FormInput
+      <Flex direction="column" gap="4px">
+        {summary && <FormErrors errors={summary} />}
+        <FormInput
+          label="Code"
+          labelColor={textColor}
+          showRequired={!readOnly}
+          name="code"
+          value={formData.code}
+          onChange={handleChange}
+          isReadOnly={readOnly}
+          errorText={fieldErrors.code}
+        />
+        {!readOnly && floorOptions.length > 0 ? (
+          <FormSelect
             label="Floor"
             labelColor={textColor}
             showRequired
             name="floor"
+            value={floorValue}
+            onChange={handleChange}
+            placeholder="Select floor"
+            errorText={fieldErrors.floor}
+          >
+            {floorOptions.map((floor) => (
+              <option key={floor} value={String(floor)}>
+                {floor}
+              </option>
+            ))}
+          </FormSelect>
+        ) : (
+          <FormInput
+            label="Floor"
+            labelColor={textColor}
+            showRequired={!readOnly}
+            type="number"
+            name="floor"
             value={formData.floor}
             onChange={handleChange}
-            isReadOnly={mode === 'view'}
+            isReadOnly={readOnly}
+            errorText={fieldErrors.floor}
           />
-
-          <FormInput
-            label="Area (m²)"
+        )}
+        <FormInput
+          label="Area (m²)"
+          labelColor={textColor}
+          showRequired={!readOnly}
+          type="number"
+          name="areaM2"
+          value={formData.areaM2}
+          onChange={handleChange}
+          isReadOnly={readOnly}
+          errorText={fieldErrors.areaM2}
+        />
+        {!readOnly ? (
+          <FormSelect
+            label="Type"
             labelColor={textColor}
             showRequired
-            name="area"
-            value={formData.area}
+            name="type"
+            value={formData.type}
             onChange={handleChange}
-            isReadOnly={mode === 'view'}
+            placeholder="Select type"
+            errorText={fieldErrors.type}
+          >
+            {APARTMENT_TYPE_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {formatEnumLabel(value)}
+              </option>
+            ))}
+          </FormSelect>
+        ) : (
+          <FormInput
+            label="Type"
+            labelColor={textColor}
+            name="type"
+            value={formatEnumLabel(formData.type)}
+            isReadOnly
           />
-
-          {mode !== 'view' ? (
-            <FormSelect
-              label="Status"
-              labelColor={textColor}
-              showRequired
-              name="status"
-              value={formData.status}
-              onChange={handleChange}
-              placeholder="Select status"
-            >
-              <option value="OCCUPIED">OCCUPIED</option>
-              <option value="RENT">RENT</option>
-              <option value="VACANT">VACANT</option>
-            </FormSelect>
-          ) : (
-            <FormInput
-              label="Status"
-              labelColor={textColor}
-              name="status"
-              value={formData.status}
-              isReadOnly={true}
-            />
-          )}
-
-          <FormErrors errors={error} />
-        </Box>
+        )}
+        {readOnly && (
+          <FormInput
+            label="Status"
+            labelColor={textColor}
+            name="status"
+            value={formatEnumLabel(apartmentData?.status)}
+            isReadOnly
+          />
+        )}
       </Flex>
     </BaseModal>
   );
 };
 
-export default AppartmentModal;
+export default ApartmentModal;

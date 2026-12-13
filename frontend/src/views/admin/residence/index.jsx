@@ -60,6 +60,7 @@ export default function Settings() {
   const { data: me } = useMeQuery();
   const currentUser = me || getStoredUser();
   const canWrite = can(currentUser?.role, ACTIONS.RESIDENCE_WRITE);
+  const canExport = can(currentUser?.role, ACTIONS.RESIDENCE_EXPORT);
 
   const mergeParams = (setter) => (partial) =>
     setter((prev) => ({ ...prev, ...partial }));
@@ -105,6 +106,7 @@ export default function Settings() {
                 queryLoading={residents.isLoading}
                 queryError={residents.error}
                 canWrite={canWrite}
+                canExport={canExport}
                 householdOptions={households.data?.content || []}
                 currentFilters={residentParams}
                 onParamsChange={mergeParams(setResidentParams)}
