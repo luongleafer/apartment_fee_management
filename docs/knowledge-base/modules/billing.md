@@ -10,7 +10,7 @@
 - Dữ liệu in phiếu thu và thông báo thu tiền theo hộ.
 - (v2) Nhập hóa đơn điện, nước, internet.
 
-Phụ thuộc: `residence` (qua `HouseholdQueryService`), `fee` (loại phí, đợt thu, calculator).
+Phụ thuộc: `apartment` (qua `ApartmentQueryService`), `fee` (loại phí, đợt thu, calculator), `identity` (lấy thông tin người nhập khoản nộp)
 
 ## Dữ liệu
 
@@ -80,7 +80,7 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 ## Quy tắc nghiệp vụ
 
 1. Phát hành chạy trong **một transaction**: lỗi giữa chừng thì không sinh công nợ nào.
-2. Một đợt chỉ phát hành một lần (`409 PERIOD_ALREADY_PUBLISHED`).
+2. Một đợt chỉ phát hành một lần (`409 PERIOD_PUBLISHED`).
 3. Phát sinh công nợ dựa trên loại phí:
 
 
@@ -134,7 +134,7 @@ Trường hợp lỗi:
 | Lỗi                                | HTTP Status | `code`             | `message`                                               |
 | ---------------------------------- | ----------- | ------------------ | ------------------------------------------------------- |
 | Đợt thu không tồn tại              | `404`       | `NOT_FOUND`        | `Không tìm thấy đợt thu với mã {id}`                    |
-| Đợt thu không ở trạng thái `DRAFT` | `409`       | `NOT_DRAFT_PERIOD` | `Không thể phát hành đợt thu đã phát hành hoặc đã đóng` |
+| Đợt thu không ở trạng thái `DRAFT` | `409`       | `PERIOD_PUBLISHED` | `Không thể phát hành đợt thu đã phát hành hoặc đã đóng` |
 | Phát hành đợt thu sau hạn nộp phí  | `422`       | `CANNOT_PUBLISH`   | `Không thể phát hành đợt thu sau hạn nộp phí`           |
 
 
@@ -148,7 +148,7 @@ Trường hợp lỗi:
 | --------------------------- | ----------- | -------------------- | --------------------------------------- |
 | Đợt thu không tồn tại       | `404`       | `NOT_FOUND`          | `Không tìm thấy đợt thu với mã {id}`    |
 | Đợt thu chưa được phát hành | `409`       | `UNPUBLISHED_PERIOD` | `Không thể đóng đợt thu chưa phát hành` |
-| Đợt thu đã đóng             | `409`       | `CLOSED_PERIOD`      | `Đợt thu đã được đóng`                  |
+| Đợt thu đã đóng             | `409`       | `PERIOD_CLOSED`      | `Đợt thu đã được đóng`                  |
 
 
 ### `POST /periods/{id}/utility-bills`
