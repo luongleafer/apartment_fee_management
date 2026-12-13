@@ -65,42 +65,46 @@ export default function HeaderLinks(props) {
   return (
     <Flex
       w={{ sm: '100%', md: 'auto' }}
-      alignItems='center'
-      flexDirection='row'
+      alignItems="center"
+      flexDirection="row"
       bg={menuBg}
       flexWrap={secondary ? { base: 'wrap', md: 'nowrap' } : 'unset'}
-      p='10px'
-      borderRadius='30px'
-      boxShadow={shadow}>
+      p="10px"
+      borderRadius="30px"
+      boxShadow={shadow}
+    >
       <SidebarResponsive routes={authorizedRoutes} />
       <Menu>
-        <MenuButton p='0px'>
+        <MenuButton p="0px">
           <Icon
-            mt='4px'
-            me='10px'
+            ml="8px"
+            mt="4px"
+            me="10px"
             as={FiUser}
             color={navbarIcon}
-            w='20px'
-            h='20px'
+            w="20px"
+            h="20px"
           />
         </MenuButton>
         <MenuList
           boxShadow={shadow}
-          p='10px'
-          mt='10px'
-          borderRadius='20px'
+          p="10px"
+          mt="10px"
+          borderRadius="20px"
           bg={menuBg}
-          border='none'
-          minW='180px'>
+          border="none"
+          minW="180px"
+        >
           <MenuItem
             _hover={{ bg: 'none' }}
             _focus={{ bg: 'none' }}
-            color='red.400'
-            borderRadius='8px'
-            px='14px'
-            onClick={handleLogout}>
-            <Icon as={FiLogOut} me='8px' />
-            <Text fontSize='sm' color={textColor}>
+            color="red.400"
+            borderRadius="8px"
+            px="14px"
+            onClick={handleLogout}
+          >
+            <Icon as={FiLogOut} me="8px" />
+            <Text fontSize="sm" color={textColor}>
               Đăng xuất
             </Text>
           </MenuItem>
