@@ -133,7 +133,7 @@ Trường hợp lỗi:
 
 | Lỗi                                | HTTP Status | `code`             | `message`                                               |
 | ---------------------------------- | ----------- | ------------------ | ------------------------------------------------------- |
-| Đợt thu không tồn tại              | `404`       | `NOT_FOUND`        | `Không tìm thấy đợt thu với mã {id}`                    |
+| Đợt thu không tồn tại              | `404`       | `NOT_FOUND`        | `Không tìm thấy đợt thu phí với mã {id}`                |
 | Đợt thu không ở trạng thái `DRAFT` | `409`       | `PERIOD_PUBLISHED` | `Không thể phát hành đợt thu đã phát hành hoặc đã đóng` |
 | Phát hành đợt thu sau hạn nộp phí  | `422`       | `CANNOT_PUBLISH`   | `Không thể phát hành đợt thu sau hạn nộp phí`           |
 
@@ -146,7 +146,7 @@ Trường hợp lỗi:
 
 | Lỗi                         | HTTP Status | `code`               | `message`                               |
 | --------------------------- | ----------- | -------------------- | --------------------------------------- |
-| Đợt thu không tồn tại       | `404`       | `NOT_FOUND`          | `Không tìm thấy đợt thu với mã {id}`    |
+| Đợt thu không tồn tại       | `404`       | `NOT_FOUND`          | `Không tìm thấy đợt thu phí với mã {id}`|
 | Đợt thu chưa được phát hành | `409`       | `UNPUBLISHED_PERIOD` | `Không thể đóng đợt thu chưa phát hành` |
 | Đợt thu đã đóng             | `409`       | `PERIOD_CLOSED`      | `Đợt thu đã được đóng`                  |
 
@@ -306,7 +306,7 @@ Trường hợp lỗi:
 
 | Lỗi                     | HTTP Status | `code`      | `message`                  |
 | ----------------------- | ----------- | ----------- | -------------------------- |
-| Khoản nộp không tồn tại | `404`       | `NOT FOUND` | `Không tìm thấy khoản nộp` |
+| Khoản nộp không tồn tại | `404`       | `NOT_FOUND` | `Không tìm thấy khoản nộp` |
 ### `PATCH /payments/{id}/cancel`
 
 Hủy khoản nộp.
@@ -325,5 +325,5 @@ Trường hợp lỗi:
 
 | Lỗi                                                       | HTTP Status | `code`          | `message`                                       |
 | --------------------------------------------------------- | ----------- | --------------- | ----------------------------------------------- |
-| Khoản nộp không tồn tại                                   | `404`       | `NOT FOUND`     | `Không tìm thấy khoản nộp`                      |
+| Khoản nộp không tồn tại                                   | `404`       | `NOT_FOUND`     | `Không tìm thấy khoản nộp`                      |
 | Khoản nộp nằm trong đợt thu đã kết thúc nên không thể hủy | `422`       | `PERIOD_CLOSED` | `Không thể hủy khoản nộp trong đợt thu đã chốt` |

@@ -72,7 +72,15 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   └── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
 ├── residence/
 │   └── api/                      # HouseholdQueryService + BillingHouseholdDTO (chỉ interface, chưa có code)
-├── fee/                          # (chưa có)
+├── fee/                          # loại phí, đợt thu, bộ tính phí
+│   ├── controller/               # FeeTypeController (/api/fee-types), CollectionPeriodController (/api/periods)
+│   ├── service/                  # FeeTypeService, CollectionPeriodService, FeeModuleApiService (cài đặt api/)
+│   ├── calculator/               # FeeCalculatorServiceImpl + một FeeCalculator cho mỗi CalcMethod
+│   ├── repository/               # FeeTypeRepository, CollectionPeriodRepository, PeriodFeeRepository
+│   ├── entity/                   # FeeType, CollectionPeriod, PeriodFee, PeriodFeeId
+│   ├── dto/                      # request/response của /api/fee-types, /api/periods
+│   └── api/                      # FeeCalculator(Service), FeeQueryService, PeriodLifecycleService,
+│                                 # FeeTypeInfo, PeriodInfo, PeriodFeeInfo, CalcMethod, PeriodStatus, PeriodType
 ├── billing/                      # (chưa có)
 └── reporting/                    # (chưa có)
 ```
@@ -101,7 +109,8 @@ backend/bluemoon/src/test/resources/application-test.properties   # H2, secret g
 ```
 
 Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạo migration cùng lúc không trùng
-số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261212_1__add_password_changed_at.sql`.
+số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261211_1__create_fee_tables.sql`,
+`V20261212_1__add_password_changed_at.sql`, `V20261212_2__add_collection_period_payment_due_date_check.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 
@@ -116,6 +125,9 @@ flowchart LR
     identity --> common_sec["common.security"]
     identity --> common_val["common.validation"]
     residence_api["residence.api"]
+    fee --> common_ex
+    fee --> common_web["common.web"]
+    fee --> fee_api["fee.api"]
 ```
 
 | Package | Được dùng bởi | Ghi chú |
@@ -124,6 +136,7 @@ flowchart LR
 | `identity.security` | `config.SecurityConfig` | `SecurityConfig` tự `new` hai filter (không khai báo bean) |
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
 | `residence.api` | sau này: `billing` | Hiện chỉ có interface, chưa ai gọi |
+| `fee.api` | `fee` (cài đặt), sau này: `billing`, `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
 
 Cách module lấy "ai đang đăng nhập": gọi `SecurityUtils.currentUserId()` (ở `common`), không import gì
 từ `identity`. `fee`, `billing`, `residence` cần lưu người thao tác thì lưu `Long` id này.
@@ -280,7 +293,6 @@ sequenceDiagram
 | `calcMethod`         | Công thức                                   | Ví dụ                    |
 | -------------------- | ------------------------------------------- | ------------------------ |
 | `PER_M2`             | diện tích × đơn giá                         | Phí dịch vụ, phí quản lý |
-| `FIXED` (không dùng) | số tiền cố định mỗi hộ                      | Dự phòng                 |
 | `VOLUNTARY`          | không sinh công nợ; chỉ ghi nhận số đã đóng | Quỹ vì người nghèo       |
 | `PER_VEHICLE` (v2)   | số xe × đơn giá theo loại xe                | Gửi xe                   |
 | `IMPORTED` (v2)      | lấy số tiền từ file nhà cung cấp            | Điện, nước, internet     |
