@@ -24,9 +24,9 @@
 Bảng: `apartment`, `apartment_owner`, `household`, `resident`, `residence_change`,
 `temp_residence`, `temp_absence`, `vehicle` (v2). Sơ đồ tổng: [03-erd.md](../03-erd.md).
 
-Chú thích cột **Mới/Đổi**: **Mới** là cột hoặc bảng thêm ngày 2026-12-11, **Đổi** là cột đổi
-enum hoặc ý nghĩa, **generated** là cột ảo MySQL tự tính (`GENERATED ALWAYS AS (...)`),
-không ghi tay và **không map** trong entity JPA.
+Chú thích cột **Mới/Đổi**: **Mới** là cột hoặc bảng thêm ngày 2026-12-11 (cột thêm sau ghi kèm
+ngày), **Đổi** là cột đổi enum hoặc ý nghĩa, **generated** là cột ảo MySQL tự tính
+(`GENERATED ALWAYS AS (...)`), không ghi tay và **không map** trong entity JPA.
 
 ```mermaid
 erDiagram
@@ -108,7 +108,7 @@ căn đó, có thể sở hữu nhiều căn, một căn có thể đồng sở 
 | `from_date` | DATE | NOT NULL | Mới | Ngày bắt đầu sở hữu |
 | `to_date` | DATE | NULL, `>= from_date` | Mới | `NULL` = đang sở hữu. Chỉ ghi khi đã kết thúc (bán, sang tên) |
 | `primary_owner_apartment_id` | BIGINT | generated, UNIQUE | Mới | `apartment_id` nếu `is_primary` và `to_date IS NULL`, ngược lại `NULL` |
-| `version` | BIGINT | NOT NULL, DEFAULT 0 | Mới | Optimistic lock (`@Version`), Hibernate tự tăng mỗi lần cập nhật để chặn lost update trên dòng chủ sở hữu |
+| `version` | BIGINT | NOT NULL, DEFAULT 0 | Mới (2026-12-13) | Optimistic lock (`@Version`), Hibernate tự tăng mỗi lần cập nhật để chặn lost update trên dòng chủ sở hữu |
 
 ### `household`
 
@@ -349,7 +349,7 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | Thêm chủ sở hữu có `isPrimary = true` | Hạ đại diện hiện tại, `flush`, rồi mới lưu người mới (MySQL kiểm tra `UNIQUE` sau từng câu lệnh) |
 | Sửa chủ sở hữu (`PUT /apartment-owners/{id}`) | Gửi đủ `fullName`, `idNumber`, `phone`, `isPrimary`, `fromDate`, `toDate` (sửa được `fromDate` nhập nhầm). Chỉ sửa được dòng đang hiệu lực (`to_date IS NULL`). Chỉ khi `!owner.isPrimary() && request.isPrimary()` mới hạ đại diện cũ, `flush`, rồi nâng; sửa thông tin của chính đại diện thì không hạ ai. Đại diện hiện tại không được tự hạ (`isPrimary = false`) hay kết thúc (`toDate` khác `null`): phải nâng người khác trước |
 | Thứ tự kiểm tra `PUT /apartment-owners/{id}` | `404` → `OWNER_ENDED` → `INVALID_DATE_RANGE` → `INVALID_PRIMARY_OWNER`; khi đại diện gửi cả `isPrimary = false` lẫn `toDate` thì nhận thông điệp của nhánh `toDate` |
-| Khóa lạc quan `apartment_owner` | Cột `version` (`BIGINT NOT NULL DEFAULT 0`) + `@Version` trên `ApartmentOwner`: Hibernate ghi `UPDATE ... WHERE id = ? AND version = ?`; request đến sau với dữ liệu cũ nhận `409 CONFLICT` (`Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại`). Chặn lost update khiến căn mất đại diện (T2 đọc đồng sở hữu B với `is_primary = false` rồi chỉ sửa SĐT; cùng lúc T1 nâng B làm đại diện và hạ A; T2 ghi đè lại `is_primary = false` — `UNIQUE` chỉ chặn "nhiều hơn 1", không chặn "0"). Phạm vi: chỉ bảng `apartment_owner`; `@Version` chỉ chặn ghi đè **trong khoảng đọc–ghi của một request** (hai request chạy đồng thời). Với form cũ trên giao diện (client không gửi `version`), luật `422` chỉ chặn trường hợp làm căn mất đại diện; các trường thông tin (`fullName`, `idNumber`, `phone`, `fromDate`) theo nguyên tắc **ghi sau thắng**; một form cũ của A còn `isPrimary = true` sau khi B đã được nâng, nếu gửi lại sẽ nâng A lại và hạ B (căn vẫn đúng một đại diện, nhưng thay đổi của người trước bị hoàn tác). `DELETE /apartments/{id}` gặp xung đột tương tự trên dòng chủ sở hữu đang xóa cũng trả cùng `409` này |
+| Khóa lạc quan `apartment_owner` | Cột `version` (`BIGINT NOT NULL DEFAULT 0`) + `@Version` trên `ApartmentOwner`: Hibernate ghi `UPDATE ... WHERE id = ? AND version = ?`; transaction ghi sau (trong hai request chạy đồng thời) nhận `409 CONFLICT` (`Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại`). Chặn lost update khiến căn mất đại diện (T2 đọc đồng sở hữu B với `is_primary = false` rồi chỉ sửa SĐT; cùng lúc T1 nâng B làm đại diện và hạ A; T2 ghi đè lại `is_primary = false` — `UNIQUE` chỉ chặn "nhiều hơn 1", không chặn "0"). Phạm vi: chỉ bảng `apartment_owner`; `@Version` chỉ chặn ghi đè **trong khoảng đọc–ghi của một request** (hai request chạy đồng thời). Với form cũ trên giao diện (client không gửi `version`), các luật `422` chặn được trường hợp làm căn mất đại diện (`INVALID_PRIMARY_OWNER`) và sửa dòng đã kết thúc (`OWNER_ENDED`); phần còn lại gồm các trường thông tin (`fullName`, `idNumber`, `phone`, `fromDate`) theo nguyên tắc **ghi sau thắng**, và một form cũ của A còn `isPrimary = true` sau khi B đã được nâng, nếu gửi lại sẽ nâng A lại và hạ B (căn vẫn đúng một đại diện, nhưng thay đổi của người trước bị hoàn tác). `DELETE /apartments/{id}` gặp xung đột tương tự trên dòng chủ sở hữu đang xóa cũng trả cùng `409` này |
 | Sang tên | `POST` chủ mới với `isPrimary = true`, rồi `PUT` từng chủ cũ với `toDate` |
 | `GET /apartments` | Query: `keyword` (chuỗi con của `code`, không phân biệt hoa thường; `%`, `_`, `\` hiểu theo nghĩa đen), `floor`, `status`, `type`, `page`, `size`, `sort`. `keyword` được trim, rỗng thì bỏ lọc; escape theo thứ tự `\` → `%` → `_`. `sort` client gửi chỉ nhận `code`, `floor`, `areaM2` (kiểm tra **trước** khi thêm mặc định); không gửi → `code,asc`; sau đó luôn nối `id,asc` làm khóa phụ; trường khác → `400 VALIDATION_ERROR`. Chỉ `code` chấp nhận `ignorecase`; gửi `ignorecase` cho `floor` hoặc `areaM2` → `400 VALIDATION_ERROR` |
 | `GET /apartments/{id}/owners` | `?current=true`: chỉ dòng `to_date IS NULL`; mặc định trả cả lịch sử. Sắp `fromDate` giảm dần, rồi `id` giảm dần |
@@ -441,5 +441,6 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
   (chuyển từ tạm trú sang thường trú) — [ADR 0007](../decisions/0007-residence-state-and-history.md).
 - Đưa `version` vào contract `PUT /apartment-owners/{id}` (`OwnerResponse` trả `version`, request
   bắt buộc gửi lại, lệch → `409`) để chặn ghi đè từ form cũ: tạm hoãn, chốt sau (2026-12-13). Phía
-  FE (`frontend/src/services/residenceApi.js` `apartmentOwnerBody`, `ApartmentOwnerModal.js`) sẽ
-  phải gửi thêm `version` nếu chốt.
+  FE (`frontend/src/services/residenceApi.js` — `apartmentOwnerBody` — và `ApartmentOwnerModal.js`,
+  hiện nằm trên nhánh `feature/fe-residence-management`, chưa merge) sẽ phải gửi thêm `version` nếu
+  chốt.
