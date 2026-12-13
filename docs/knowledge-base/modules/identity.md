@@ -79,6 +79,13 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
 10. Một đường ghi duy nhất cho mật khẩu: mọi thao tác đổi/đặt lại mật khẩu (`PUT /me/password` và sau này là
     `POST /admin/users/{id}/reset-password`) đều phải đi qua `UserAccount#changePassword(newHash, changedAt)` để
     cập nhật đồng thời `password_hash` và `password_changed_at`.
+11. Mật khẩu tạm do ADMIN nhập hoặc server sinh ([ADR 0010](../decisions/0010-temporary-password-entered-or-generated.md)): `temporaryPassword` ở
+    `POST /admin/users` và `POST /admin/users/{id}/reset-password` là tùy chọn. Có giá trị thì dùng giá trị đó (phải
+    thỏa quy tắc 2). Bỏ trống, chỉ có khoảng trắng hoặc không gửi thì server sinh 12 ký tự bằng `SecureRandom`, gồm chữ
+    hoa, chữ thường, chữ số, bỏ các ký tự dễ nhầm `0`, `O`, `o`, `1`, `I`, `l`; luôn có ít nhất một chữ hoa, một chữ
+    thường, một chữ số. Response luôn có `temporaryPassword`: chuỗi vừa sinh, hoặc `null` nếu ADMIN tự nhập. Chuỗi sinh
+    ra chỉ trả về **một lần**; server chỉ lưu bản băm, không ghi log, không có endpoint xem lại. FE mặc định chọn
+    "Tạo mật khẩu ngẫu nhiên". Không áp dụng cho tài khoản `admin` khởi tạo (quy tắc 8).
 
 ## API
 
@@ -201,11 +208,35 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
   "email": "a@example.com",
   "phone": "0912345678",
   "role": "ACCOUNTANT",
-  "temporaryPassword": "••••••••"
+  "temporaryPassword": null
 }
 ```
 
-`201` + tài khoản vừa tạo. Lỗi: `409 CONFLICT` (trùng username/email), `400 VALIDATION_ERROR`.
+`temporaryPassword` tùy chọn (quy tắc 11): `null`, không gửi hoặc bỏ trống thì server tự sinh; có giá trị thì phải
+thỏa quy tắc mật khẩu.
+
+Response `201`: tài khoản vừa tạo (cùng dạng phần tử của `GET /admin/users`) kèm `temporaryPassword`
+(chuỗi vừa sinh, hoặc `null` nếu ADMIN tự nhập):
+
+```json
+{
+  "id": 3,
+  "username": "ketoan01",
+  "fullName": "Nguyễn Văn A",
+  "email": "a@example.com",
+  "phone": "0912345678",
+  "role": "ACCOUNTANT",
+  "status": "ACTIVE",
+  "lastLoginAt": null,
+  "createdAt": "2026-12-12T09:00:00",
+  "temporaryPassword": "Xk7mPq2RtW9a"
+}
+```
+
+`temporaryPassword` chỉ có ở response này; `GET /admin/users` và `GET /admin/users/{id}` không bao
+giờ trả nó. Khi có giá trị, FE hiển thị cho ADMIN sao chép ngay và báo rõ là không xem lại được.
+
+Lỗi: `409 CONFLICT` (trùng username/email), `400 VALIDATION_ERROR`.
 
 ### `PUT /admin/users/{id}/role` · `PUT /admin/users/{id}/status`
 
@@ -221,11 +252,20 @@ Response: trang (xem quy ước phân trang) gồm các phần tử:
 
 ### `POST /admin/users/{id}/reset-password`
 
+Body tùy chọn, quy tắc như `POST /admin/users` (quy tắc 11). Không gửi body, gửi `{}` hoặc
+`{ "temporaryPassword": null }` thì server sinh. ADMIN tự nhập:
+
 ```json
 { "temporaryPassword": "••••••••" }
 ```
 
-`204`. Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi toàn bộ token cũ của tài khoản đó.
+Response `200` (cả hai trường hợp):
+
+```json
+{ "temporaryPassword": "Hn4vBz8KqTe3" }
+```
+
+`temporaryPassword` là chuỗi vừa sinh, hoặc `null` nếu ADMIN tự nhập. Đặt `mustChangePassword = true`, cập nhật `password_changed_at` (qua `UserAccount#changePassword`) để thu hồi toàn bộ token cũ của tài khoản đó. Chuỗi sinh ra chỉ trả về một lần, như ở `POST /admin/users`.
 
 ## Luồng đăng nhập
 
