@@ -87,8 +87,8 @@ class FeeModuleApiServiceTest {
 
         // Cannot close a DRAFT period
         ConflictException closeDraft = assertThrows(ConflictException.class,
-                () -> periodLifecycleService.closePeriod(periodId));
-        assertEquals("PERIOD_NOT_OPEN", closeDraft.getCode());
+                                                    () -> periodLifecycleService.closePeriod(periodId));
+        assertEquals("UNPUBLISHED_PERIOD", closeDraft.getCode());
 
         // DRAFT -> OPEN
         PeriodInfo opened = periodLifecycleService.openPeriod(periodId);
@@ -96,8 +96,8 @@ class FeeModuleApiServiceTest {
 
         // Cannot open twice
         ConflictException reopen = assertThrows(ConflictException.class,
-                () -> periodLifecycleService.openPeriod(periodId));
-        assertEquals("PERIOD_ALREADY_PUBLISHED", reopen.getCode());
+                                                () -> periodLifecycleService.openPeriod(periodId));
+        assertEquals("PERIOD_PUBLISHED", reopen.getCode());
 
         // OPEN -> CLOSED
         PeriodInfo closed = periodLifecycleService.closePeriod(periodId);
@@ -105,11 +105,11 @@ class FeeModuleApiServiceTest {
 
         // Cannot open or close a CLOSED period
         ConflictException openClosed = assertThrows(ConflictException.class,
-                () -> periodLifecycleService.openPeriod(periodId));
-        assertEquals("PERIOD_CLOSED", openClosed.getCode());
+                                                    () -> periodLifecycleService.openPeriod(periodId));
+        assertEquals("PERIOD_PUBLISHED", openClosed.getCode());
 
         ConflictException reclose = assertThrows(ConflictException.class,
-                () -> periodLifecycleService.closePeriod(periodId));
+                                                 () -> periodLifecycleService.closePeriod(periodId));
         assertEquals("PERIOD_CLOSED", reclose.getCode());
 
         assertThrows(NotFoundException.class, () -> feeQueryService.getPeriod(99999L));

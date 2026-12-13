@@ -310,7 +310,7 @@ public class CollectionPeriodService {
         );
     }
 
-    private static NotFoundException periodNotFound(Long id) {
+    static NotFoundException periodNotFound(Long id) {
         return new NotFoundException("Không tìm thấy đợt thu phí với mã " + id.toString());
     }
 

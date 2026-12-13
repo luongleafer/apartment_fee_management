@@ -45,7 +45,7 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
     @Transactional(readOnly = true)
     public FeeTypeInfo getFeeType(Long feeTypeId) {
         FeeType feeType = feeTypeRepository.findById(feeTypeId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy loại phí"));
+                .orElseThrow(() -> FeeTypeService.feeTypeNotFound(feeTypeId));
         return new FeeTypeInfo(
                 feeType.getId(),
                 feeType.getName(),
@@ -59,7 +59,7 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
     @Transactional(readOnly = true)
     public PeriodInfo getPeriod(Long periodId) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu"));
+                .orElseThrow(() -> CollectionPeriodService.periodNotFound(periodId));
         return toPeriodInfo(period);
     }
 
@@ -67,7 +67,7 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
     @Transactional(readOnly = true)
     public List<PeriodFeeInfo> getPeriodFees(Long periodId) {
         if (!collectionPeriodRepository.existsById(periodId)) {
-            throw new NotFoundException("Không tìm thấy đợt thu");
+            throw CollectionPeriodService.periodNotFound(periodId);
         }
         return periodFeeRepository.findAllByPeriodIdWithFeeType(periodId).stream()
                 .map(FeeModuleApiService::toPeriodFeeInfo)
@@ -84,12 +84,9 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
     @Transactional
     public PeriodInfo openPeriod(Long periodId) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu"));
-        if (period.getStatus() == PeriodStatus.OPEN) {
-            throw new ConflictException("PERIOD_ALREADY_PUBLISHED", "Đợt thu đã được phát hành");
-        }
-        if (period.getStatus() == PeriodStatus.CLOSED) {
-            throw new ConflictException("PERIOD_CLOSED", "Đợt thu đã đóng");
+                .orElseThrow(() -> CollectionPeriodService.periodNotFound(periodId));
+        if (period.getStatus() != PeriodStatus.DRAFT) {
+            throw new ConflictException("PERIOD_PUBLISHED", "Không thể phát hành đợt thu đã phát hành hoặc đã đóng");
         }
         period.setStatus(PeriodStatus.OPEN);
         return toPeriodInfo(collectionPeriodRepository.save(period));
@@ -99,14 +96,12 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
     @Transactional
     public PeriodInfo closePeriod(Long periodId) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu"));
-        if (period.getStatus() == PeriodStatus.DRAFT) {
-            throw new ConflictException("PERIOD_NOT_OPEN", "Đợt thu chưa được phát hành");
+                .orElseThrow(() -> CollectionPeriodService.periodNotFound(periodId));
+        switch (period.getStatus()) {
+            case DRAFT -> throw new ConflictException("UNPUBLISHED_PERIOD", "Không thể đóng đợt thu chưa phát hành");
+            case OPEN -> period.setStatus(PeriodStatus.CLOSED);
+            case CLOSED -> throw new ConflictException("PERIOD_CLOSED", "Đợt thu đã được đóng");
         }
-        if (period.getStatus() == PeriodStatus.CLOSED) {
-            throw new ConflictException("PERIOD_CLOSED", "Đợt thu đã đóng");
-        }
-        period.setStatus(PeriodStatus.CLOSED);
         return toPeriodInfo(collectionPeriodRepository.save(period));
     }
 
