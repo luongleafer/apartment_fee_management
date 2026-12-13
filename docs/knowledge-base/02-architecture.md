@@ -64,12 +64,13 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   └── export/                   # ExcelExportUtil (POI)
 ├── identity/                     # tài khoản, đăng nhập, JWT
 │   ├── controller/               # AuthController (/api/auth/login), MeController (/api/me)
-│   ├── service/                  # AuthService, AccountService, AdminBootstrap
+│   ├── service/                  # AuthService, AccountService, AdminBootstrap, AccountQueryServiceImpl
 │   ├── security/                 # JwtService, JwtProperties, IssuedToken, TokenClaims,
 │   │                             # JwtAuthenticationFilter, MustChangePasswordFilter, RequestPaths
 │   ├── repository/               # UserAccountRepository
 │   ├── entity/                   # UserAccount, Role, AccountStatus
-│   └── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
+│   ├── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
+│   └── api/                      # AccountQueryService + AccountSummaryDTO (cho module khác tra tên tài khoản)
 ├── residence/
 │   └── api/                      # HouseholdQueryService + BillingHouseholdDTO (chỉ interface, chưa có code)
 ├── fee/                          # (chưa có)
@@ -115,6 +116,7 @@ flowchart LR
     identity --> common_ex
     identity --> common_sec["common.security"]
     identity --> common_val["common.validation"]
+    identity --> id_api["identity.api"]
     residence_api["residence.api"]
 ```
 
@@ -123,6 +125,7 @@ flowchart LR
 | `common.*` | mọi module, `config` | `common` **không** import module nào. Vì vậy `CurrentUser.role` là `String`, không phải enum `Role` của identity |
 | `identity.security` | `config.SecurityConfig` | `SecurityConfig` tự `new` hai filter (không khai báo bean) |
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
+| `identity.api` | `identity` (implementation); sau này: `billing`, có thể cả `residence` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
 | `residence.api` | sau này: `billing` | Hiện chỉ có interface, chưa ai gọi |
 
 Cách module lấy "ai đang đăng nhập": gọi `SecurityUtils.currentUserId()` (ở `common`), không import gì
@@ -137,7 +140,7 @@ flowchart TD
     reporting -->|đọc| fee
     billing --> residence
     billing --> fee
-    identity
+    billing -->|api| identity
     common
 ```
 
@@ -158,6 +161,24 @@ List<BillingHouseholdDTO> getActiveHouseholdsForBilling();
 record BillingHouseholdDTO(Long householdId, String apartmentCode,
                            BigDecimal areaM2, int motorbikeCount, int carCount) {}
 ```
+
+### Điểm nối giữa identity và module khác
+
+Module khác chỉ lưu `Long` id tài khoản (lấy từ `SecurityUtils.currentUserId()`), ví dụ
+`payment.collected_by`. Khi cần hiển thị tên người thao tác (danh sách phiếu thu, in phiếu thu) thì
+gọi API này, không import `UserAccount` hay `UserAccountRepository`.
+
+```java
+// identity/api/AccountQueryService.java — implementation: identity/service/AccountQueryServiceImpl
+Map<Long, AccountSummaryDTO> getAccountSummaries(Collection<Long> ids);
+
+record AccountSummaryDTO(Long id, String fullName) {}
+```
+
+- Gọi một lần cho cả trang (gom id rồi tra), không gọi từng dòng.
+- Id không có tài khoản thì không có trong map; module gọi tự hiển thị giá trị thay thế.
+- Tài khoản đã khóa vẫn trả về, vì phiếu thu cũ vẫn phải hiện tên người thu.
+- Cần thêm trường (vd `username`) thì đề xuất với phụ trách identity; không tự mở rộng từ module gọi.
 
 ## Luồng một request
 

@@ -10,7 +10,7 @@
 - Dữ liệu in phiếu thu và thông báo thu tiền theo hộ.
 - (v2) Nhập hóa đơn điện, nước, internet.
 
-Phụ thuộc: `residence` (qua `HouseholdQueryService`), `fee` (loại phí, đợt thu, calculator).
+Phụ thuộc: `residence` (qua `HouseholdQueryService`), `fee` (loại phí, đợt thu, calculator), `identity` (tên người thu, qua `AccountQueryService`).
 
 ## Dữ liệu
 
@@ -27,7 +27,8 @@ Bảng: `fee_obligation`, `payment`, `utility_bill` (v2). Sơ đồ: [03-erd.md]
 4. Trạng thái công nợ: `UNPAID` → `PARTIAL` → `PAID`, tính từ tổng các payment `VALID`.
 5. Nộp vượt số còn nợ → `422 OVERPAYMENT`.
 6. Đóng góp tự nguyện: payment không có `obligation_id`, gắn trực tiếp hộ + đợt + loại phí.
-7. `payment.collected_by` lấy từ tài khoản đang đăng nhập, không nhận từ request.
+7. `payment.collected_by` lấy từ tài khoản đang đăng nhập (`SecurityUtils.currentUserId()`), không nhận từ request.
+   Hiển thị tên người thu thì gọi `identity.api.AccountQueryService.getAccountSummaries(ids)` một lần cho cả danh sách.
 8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`),
    trạng thái công nợ tính lại.
 

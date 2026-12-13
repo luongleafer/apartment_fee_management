@@ -7,6 +7,7 @@
 - Đăng nhập, phát hành và kiểm tra JWT.
 - Quản trị tài khoản thành viên Ban quản trị: tạo, sửa, phân quyền, khóa/mở, đặt lại mật khẩu.
 - Tài khoản tự xem/sửa thông tin cá nhân, đổi mật khẩu.
+- Cho module khác tra tên tài khoản theo id qua `identity/api/` (xem [API nội bộ](#api-nội-bộ-cho-module-khác)).
 
 Không có tự đăng ký ([ADR 0002](../decisions/0002-admin-provisions-accounts.md)). Tài khoản
 **không** liên kết với nhân khẩu — cư dân không đăng nhập
@@ -136,6 +137,20 @@ từng endpoint. Authority trong Spring là `ROLE_<role>`; claim `role` trong JW
     khóa dòng; nếu hai lần đặt lại mật khẩu chạy đồng thời (hoặc đua với `PUT /me/password`), giao
     dịch commit sau thắng nên mật khẩu tạm hiển thị ở lần trước có thể không còn đúng — khi đó ADMIN
     chỉ cần đặt lại mật khẩu một lần nữa.
+
+## API nội bộ (cho module khác)
+
+Không phải REST endpoint: là interface Java trong `com.bluemoon.identity.api`, module khác inject và
+gọi trực tiếp. Đây là cách duy nhất module khác được đọc thông tin tài khoản
+([02-architecture.md](../02-architecture.md#điểm-nối-giữa-identity-và-module-khác)).
+
+| Method | Trả về | Dùng bởi | Ghi chú |
+|---|---|---|---|
+| `AccountQueryService.getAccountSummaries(Collection<Long> ids)` | `Map<Long, AccountSummaryDTO>` | `billing` (tên người thu `payment.collected_by`) | Một query cho cả danh sách; bỏ qua `null` và id trùng; id không tồn tại thì không có trong map; đầu vào rỗng trả map rỗng; tài khoản `LOCKED` vẫn trả về |
+
+`AccountSummaryDTO(Long id, String fullName)`. Không trả `username`, `email`, `phone`, `role`,
+`status`: email và phone là dữ liệu nhạy cảm (xem [Audit log](#audit-log)), các trường còn lại module
+khác chưa cần. Thêm trường thì sửa ở identity và cập nhật bảng này.
 
 ## API
 
