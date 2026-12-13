@@ -6,8 +6,8 @@
 
 - Tra cứu, tìm kiếm tổng hợp.
 - Thống kê các khoản thu: phải thu / đã thu / còn nợ theo đợt, theo loại phí.
-- Thống kê các khoản đóng góp: tổng tiền, số hộ đã đóng, chi tiết theo hộ (luồng 4 của đề).
-- Danh sách hộ còn nợ, quá hạn.
+- Thống kê các khoản đóng góp: tổng tiền, số căn hộ đã có khoản nộp, chi tiết theo căn hộ (luồng 4 của đề).
+- Danh sách hộ/căn hộ còn nợ, quá hạn.
 - Xuất Excel.
 
 **Chỉ đọc.** Được query trực tiếp nhiều bảng của module khác, không ghi dữ liệu
@@ -67,8 +67,8 @@ Response
 			"name": "...", // tên loại phí
 			"calcMethod": "..." // cách tính phí
 		},
-		"numberOfHouseholds": 0, // số hộ dân phải chịu loại phí
-		"numberOfPaidHouseholds": 0, // số hộ dân đã nộp loại phí đó
+		"numberOfApartments": 0, // số căn hộ có loại phí này
+		"numberOfPaidApartments": 0, // số căn hộ đã nộp loại phí đó
 		"paidAmount": 0, // tổng lượng tiền đã thu
 	},
 	{/*...*/}, // ...
@@ -86,13 +86,13 @@ Query parameter (tùy chọn):
 - `feeTypeCalcMethod`: cách tính phí ([[02-architecture#Bộ tính phí (Strategy)| bộ tính phí]])
 - `paidFrom`: nộp sau thời điểm này 
 - `paidTo`: nộp trước thời điểm này
-- `householdId`: hộ dân thực hiện nộp
+- `apartmentId`: căn hộ tương ứng với khoản nộp
 
 Response
 ```json
 {
 	"totalPaidAmount": 0, // tổng lượng tiền
-	"numberOfPaidHouseholds": 0, // số hộ (khác nhau) đã đóng
+	"numberOfPaidApartments": 0, // số căn (khác nhau) có khoản nộp
 	"payments": [
 		{
 			// ...
