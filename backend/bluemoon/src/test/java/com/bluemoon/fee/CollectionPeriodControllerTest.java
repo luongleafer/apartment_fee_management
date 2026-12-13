@@ -84,17 +84,17 @@ class CollectionPeriodControllerTest {
     @Test
     void createAndGetPeriod() throws Exception {
         mockMvc.perform(post("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Thu phí tháng 12/2026",
-                                  "type": "MONTHLY",
-                                  "startDate": "2026-12-01",
-                                  "endDate": "2026-12-31",
-                                  "paymentDueDate": "2027-01-10"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Thu phí tháng 12/2026",
+                                                   "type": "MONTHLY",
+                                                   "startDate": "2026-12-01",
+                                                   "endDate": "2026-12-31",
+                                                   "paymentDueDate": "2027-01-10"
+                                                 }
+                                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/periods/" + collectionPeriodRepository.findAll().get(0).getId())))
                 .andExpect(jsonPath("$.name").value("Thu phí tháng 12/2026"))
@@ -107,7 +107,7 @@ class CollectionPeriodControllerTest {
         Long id = collectionPeriodRepository.findAll().get(0).getId();
 
         mockMvc.perform(get("/api/periods/" + id)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.status").value("DRAFT"));
@@ -116,57 +116,57 @@ class CollectionPeriodControllerTest {
     @Test
     void createPeriodRejectsInvalidDatesAndMissingFields() throws Exception {
         mockMvc.perform(post("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Invalid dates",
-                                  "type": "MONTHLY",
-                                  "startDate": "2026-12-31",
-                                  "endDate": "2026-12-31",
-                                  "paymentDueDate": "2027-01-10"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Invalid dates",
+                                                   "type": "MONTHLY",
+                                                   "startDate": "2026-12-31",
+                                                   "endDate": "2026-12-31",
+                                                   "paymentDueDate": "2027-01-10"
+                                                 }
+                                                 """))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
                 .andExpect(jsonPath("$.message").value("Ngày kết thúc đợt thu phải sau ngày bắt đầu đợt thu"));
 
         mockMvc.perform(post("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Due before end",
-                                  "type": "MONTHLY",
-                                  "startDate": "2026-12-01",
-                                  "endDate": "2026-12-31",
-                                  "paymentDueDate": "2026-12-30"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Due before end",
+                                                   "type": "MONTHLY",
+                                                   "startDate": "2026-12-01",
+                                                   "endDate": "2026-12-31",
+                                                   "paymentDueDate": "2026-12-30"
+                                                 }
+                                                 """))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_DUE_DATE"))
                 .andExpect(jsonPath("$.message").value("Hạn nộp phí phải ở sau hoặc trùng với ngày kết thúc đợt thu"));
 
         // Boundary: paymentDueDate == endDate is allowed
         mockMvc.perform(post("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Due on end date",
-                                  "type": "MONTHLY",
-                                  "startDate": "2026-12-01",
-                                  "endDate": "2026-12-31",
-                                  "paymentDueDate": "2026-12-31"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Due on end date",
+                                                   "type": "MONTHLY",
+                                                   "startDate": "2026-12-01",
+                                                   "endDate": "2026-12-31",
+                                                   "paymentDueDate": "2026-12-31"
+                                                 }
+                                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.paymentDueDate").value("2026-12-31"));
 
         mockMvc.perform(post("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors", hasSize(5)));
@@ -183,7 +183,7 @@ class CollectionPeriodControllerTest {
         invalid.setStatus(PeriodStatus.DRAFT);
 
         assertThrows(DataIntegrityViolationException.class,
-                () -> collectionPeriodRepository.saveAndFlush(invalid));
+                     () -> collectionPeriodRepository.saveAndFlush(invalid));
     }
 
     @Test
@@ -193,17 +193,17 @@ class CollectionPeriodControllerTest {
         savePeriod("Quỹ vì người nghèo", PeriodType.CAMPAIGN, PeriodStatus.DRAFT);
 
         mockMvc.perform(get("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .param("type", "monthly")
-                        .param("status", "OPEN"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .param("type", "monthly")
+                                .param("status", "OPEN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].name").value("Tháng 12"))
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         mockMvc.perform(get("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .param("status", "invalid"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .param("status", "invalid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
@@ -215,109 +215,109 @@ class CollectionPeriodControllerTest {
         CollectionPeriod closed = savePeriod("Đợt đóng", PeriodType.MONTHLY, PeriodStatus.CLOSED);
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Đợt nháp đã sửa",
-                                  "paymentDueDate": "2027-01-15"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Đợt nháp đã sửa",
+                                                   "paymentDueDate": "2027-01-15"
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Đợt nháp đã sửa"))
                 .andExpect(jsonPath("$.paymentDueDate").value("2027-01-15"))
                 .andExpect(jsonPath("$.status").value("DRAFT"));
 
         mockMvc.perform(patch("/api/periods/" + open.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "paymentDueDate": "2027-01-20"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "paymentDueDate": "2027-01-20"
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentDueDate").value("2027-01-20"))
                 .andExpect(jsonPath("$.status").value("OPEN"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "status": "OPEN"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "status": "OPEN"
+                                                 }
+                                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         assertEquals(PeriodStatus.DRAFT, collectionPeriodRepository.findById(draft.getId()).orElseThrow().getStatus());
 
         mockMvc.perform(patch("/api/periods/" + closed.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Không được sửa"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Không được sửa"
+                                                 }
+                                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PERIOD_CLOSED"))
                 .andExpect(jsonPath("$.message").value("Đợt thu đã đóng, không thể chỉnh sửa"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "   "
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "   "
+                                                 }
+                                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "paymentDueDate": "2026-12-30"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "paymentDueDate": "2026-12-30"
+                                                 }
+                                                 """))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_DUE_DATE"))
                 .andExpect(jsonPath("$.message").value("Hạn nộp phí phải ở sau hoặc trùng với ngày kết thúc đợt thu"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "endDate": "2027-01-16"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "endDate": "2027-01-16"
+                                                 }
+                                                 """))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_DUE_DATE"))
                 .andExpect(jsonPath("$.message").value("Hạn nộp phí phải ở sau hoặc trùng với ngày kết thúc đợt thu"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "paymentDueDate": "2026-12-31"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "paymentDueDate": "2026-12-31"
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentDueDate").value("2026-12-31"));
 
         mockMvc.perform(patch("/api/periods/99999")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Missing\"}"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\":\"Missing\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                .andExpect(jsonPath("$.message").value("Không tìm thấy đợt thu"));
+                .andExpect(jsonPath("$.message").value("Không tìm thấy đợt thu phí với mã 99999"));
     }
 
     @Test
@@ -327,16 +327,16 @@ class CollectionPeriodControllerTest {
         FeeType mgmtFee = saveFeeType("Phí quản lý", 7000L, CalcMethod.PER_M2, true);
 
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [
-                                    { "feeTypeId": %d, "overrideUnitPrice": 12000 },
-                                    { "feeTypeId": %d }
-                                  ]
-                                }
-                                """.formatted(serviceFee.getId(), mgmtFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [
+                                                     { "feeTypeId": %d, "overrideUnitPrice": 12000 },
+                                                     { "feeTypeId": %d }
+                                                   ]
+                                                 }
+                                                 """.formatted(serviceFee.getId(), mgmtFee.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].id").value(serviceFee.getId()))
@@ -349,15 +349,15 @@ class CollectionPeriodControllerTest {
 
         // Re-adding an existing fee skips it without overwriting overrideUnitPrice
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [
-                                    { "feeTypeId": %d, "overrideUnitPrice": 99999 }
-                                  ]
-                                }
-                                """.formatted(serviceFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [
+                                                     { "feeTypeId": %d, "overrideUnitPrice": 99999 }
+                                                   ]
+                                                 }
+                                                 """.formatted(serviceFee.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].unitPrice").value(12000))
@@ -365,17 +365,17 @@ class CollectionPeriodControllerTest {
 
         // Changing fee type default unitPrice later does NOT change period's effective unitPrice
         mockMvc.perform(patch("/api/fee-types/" + mgmtFee.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "unitPrice": 9500
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "unitPrice": 9500
+                                                 }
+                                                 """))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].unitPrice").value(12000))
                 .andExpect(jsonPath("$[0].overrideUnitPrice").doesNotExist())
@@ -393,29 +393,29 @@ class CollectionPeriodControllerTest {
 
         // Non-existent periodId -> 404
         mockMvc.perform(patch("/api/periods/99999/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [ { "feeTypeId": %d } ]
-                                }
-                                """.formatted(activeFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [ { "feeTypeId": %d } ]
+                                                 }
+                                                 """.formatted(activeFee.getId())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("Không tìm thấy đợt thu phí với mã 99999"));
 
         // Non-existent feeTypeId -> 404 and rolls back the whole batch
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [
-                                    { "feeTypeId": %d, "overrideUnitPrice": 10000 },
-                                    { "feeTypeId": 999999, "overrideUnitPrice": 5000 }
-                                  ]
-                                }
-                                """.formatted(activeFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [
+                                                     { "feeTypeId": %d, "overrideUnitPrice": 10000 },
+                                                     { "feeTypeId": 999999, "overrideUnitPrice": 5000 }
+                                                   ]
+                                                 }
+                                                 """.formatted(activeFee.getId())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí với mã 999999"));
@@ -424,16 +424,16 @@ class CollectionPeriodControllerTest {
 
         // Inactive fee type -> 422 and rolls back
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [
-                                    { "feeTypeId": %d },
-                                    { "feeTypeId": %d }
-                                  ]
-                                }
-                                """.formatted(activeFee.getId(), inactiveFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [
+                                                     { "feeTypeId": %d },
+                                                     { "feeTypeId": %d }
+                                                   ]
+                                                 }
+                                                 """.formatted(activeFee.getId(), inactiveFee.getId())))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INACTIVE_FEE_TYPE"))
                 .andExpect(jsonPath("$.message").value("Không thể thêm loại phí với mã " + inactiveFee.getId() + " do đã ngừng thu"));
@@ -442,35 +442,35 @@ class CollectionPeriodControllerTest {
 
         // OPEN period -> 409 PERIOD_PUBLISHED
         mockMvc.perform(patch("/api/periods/" + open.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [ { "feeTypeId": %d } ]
-                                }
-                                """.formatted(activeFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [ { "feeTypeId": %d } ]
+                                                 }
+                                                 """.formatted(activeFee.getId())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PERIOD_PUBLISHED"))
                 .andExpect(jsonPath("$.message").value("Không thể chỉnh sửa đợt thu phí đã phát hành hoặc đã đóng"));
 
         // CLOSED period -> 409 PERIOD_PUBLISHED
         mockMvc.perform(patch("/api/periods/" + closed.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "fees": [ { "feeTypeId": %d } ]
-                                }
-                                """.formatted(activeFee.getId())))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "fees": [ { "feeTypeId": %d } ]
+                                                 }
+                                                 """.formatted(activeFee.getId())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PERIOD_PUBLISHED"))
                 .andExpect(jsonPath("$.message").value("Không thể chỉnh sửa đợt thu phí đã phát hành hoặc đã đóng"));
 
         // Malformed payload -> 400 VALIDATION_ERROR
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fees\": [\"abc\"]}"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"fees\": [\"abc\"]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
@@ -481,31 +481,31 @@ class CollectionPeriodControllerTest {
         FeeType fee = saveFeeType("Phí dịch vụ", 10000L, CalcMethod.PER_M2, true);
 
         mockMvc.perform(post("/api/periods")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Blocked",
-                                  "type": "MONTHLY",
-                                  "startDate": "2026-12-01",
-                                  "endDate": "2026-12-31",
-                                  "paymentDueDate": "2027-01-10"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Blocked",
+                                                   "type": "MONTHLY",
+                                                   "startDate": "2026-12-01",
+                                                   "endDate": "2026-12-31",
+                                                   "paymentDueDate": "2027-01-10"
+                                                 }
+                                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Blocked\"}"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\":\"Blocked\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(patch("/api/periods/" + draft.getId() + "/fees")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fees\":[{\"feeTypeId\":" + fee.getId() + "}]}"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"fees\":[{\"feeTypeId\":" + fee.getId() + "}]}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }

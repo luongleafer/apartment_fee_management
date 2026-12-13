@@ -83,15 +83,15 @@ class FeeTypeControllerTest {
     @Test
     void createAndGetFeeType() throws Exception {
         mockMvc.perform(post("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "  Phí dịch vụ chung cư  ",
-                                  "unitPrice": 10000,
-                                  "calcMethod": "PER_M2"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "  Phí dịch vụ chung cư  ",
+                                                   "unitPrice": 10000,
+                                                   "calcMethod": "PER_M2"
+                                                 }
+                                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/fee-types/" + feeTypeRepository.findAll().get(0).getId())))
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ chung cư"))
@@ -102,7 +102,7 @@ class FeeTypeControllerTest {
         Long id = feeTypeRepository.findAll().get(0).getId();
 
         mockMvc.perform(get("/api/fee-types/" + id)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ chung cư"))
@@ -114,15 +114,15 @@ class FeeTypeControllerTest {
     @Test
     void createFeeTypeValidationAndDuplicateErrors() throws Exception {
         mockMvc.perform(post("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "",
-                                  "unitPrice": -500,
-                                  "calcMethod": null
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "",
+                                                   "unitPrice": -500,
+                                                   "calcMethod": null
+                                                 }
+                                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors", hasSize(3)));
@@ -130,15 +130,15 @@ class FeeTypeControllerTest {
         saveFeeType("Phí quản lý", 7000L, CalcMethod.PER_M2, true);
 
         mockMvc.perform(post("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "phí quản lý",
-                                  "unitPrice": 8000,
-                                  "calcMethod": "PER_M2"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "phí quản lý",
+                                                   "unitPrice": 8000,
+                                                   "calcMethod": "PER_M2"
+                                                 }
+                                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FEE_TYPE_EXISTS"))
                 .andExpect(jsonPath("$.message").value("Tên loại phí đã tồn tại"));
@@ -147,10 +147,10 @@ class FeeTypeControllerTest {
     @Test
     void getNonExistentFeeTypeReturns404() throws Exception {
         mockMvc.perform(get("/api/fee-types/99999")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí"));
+                .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí với mã 99999"));
     }
 
     @Test
@@ -160,10 +160,10 @@ class FeeTypeControllerTest {
         saveFeeType("Phí dịch vụ", 10000L, CalcMethod.PER_M2, true);
 
         mockMvc.perform(get("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .param("active", "true")
-                        .param("calcMethod", "PER_VEHICLE")
-                        .param("name", "xe"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .param("active", "true")
+                                .param("calcMethod", "PER_VEHICLE")
+                                .param("name", "xe"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].name").value("Phí gửi xe máy"))
@@ -172,10 +172,10 @@ class FeeTypeControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         mockMvc.perform(get("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .param("page", "0")
-                        .param("size", "2")
-                        .param("sort", "unitPrice,desc"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .param("page", "0")
+                                .param("size", "2")
+                                .param("sort", "unitPrice,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].name").value("Phí gửi ô tô"))
@@ -183,14 +183,14 @@ class FeeTypeControllerTest {
                 .andExpect(jsonPath("$.totalPages").value(2));
 
         mockMvc.perform(get("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .param("active", "5"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .param("active", "5"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         mockMvc.perform(get("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .param("sort", "nonExistent,asc"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .param("sort", "nonExistent,asc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
@@ -202,14 +202,14 @@ class FeeTypeControllerTest {
 
         // Partial update: only unitPrice and active
         mockMvc.perform(patch("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "unitPrice": 12000,
-                                  "active": false
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "unitPrice": 12000,
+                                                   "active": false
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ"))
                 .andExpect(jsonPath("$.unitPrice").value(12000))
@@ -218,13 +218,13 @@ class FeeTypeControllerTest {
 
         // Partial update: only name (omitting active preserves false, unitPrice preserves 12000)
         mockMvc.perform(patch("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "  Phí dịch vụ mới  "
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "  Phí dịch vụ mới  "
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ mới"))
                 .andExpect(jsonPath("$.unitPrice").value(12000))
@@ -233,22 +233,22 @@ class FeeTypeControllerTest {
 
         // Alias isActive also works as a single-field patch
         mockMvc.perform(patch("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "isActive": true
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "isActive": true
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ mới"))
                 .andExpect(jsonPath("$.isActive").value(true));
 
         // Empty body is a no-op
         mockMvc.perform(patch("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí dịch vụ mới"))
                 .andExpect(jsonPath("$.unitPrice").value(12000))
@@ -257,55 +257,55 @@ class FeeTypeControllerTest {
 
         // Blank name and negative unitPrice fail validation
         mockMvc.perform(patch("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "   ",
-                                  "unitPrice": -100
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "   ",
+                                                   "unitPrice": -100
+                                                 }
+                                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors", hasSize(2)));
 
         // Duplicate with another fee type returns 409
         mockMvc.perform(patch("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "phí quản lý"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "phí quản lý"
+                                                 }
+                                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FEE_TYPE_EXISTS"))
                 .andExpect(jsonPath("$.message").value("Tên loại phí đã tồn tại"));
 
         // Non-existent fee type returns 404
         mockMvc.perform(patch("/api/fee-types/99999")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Không tồn tại"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Không tồn tại"
+                                                 }
+                                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí"));
+                .andExpect(jsonPath("$.message").value("Không tìm thấy loại phí với mã 99999"));
 
         // PUT is no longer supported
         mockMvc.perform(put("/api/fee-types/" + first.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Phí dịch vụ mới",
-                                  "unitPrice": 12000,
-                                  "calcMethod": "PER_M2"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Phí dịch vụ mới",
+                                                   "unitPrice": 12000,
+                                                   "calcMethod": "PER_M2"
+                                                 }
+                                                 """))
                 .andExpect(status().isMethodNotAllowed());
     }
 
@@ -315,13 +315,13 @@ class FeeTypeControllerTest {
 
         // Unused fee type: changing calcMethod is allowed
         mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "calcMethod": "FIXED"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "calcMethod": "FIXED"
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.calcMethod").value("FIXED"))
                 .andExpect(jsonPath("$.unitPrice").value(50000));
@@ -332,14 +332,14 @@ class FeeTypeControllerTest {
 
         // Changing calcMethod on a used fee type returns 422 USED_FEE_TYPE and leaves record unchanged
         mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "unitPrice": 60000,
-                                  "calcMethod": "PER_VEHICLE"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "unitPrice": 60000,
+                                                   "calcMethod": "PER_VEHICLE"
+                                                 }
+                                                 """))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("USED_FEE_TYPE"))
                 .andExpect(jsonPath("$.message").value("Không thể thay đổi cách tính phí cho loại phí đã được sử dụng"));
@@ -350,28 +350,28 @@ class FeeTypeControllerTest {
 
         // Sending the same calcMethod with other field changes is allowed
         mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "unitPrice": 60000,
-                                  "calcMethod": "FIXED"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accountantToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "unitPrice": 60000,
+                                                   "calcMethod": "FIXED"
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unitPrice").value(60000))
                 .andExpect(jsonPath("$.calcMethod").value("FIXED"));
 
         // Updating other fields without calcMethod is allowed
         mockMvc.perform(patch("/api/fee-types/" + feeType.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Phí vệ sinh định kỳ",
-                                  "active": false
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Phí vệ sinh định kỳ",
+                                                   "active": false
+                                                 }
+                                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Phí vệ sinh định kỳ"))
                 .andExpect(jsonPath("$.calcMethod").value("FIXED"))
@@ -387,26 +387,26 @@ class FeeTypeControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
         mockMvc.perform(post("/api/fee-types")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Phí mới",
-                                  "unitPrice": 5000,
-                                  "calcMethod": "FIXED"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Phí mới",
+                                                   "unitPrice": 5000,
+                                                   "calcMethod": "FIXED"
+                                                 }
+                                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(patch("/api/fee-types/" + existing.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "name": "Quỹ từ thiện"
-                                }
-                                """))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                 {
+                                                   "name": "Quỹ từ thiện"
+                                                 }
+                                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }

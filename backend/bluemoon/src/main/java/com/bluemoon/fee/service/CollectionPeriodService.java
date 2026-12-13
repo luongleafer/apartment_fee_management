@@ -88,14 +88,14 @@ public class CollectionPeriodService {
     @Transactional(readOnly = true)
     public CollectionPeriodResponse getById(Long id) {
         CollectionPeriod period = collectionPeriodRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu"));
+                .orElseThrow(() -> periodNotFound(id));
         return toResponse(period);
     }
 
     @Transactional(readOnly = true)
     public List<PeriodFeeResponse> getFees(Long periodId) {
         if (!collectionPeriodRepository.existsById(periodId)) {
-            throw new NotFoundException("Không tìm thấy đợt thu");
+            throw periodNotFound(periodId);
         }
         return periodFeeRepository.findAllByPeriodIdWithFeeType(periodId).stream()
                 .map(CollectionPeriodService::toPeriodFeeResponse)
@@ -120,7 +120,7 @@ public class CollectionPeriodService {
     @Transactional
     public CollectionPeriodResponse update(Long id, UpdateCollectionPeriodRequest request) {
         CollectionPeriod period = collectionPeriodRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu"));
+                .orElseThrow(() -> periodNotFound(id));
 
         if (period.getStatus() == PeriodStatus.CLOSED) {
             throw new ConflictException("PERIOD_CLOSED", "Đợt thu đã đóng, không thể chỉnh sửa");
@@ -149,7 +149,7 @@ public class CollectionPeriodService {
     @Transactional
     public List<PeriodFeeResponse> addFees(Long periodId, AddPeriodFeesRequest request) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu phí với mã " + periodId));
+                .orElseThrow(() -> periodNotFound(periodId));
 
         if (period.getStatus() != PeriodStatus.DRAFT) {
             throw new ConflictException(
@@ -168,7 +168,7 @@ public class CollectionPeriodService {
 
         for (Long feeTypeId : requestedByFeeTypeId.keySet()) {
             if (!feeTypesById.containsKey(feeTypeId)) {
-                throw new NotFoundException("Không tìm thấy loại phí với mã " + feeTypeId);
+                throw FeeTypeService.feeTypeNotFound(feeTypeId);
             }
         }
 
@@ -253,4 +253,9 @@ public class CollectionPeriodService {
                 feeType.isActive()
         );
     }
+
+    private static NotFoundException periodNotFound(Long id) {
+        return new NotFoundException("Không tìm thấy đợt thu phí với mã " + id.toString());
+    }
+
 }

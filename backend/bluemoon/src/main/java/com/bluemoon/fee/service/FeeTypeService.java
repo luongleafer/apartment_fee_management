@@ -77,7 +77,7 @@ public class FeeTypeService {
     @Transactional(readOnly = true)
     public FeeTypeResponse getById(Long id) {
         FeeType feeType = feeTypeRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy loại phí"));
+                .orElseThrow(() -> feeTypeNotFound(id));
         return toResponse(feeType);
     }
 
@@ -99,7 +99,7 @@ public class FeeTypeService {
     @Transactional
     public FeeTypeResponse update(Long id, UpdateFeeTypeRequest request) {
         FeeType feeType = feeTypeRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy loại phí"));
+                .orElseThrow(() -> feeTypeNotFound(id));
 
         String normalizedName = null;
         if (request.name() != null) {
@@ -159,5 +159,9 @@ public class FeeTypeService {
         return value.replace("\\", "\\\\")
                 .replace("%", "\\%")
                 .replace("_", "\\_");
+    }
+
+    static NotFoundException feeTypeNotFound(Long id) {
+        return new NotFoundException("Không tìm thấy loại phí với mã " + id.toString());
     }
 }
