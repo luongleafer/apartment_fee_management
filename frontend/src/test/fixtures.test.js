@@ -26,6 +26,7 @@ const ERROR_FIXTURES = {
   forbiddenError: errors.forbiddenError,
   passwordChangeRequiredError: errors.passwordChangeRequiredError,
   wrongCurrentPasswordError: errors.wrongCurrentPasswordError,
+  passwordUnchangedError: errors.passwordUnchangedError,
   selfModificationError: errors.selfModificationError,
   lastAdminError: errors.lastAdminError,
   overpaymentError: errors.overpaymentError,
@@ -120,5 +121,29 @@ describe('fixture contract', () => {
     expect(identity.loginRequest.password).toMatch(/^dummy/);
     expect(identity.createAccountRequest.temporaryPassword).toMatch(/^dummy/);
     expect(identity.changePasswordRequest.currentPassword).toMatch(/^dummy/);
+  });
+
+  it('carries temporaryPassword in admin-entered/generated requests and string/null responses, never in GET shapes', () => {
+    // Admin-entered request carries it; server-generated request omits it.
+    expect(identity.createAccountRequest.temporaryPassword).toMatch(/^dummy/);
+    expect(identity.createAccountRequestGenerated).not.toHaveProperty(
+      'temporaryPassword',
+    );
+    // Generated responses return the one-time string...
+    expect(identity.createdAccountResponse.temporaryPassword).toMatch(/^dummy/);
+    expect(identity.resetPasswordResponse).toEqual({
+      temporaryPassword: expect.stringMatching(/^dummy/),
+    });
+    // ...admin-set responses return null (key present).
+    expect(identity.createdAccountResponseAdminSet).toHaveProperty(
+      'temporaryPassword',
+      null,
+    );
+    expect(identity.resetPasswordResponseAdminSet).toEqual({
+      temporaryPassword: null,
+    });
+    expect(identity.account).not.toHaveProperty('temporaryPassword');
+    expect(identity.adminAccount).not.toHaveProperty('temporaryPassword');
+    expect(identity.meResponse).not.toHaveProperty('temporaryPassword');
   });
 });

@@ -99,6 +99,23 @@ describe('FilterModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('seeds fields from initialValues (currently applied params)', async () => {
+    const { onFilterSuccess } = renderFilterModal({
+      initialValues: { keyword: 'abc', status: 'ACTIVE' },
+    });
+
+    expect(screen.getByPlaceholderText('Search name')).toHaveValue('abc');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+
+    expect(onFilterSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ keyword: 'abc', status: 'active' }),
+    );
+  });
+
   it('drops empty and "None" values', async () => {
     const { onFilterSuccess } = renderFilterModal();
 

@@ -8,6 +8,9 @@ import { SidebarContext } from 'contexts/SidebarContext';
 import React, { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import {adminRoutes} from 'routes.js';
+import { filterAuthorizedRoutes } from 'constants/policy';
+import { useMeQuery } from 'hooks/useMe';
+import { getStoredUser } from 'services/session';
 // Custom Chakra theme
 export default function Dashboard(props) {
   const { ...rest } = props;
@@ -93,6 +96,12 @@ export default function Dashboard(props) {
     });
   };
   const { onOpen } = useDisclosure();
+  // Role comes from GET /me (fallback: stored user) — never from decoding
+  // the JWT. Filtering here removes both the sidebar entry and the
+  // registered <Route> for unauthorized roles (e.g. account admin).
+  const { data: me } = useMeQuery();
+  const currentUser = me || getStoredUser();
+  const authorizedRoutes = filterAuthorizedRoutes(currentUser?.role, adminRoutes);
   return (
     <Box>
       <Box>
@@ -102,7 +111,7 @@ export default function Dashboard(props) {
             setToggleSidebar,
           }}
         >
-          <Sidebar routes={adminRoutes}  {...rest} />
+          <Sidebar routes={authorizedRoutes}  {...rest} />
           <Box
             float="right"
             minHeight="100vh"
@@ -121,6 +130,7 @@ export default function Dashboard(props) {
               <Box>
                 <Navbar
                   onOpen={onOpen}
+                  routes={authorizedRoutes}
                   logoText={'BlueMoon Dashboard'}
                   brandText={getActiveRoute(adminRoutes)}
                   secondary={getActiveNavbar(adminRoutes)}
@@ -139,11 +149,12 @@ export default function Dashboard(props) {
               pt="50px"
             >
               <Routes>
-                {getRoutes(adminRoutes)}
+                {getRoutes(authorizedRoutes)}
                 <Route
                   path="/"
                   element={<Navigate to="/admin/dashboard" replace />}
                 />
+                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
               </Routes>
             </Box>
             <Box>

@@ -1,37 +1,35 @@
 import { Box, Grid } from "@chakra-ui/react";
-import { useEffect, useState } from "react";
 import Banner from "components/profile/Banner";
 import General from "components/profile/General";
 import ApartmentList from "components/profile/ApartmentList";
+import FormErrors from "components/errors/FormErrors";
 import banner from "assets/img/auth/banner.png";
 import avatar from "assets/img/avatars/avatar-default.png";
-import api from "services/apiConfig";
+import { useMeQuery } from "hooks/useMe";
+import { getStoredUser } from "services/session";
+import { parseApiError } from "services/apiErrors";
+
+const ROLE_SUBTITLES = {
+  ADMIN: "You are admin",
+  ACCOUNTANT: "You are accountant",
+  STAFF: "You are staff",
+};
 
 export default function Profile({ job }) {
-  const [user, setUser] = useState({});
-  const [apartmentNumbers, setApartmentNumbers] = useState([]);
+  const { data, error } = useMeQuery();
+  const user = data || getStoredUser() || {};
 
-  // Trang Profile là nơi duy nhất gọi /user/home, sau đó chia sẻ dữ liệu cho
-  // General và ApartmentList để tránh gọi trùng endpoint.
-  useEffect(() => {
-    let active = true;
+  if (error && !data) {
+    return (
+      <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
+        <FormErrors errors={parseApiError(error).message} />
+      </Box>
+    );
+  }
 
-    api
-      .get('/user/home')
-      .then((response) => {
-        if (!active) return;
-        const resident = response.data?.resident || {};
-        setUser(resident);
-        setApartmentNumbers(resident.apartmentNumbers || []);
-      })
-      .catch((error) => {
-        console.error('Error fetching user data:', error);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Role-aware subtitle derived from the loaded /me user, not the static
+  // route registry (which cannot know the current role).
+  const subtitle = ROLE_SUBTITLES[user.role] || job || "";
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
@@ -44,11 +42,8 @@ export default function Profile({ job }) {
           gridArea="1 / 1 / 2 / 2"
           banner={banner}
           avatar={avatar}
-          name="Resident of BlueMoon Apartment"
-          job={job}
-          posts="17"
-          followers="9.7k"
-          following="274"
+          name={user.fullName || user.username || "Resident of BlueMoon Apartment"}
+          job={subtitle}
         />
         <General
           user={user}
@@ -56,8 +51,9 @@ export default function Profile({ job }) {
           minH="365px"
           pe="20px"
         />
+        {/* The /me DTO has no apartmentNumbers; the legacy panel stays until M5-01. */}
         <ApartmentList
-          apartmentNumbers={apartmentNumbers}
+          apartmentNumbers={[]}
           gridArea={{ base: "3 / 1 / 4 / 2", lg: "1 / 2 / 2 / 3" }}
           maxW="300px"
         />

@@ -10,7 +10,9 @@ Shared shell.
 
 - Props: `isOpen`, `onClose`, `title`, `size` (default `5xl`), `footer`,
   `formProps`, `showCloseButton`, `isCloseButtonDisabled`, `children`.
-- If `footer` is provided, it renders a `ModalFooter`; if `formProps` is
+- If `footer` is provided, it renders a `ModalFooter` — note `footer={null}` counts
+  as provided (`footer !== undefined`) and renders an empty `ModalFooter`; omit the
+  prop to render no footer. If `formProps` is
   provided, body + footer are wrapped in `<form {...formProps}>`.
 - Used by the form/detail modals; `PaginatedTableModal` builds its own Chakra
   `Modal` instead.
@@ -23,8 +25,8 @@ Generic confirmation dialog built on `BaseModal`.
   `children` (custom body such as a status `Select`), `confirmLabel`,
   `cancelLabel`, `onConfirm`, `isConfirming`, `confirmProps`, `cancelProps`,
   `size` (default `md`).
-- Used for batch activate/delete/notify, status updates, and payment
-  verification.
+- Used for batch status updates (apartment/bill), account lock/unlock, and
+  payment verification.
 
 ## `FilterModal.js`
 
@@ -36,6 +38,8 @@ Config-driven filter form shared by the user/apartment/bill screens.
 - `pipeFields` — comma-separated input values converted to pipe-separated
   (`a,b` → `a|b`).
 - `valueMap` — optional per-field transform before sending.
+- `initialValues` — optional currently-applied params used to seed the fields
+  (reseeded each time the modal opens) so search/filter state stays in sync.
 - `filterLogicColumn`/`errorColumn` place the AND/OR control and error block.
 - On submit it drops empty/`None` values, shows a 300 ms fake progress state,
   then calls `onFilterSuccess(filterParams)` and closes. **It does not call the

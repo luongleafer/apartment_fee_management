@@ -7,7 +7,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > The target obligations/payments contract — including the removal of manual
 > bill CRUD — is owned by
 > [billing.md](../../../../../docs/knowledge-base/modules/billing.md) (periods in
-> [fee.md](../../../../../docs/knowledge-base/modules/fee.md)).
+> [fee.md](../../../../../docs/knowledge-base/modules/fee.md)). Note ADR 0009
+> ([00-overview item 6](../../../../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt),
+> settled): obligations/payments attach to the apartment and `household_id` is
+> only a snapshot — but billing.md's table/example still say household-scoped
+> (`GET /households/{id}/obligations`, `POST /payments` `householdId`). That
+> conflict is flagged for the billing owner in PROGRESS open decision 7; do not
+> guess a replacement path here.
 
 ## Files
 

@@ -3,6 +3,7 @@ import * as apiErrors from './apiErrors';
 import queryClient from 'queryClient';
 import {
   forbiddenError,
+  passwordChangeRequiredError,
   unauthorizedError,
 } from '../test/fixtures/errors';
 
@@ -16,10 +17,11 @@ function stubLocation(pathname, href = `http://localhost:3000${pathname}`) {
   window.location = { pathname, href };
 }
 
-function httpError(status, data) {
+function httpError(status, data, url) {
   const error = new Error(`Request failed with status code ${status}`);
   error.isAxiosError = true;
-  error.response = { status, data };
+  error.response = { status, data, config: url ? { url } : undefined };
+  if (url) error.config = { url };
   return error;
 }
 
@@ -89,6 +91,7 @@ describe('apiConfig', () => {
 
   it('clears the session, cache and redirects on 401', async () => {
     localStorage.setItem('token', 'expired-token');
+    localStorage.setItem('expiresAt', '2026-12-08T11:30:00');
     localStorage.setItem('user', JSON.stringify({ id: 3, role: 'ACCOUNTANT' }));
     const clearCache = jest.spyOn(queryClient, 'clear');
     const error = httpError(401, unauthorizedError);
@@ -97,30 +100,96 @@ describe('apiConfig', () => {
     await expect(api.get('/me')).rejects.toBe(error);
 
     expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('expiresAt')).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
     expect(clearCache).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe('/auth/sign-in');
   });
 
-  it('clears the session on 401 without redirecting away from sign-in', async () => {
+  it('leaves a 401 from the login request itself untouched (no clear, no redirect)', async () => {
     stubLocation('/auth/sign-in');
     localStorage.setItem('token', 'expired-token');
-    jest.spyOn(queryClient, 'clear');
-    const error = httpError(401, unauthorizedError);
+    localStorage.setItem('expiresAt', '2026-12-08T11:30:00');
+    const clearCache = jest.spyOn(queryClient, 'clear');
+    const error = httpError(401, unauthorizedError, '/auth/login');
     api.defaults.adapter = () => Promise.reject(error);
 
     await expect(api.post('/auth/login', {})).rejects.toBe(error);
 
-    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('token')).toBe('expired-token');
+    expect(localStorage.getItem('expiresAt')).toBe('2026-12-08T11:30:00');
+    expect(clearCache).not.toHaveBeenCalled();
     expect(window.location.href).toBe('http://localhost:3000/auth/sign-in');
   });
 
-  it('keeps the session and logs on 403', async () => {
+  it('redirects to change-password on 403 PASSWORD_CHANGE_REQUIRED without clearing the session', async () => {
     localStorage.setItem('token', 'valid-token');
-    const error = httpError(403, forbiddenError);
+    const error = httpError(403, passwordChangeRequiredError);
     api.defaults.adapter = () => Promise.reject(error);
 
     await expect(api.get('/admin/users')).rejects.toBe(error);
+
+    expect(localStorage.getItem('token')).toBe('valid-token');
+    expect(window.location.href).toBe('/auth/change-password');
+  });
+
+  it('does not redirect to change-password for a PASSWORD_CHANGE_REQUIRED from /me/password', async () => {
+    localStorage.setItem('token', 'valid-token');
+    const error = httpError(403, passwordChangeRequiredError, '/me/password');
+    api.defaults.adapter = () => Promise.reject(error);
+
+    await expect(api.put('/me/password', {})).rejects.toBe(error);
+
+    expect(localStorage.getItem('token')).toBe('valid-token');
+    expect(window.location.href).toBe('http://localhost:3000/admin/bill');
+  });
+
+  it('does not redirect on 403 PASSWORD_CHANGE_REQUIRED while already on /auth/change-password', async () => {
+    stubLocation('/auth/change-password');
+    localStorage.setItem('token', 'valid-token');
+    const error = httpError(403, passwordChangeRequiredError);
+    api.defaults.adapter = () => Promise.reject(error);
+
+    await expect(api.get('/admin/users')).rejects.toBe(error);
+
+    expect(localStorage.getItem('token')).toBe('valid-token');
+    expect(window.location.href).toBe('http://localhost:3000/auth/change-password');
+  });
+
+  it('does not redirect on 403 PASSWORD_CHANGE_REQUIRED from an /auth/* url', async () => {
+    localStorage.setItem('token', 'valid-token');
+    const error = httpError(403, passwordChangeRequiredError, '/auth/dummy');
+    api.defaults.adapter = () => Promise.reject(error);
+
+    await expect(api.post('/auth/dummy', {})).rejects.toBe(error);
+
+    expect(localStorage.getItem('token')).toBe('valid-token');
+    expect(window.location.href).toBe('http://localhost:3000/admin/bill');
+  });
+
+  it('still redirects on 403 PASSWORD_CHANGE_REQUIRED from a look-alike non-exempt url', async () => {
+    localStorage.setItem('token', 'valid-token');
+    const error = httpError(403, passwordChangeRequiredError, '/me/password-history?x=1');
+    api.defaults.adapter = () => Promise.reject(error);
+
+    await expect(api.get('/me/password-history', { params: { x: 1 } })).rejects.toBe(error);
+
+    expect(localStorage.getItem('token')).toBe('valid-token');
+    expect(window.location.href).toBe('/auth/change-password');
+  });
+
+  it('keeps the session, logs and dispatches bluemoon:forbidden on other 403', async () => {
+    localStorage.setItem('token', 'valid-token');
+    const onForbidden = jest.fn();
+    window.addEventListener('bluemoon:forbidden', onForbidden);
+    const error = httpError(403, forbiddenError);
+    api.defaults.adapter = () => Promise.reject(error);
+
+    try {
+      await expect(api.get('/admin/users')).rejects.toBe(error);
+    } finally {
+      window.removeEventListener('bluemoon:forbidden', onForbidden);
+    }
 
     expect(localStorage.getItem('token')).toBe('valid-token');
     expect(window.location.href).toBe('http://localhost:3000/admin/bill');
@@ -128,6 +197,8 @@ describe('apiConfig', () => {
       'Authentication Error: Access forbidden',
       forbiddenError,
     );
+    expect(onForbidden).toHaveBeenCalledTimes(1);
+    expect(onForbidden.mock.calls[0][0].detail.message).toBe(forbiddenError.message);
   });
 
   it('keeps the session and logs on 500', async () => {

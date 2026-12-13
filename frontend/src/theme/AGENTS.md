@@ -16,8 +16,8 @@ Parent rules: [../../AGENTS.md](../../AGENTS.md).
   `xl 1200`, `2xl 1600`, `3xl 1920`.
 - `components/` — component style overrides:
   - `button.js` — variants `brand`, `darkBrand`, `lightBrand`, `whiteBrand`,
-    `light`, `action`, `setup`. `brand` and `darkBrand` intentionally share the
-    same palette.
+    `light`, `action`, `setup`. `brand`, `darkBrand` and `lightBrand` all share
+    `brandSolid` (intentionally the same palette).
   - `input.js` — `Input`, `NumberInput`, `Select` variants (`main`, `auth`,
     `authSecondary`, `search`, plus select-only variants).
   - `badge.js`, `link.js`, `progress.js`, `slider.js`, `switch.js`,

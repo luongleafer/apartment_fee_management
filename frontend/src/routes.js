@@ -16,9 +16,11 @@ import Bill from "views/admin/bill";
 import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
+import ChangePassword from 'views/auth/changePassword';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
 import HomePage from 'views/common/HomePage';
+import { ACTIONS } from 'constants/policy';
 // Admin routes
 export const adminRoutes = [
   {
@@ -41,7 +43,7 @@ export const adminRoutes = [
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile job="You are admin" />,
+    component: <Profile />,
   },
   {
     name: 'Apartment Management',
@@ -51,11 +53,12 @@ export const adminRoutes = [
     component: <AdminApartment />,
   },
   {
-    name: 'Resident Management',
+    name: 'Account Management',
     layout: '/admin',
     path: '/resident',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
     component: <UserTable />,
+    action: ACTIONS.ACCOUNT_MANAGE,
   },
   {
     name: 'Bill Management',
@@ -73,7 +76,7 @@ export const userRoutes = [
     layout: '/user',
     path: '/profile-user',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile job="Your are User" />,
+    component: <Profile />,
   },
   {
     name: 'User Homepage',
@@ -99,6 +102,12 @@ export const authRoutes = [
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,
     component: <SignInCentered />,
+  },
+  {
+    name: 'Change Password',
+    layout: '/auth',
+    path: '/change-password',
+    component: <ChangePassword />,
   },
 ];
 

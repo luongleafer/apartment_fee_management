@@ -1,4 +1,5 @@
 import { ROLES, ROLE_VALUES, getRoleLabel, isRole } from './roles';
+import { adminRoutes } from '../routes';
 import {
   ACTIONS,
   ACTION_POLICIES,
@@ -103,8 +104,65 @@ describe('permission matrix', () => {
 describe('route policy', () => {
   it('maps the current admin routes', () => {
     expect(canAccessRoute(ROLES.STAFF, '/admin/bill')).toBe(true);
-    expect(canAccessRoute(ROLES.STAFF, '/admin/resident')).toBe(true);
     expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/apartment')).toBe(true);
+  });
+
+  it('keeps account administration (/admin/resident) ADMIN-only', () => {
+    expect(getRouteAction('/admin/resident')).toBe(ACTIONS.ACCOUNT_MANAGE);
+    expect(canAccessRoute(ROLES.ADMIN, '/admin/resident')).toBe(true);
+    expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/resident')).toBe(false);
+    expect(canAccessRoute(ROLES.STAFF, '/admin/resident')).toBe(false);
+
+    const routes = [
+      { path: '/admin/resident' },
+      { path: '/admin/dashboard' },
+    ];
+    expect(
+      filterAuthorizedRoutes(ROLES.ADMIN, routes).map((route) => route.path),
+    ).toEqual(['/admin/resident', '/admin/dashboard']);
+    expect(
+      filterAuthorizedRoutes(ROLES.ACCOUNTANT, routes).map((route) => route.path),
+    ).toEqual(['/admin/dashboard']);
+    expect(
+      filterAuthorizedRoutes(ROLES.STAFF, routes).map((route) => route.path),
+    ).toEqual(['/admin/dashboard']);
+  });
+
+  it('filters the real adminRoutes registry (layout-relative paths)', () => {
+    const pathsFor = (role) =>
+      filterAuthorizedRoutes(role, adminRoutes).map(
+        (route) => `${route.layout}${route.path}`,
+      );
+
+    expect(pathsFor(ROLES.ADMIN)).toContain('/admin/resident');
+    expect(pathsFor(ROLES.ADMIN)).toContain('/admin/dashboard');
+    expect(pathsFor(ROLES.ACCOUNTANT)).not.toContain('/admin/resident');
+    expect(pathsFor(ROLES.STAFF)).not.toContain('/admin/resident');
+    // All-role routes stay available to every role.
+    for (const role of [ROLES.ACCOUNTANT, ROLES.STAFF]) {
+      expect(pathsFor(role)).toEqual(
+        expect.arrayContaining([
+          '/admin/dashboard',
+          '/admin/profile',
+          '/admin/apartment',
+          '/admin/bill',
+        ]),
+      );
+    }
+
+    // Normalization (not the explicit `action` tag on the account route)
+    // must gate it: strip the override and filtering still excludes STAFF.
+    const withoutAction = adminRoutes.map(({ action, ...rest }) => rest);
+    expect(
+      filterAuthorizedRoutes(ROLES.STAFF, withoutAction).map(
+        (route) => `${route.layout}${route.path}`,
+      ),
+    ).not.toContain('/admin/resident');
+    expect(
+      filterAuthorizedRoutes(ROLES.ADMIN, withoutAction).map(
+        (route) => `${route.layout}${route.path}`,
+      ),
+    ).toContain('/admin/resident');
   });
 
   it('leaves unmapped routes untouched during migration', () => {

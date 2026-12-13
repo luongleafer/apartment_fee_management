@@ -138,6 +138,7 @@ export default function Navbar(props) {
             secondary={props.secondary}
             fixed={props.fixed}
             scrolled={scrolled}
+            routes={props.routes}
           />
         </Box>
       </Flex>
@@ -152,4 +153,5 @@ Navbar.propTypes = {
   secondary: PropTypes.bool,
   fixed: PropTypes.bool,
   onOpen: PropTypes.func,
+  routes: PropTypes.arrayOf(PropTypes.object),
 };

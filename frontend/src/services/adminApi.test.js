@@ -5,14 +5,14 @@
  * surface that is being migrated in M1–M4; the target contract and the known
  * exceptions are listed in `frontend/src/services/AGENTS.md`. These tests pin
  * today's behavior (paths, methods, request bodies, unwrapping) so a migration
- * changes them on purpose. Several operations are removal-slated and covered
- * as-is: `users.remove`/`batchDelete` (M1-18), `users.notify` (M5-02),
- * `bills.remove`/`confirmPayment` (M4-14), `bills.batchUpdateStatus` and
+ * changes them on purpose. Account transport moved to identityApi (M1);
+ * several remaining operations are removal-slated and covered
+ * as-is: `bills.remove`/`confirmPayment` (M4-14), `bills.batchUpdateStatus` and
  * `apartments.batchUpdateStatus` (M2-02). They assert the current code, not the
  * target contract.
  */
 import api from 'services/apiConfig';
-import { usersApi, billsApi, apartmentsApi } from './adminApi';
+import { billsApi, apartmentsApi } from './adminApi';
 
 jest.mock('services/apiConfig', () => ({
   __esModule: true,
@@ -25,12 +25,6 @@ jest.mock('services/apiConfig', () => ({
 }));
 
 const listCases = [
-  {
-    name: 'usersApi.list',
-    resource: usersApi,
-    basePath: '/admin/users',
-    filterPath: '/residents/admin/filter',
-  },
   {
     name: 'billsApi.list',
     resource: billsApi,
@@ -48,79 +42,6 @@ const listCases = [
 const payload = { name: 'Example' };
 
 const operationCases = [
-  {
-    name: 'usersApi.view',
-    resource: usersApi,
-    invoke: (resource) => resource.view(7),
-    method: 'get',
-    args: ['/admin/users/resident-info/7'],
-  },
-  {
-    name: 'usersApi.editDetail',
-    resource: usersApi,
-    invoke: (resource) => resource.editDetail(7),
-    method: 'get',
-    args: ['/admin/users/edit/7'],
-    response: { data: { resident: { id: 7, fullName: 'An' } } },
-    expected: { id: 7, fullName: 'An' },
-  },
-  {
-    name: 'usersApi.create',
-    resource: usersApi,
-    invoke: (resource) => resource.create(payload),
-    method: 'post',
-    args: ['/admin/users/add', payload],
-  },
-  {
-    name: 'usersApi.update',
-    resource: usersApi,
-    invoke: (resource) => resource.update(7, payload),
-    method: 'post',
-    args: ['/admin/users/edit/7', payload],
-  },
-  {
-    name: 'usersApi.remove',
-    resource: usersApi,
-    invoke: (resource) => resource.remove(7),
-    method: 'post',
-    args: ['/admin/users/delete/7'],
-  },
-  {
-    name: 'usersApi.activate',
-    resource: usersApi,
-    invoke: (resource) => resource.activate(7),
-    method: 'post',
-    args: ['/admin/users/activate/7'],
-  },
-  {
-    name: 'usersApi.deactivate',
-    resource: usersApi,
-    invoke: (resource) => resource.deactivate(7),
-    method: 'post',
-    args: ['/admin/users/deactivate/7'],
-  },
-  {
-    name: 'usersApi.batchActivate',
-    resource: usersApi,
-    invoke: (resource) => resource.batchActivate([1, 2]),
-    method: 'post',
-    args: ['/admin/users/batch/activate', { ids: [1, 2] }],
-  },
-  {
-    name: 'usersApi.batchDelete',
-    resource: usersApi,
-    invoke: (resource) => resource.batchDelete([1, 2]),
-    method: 'post',
-    args: ['/admin/users/batch/delete', { ids: [1, 2] }],
-  },
-  {
-    name: 'usersApi.notify',
-    resource: usersApi,
-    invoke: (resource) =>
-      resource.notify({ ids: [1, 2], message: 'hello' }),
-    method: 'post',
-    args: ['/admin/users/batch/notify', { ids: [1, 2], message: 'hello' }],
-  },
   {
     name: 'billsApi.view',
     resource: billsApi,
@@ -208,13 +129,6 @@ const operationCases = [
       resource.batchUpdateStatus({ ids: [1, 2], status: 'OCCUPIED' }),
     method: 'post',
     args: ['/apartments/batch-update-status', { ids: [1, 2], status: 'OCCUPIED' }],
-  },
-  {
-    name: 'usersApi.exportFile',
-    resource: usersApi,
-    invoke: (resource) => resource.exportFile(),
-    method: 'get',
-    args: ['/export/users', { responseType: 'blob' }],
   },
   {
     name: 'billsApi.exportFile',

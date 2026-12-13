@@ -4,7 +4,7 @@ Scope: everything under `frontend/`; repo rules in [`../AGENTS.md`](../AGENTS.md
 React SPA for the BlueMoon building's management board (problem statement: [`../docs/problem_statement.md`](../docs/problem_statement.md)); the backend is reached under `/api`. Branch `AGENTS.md` files describe today's code; [`PROGRESS.md`](PROGRESS.md)/[`TODO.md`](TODO.md) own sequencing.
 
 ## Stack and dependencies
-Versions as of 2026-12-10, per [`package.json`](package.json): React 18.3 + CRA; React Router 7; Chakra UI 2.6 + Emotion + Framer Motion; TanStack Query 5 (`src/queryClient.js`); TanStack Table 8 in the shared admin tables (`PaginatedTableModal` uses a raw Chakra table); Axios (`src/services/apiConfig.js`); `react-icons`, `react-custom-scrollbars-2`; absolute imports via `jsconfig.json` (`baseUrl: "src"`).
+Versions verified 2026-12-12 against [`package.json`](package.json): React 18.3 + CRA; React Router 7; Chakra UI 2.6 + Emotion + Framer Motion; TanStack Query 5 (`src/queryClient.js`); TanStack Table 8 in the shared admin tables (`PaginatedTableModal` uses a raw Chakra table); Axios (`src/services/apiConfig.js`); `react-icons`, `react-custom-scrollbars-2`; absolute imports via `jsconfig.json` (`baseUrl: "src"`).
 Prettier settings in `prettier.config.js` are editor config only — no Prettier dependency or script exists.
 
 ## Commands (run in `frontend/`)
@@ -36,10 +36,12 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/theme/`                 | [src/theme/AGENTS.md](src/theme/AGENTS.md)                               | Chakra theme, tokens, component variants                        |
 | `src/views/`                 | [src/views/AGENTS.md](src/views/AGENTS.md)                               | Auth, shared pages, legacy resident screens                     |
 | `src/views/admin/`           | [src/views/admin/AGENTS.md](src/views/admin/AGENTS.md)                   | Board screens index + cross-cutting rules                       |
-| `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and residents (legacy until M2)                  |
-| `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4)            |
-| `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Mixed account/resident screen (legacy until M1/M2)              |
+| `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and residents (legacy until M2; target also covers ADR 0008 apartment owners, M2-16/M2-17) |
+| `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4; target obligations/payments per ADR 0009 — see PROGRESS open decision 7) |
+| `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Account-administration screen (ADMIN-only via policy)           |
 | `src/views/admin/utilities/` | [AGENTS.md](src/views/admin/utilities/AGENTS.md)                         | Batch bill creation screens (not routed)                        |
+
+Covered via [src/AGENTS.md](src/AGENTS.md) (no separate branch file): `src/authguard/`, `src/constants/`, `src/contexts/`, `src/utils/`, `src/variables/`, `src/test/`, `src/assets/`, `src/views/auth/`, `src/views/common/` and `src/views/user/` — see the *Top-level files* / *Core subfolders* sections there (and [views/AGENTS.md](src/views/AGENTS.md) for the view folders).
 
 ## Guardrails
 Frontend-local facts only; each rule's contract is owned by the linked doc.
@@ -47,15 +49,15 @@ Frontend-local facts only; each rule's contract is owned by the linked doc.
 | #  | Frontend-local fact | Contract owner |
 | -- | ------------------- | -------------- |
 | 1  | API calls go only through `src/services/apiConfig.js`; transport layout in [services/AGENTS.md](src/services/AGENTS.md); direct `api.*` calls tracked as M5-05 | [05#quy-tắc-phía-fe](../docs/knowledge-base/05-frontend-guide.md#quy-tắc-phía-fe) |
-| 2  | Token key `token` in `localStorage`; interceptor behavior in [services/AGENTS.md](src/services/AGENTS.md) | [04#xác-thực](../docs/knowledge-base/04-api-conventions.md#xác-thực) |
+| 2  | Session keys `token`, `user`, `expiresAt` in `localStorage` (via `services/session.js`); interceptor behavior in [services/AGENTS.md](src/services/AGENTS.md) | [04#xác-thực](../docs/knowledge-base/04-api-conventions.md#xác-thực) |
 | 3  | `services/apiErrors.js` parsers (`parseApiError`/`getFieldErrors`/`isApiErrorCode`), `components/errors/FormErrors` | [04#response-lỗi](../docs/knowledge-base/04-api-conventions.md#response-lỗi) |
 | 4  | Helpers in `services/pagination.js` | [04#response-thành-công](../docs/knowledge-base/04-api-conventions.md#response-thành-công) |
-| 5  | `utils/formatters.js` (`formatVnd`, `formatDate`, `formatDateTime`, `toApiDate`, `toLocalIsoInstant`, `formatEnumLabel`) | [04#chung](../docs/knowledge-base/04-api-conventions.md#chung) |
+| 5  | `utils/formatters.js` (`formatVnd`, `formatDate`, `formatDateTime`, `toApiDate`, `toLocalIsoInstant`, `formatEnumLabel`, `ENUM_LABELS`) | [04#chung](../docs/knowledge-base/04-api-conventions.md#chung) |
 | 6  | TanStack Query via `src/hooks/` + `src/services/adminKeys.js`; invalidate the resource root | — (frontend-local) |
 | 7  | Use theme tokens; compose modals from `BaseModal`/`ConfirmModal`/`FilterModal` | [theme/AGENTS.md](src/theme/AGENTS.md), [modals/AGENTS.md](src/components/modals/AGENTS.md) |
 | 8  | Register pages in `src/routes.js` | [src/AGENTS.md](src/AGENTS.md) |
-| 9  | Exports are backend files; receipt/notice endpoints return JSON that the FE renders and prints in the browser | [04#đặt-tên-endpoint](../docs/knowledge-base/04-api-conventions.md#đặt-tên-endpoint), [reporting API](../docs/knowledge-base/modules/reporting.md#api-nháp), [billing API](../docs/knowledge-base/modules/billing.md#api-nháp) |
-| 10 | The hardcoded `admin` guard in `views/admin/user` stays until M1-18/M1-19 (see [user/AGENTS.md](src/views/admin/user/AGENTS.md)) | [identity rules](../docs/knowledge-base/modules/identity.md#quy-tắc-nghiệp-vụ) |
+| 9  | Exports are backend files (Excel exports: [reporting API](../docs/knowledge-base/modules/reporting.md#api-nháp)); receipt/notice endpoints return JSON that the FE renders and prints in the browser ([00-overview item 2](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)) | [04#đặt-tên-endpoint](../docs/knowledge-base/04-api-conventions.md#đặt-tên-endpoint), [00-overview item 2](../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt), [billing API](../docs/knowledge-base/modules/billing.md#api-nháp) |
+| 10 | Account administration in `views/admin/user` is ADMIN-only via `constants/policy.js`; self/last-admin guards are by account id in `views/admin/user/guards.js` (see [user/AGENTS.md](src/views/admin/user/AGENTS.md)). The remaining hardcoded `admin` string guard + direct calls live only in orphaned `NotifModal.js`, slated for removal in M5-02 | [identity rules](../docs/knowledge-base/modules/identity.md#quy-tắc-nghiệp-vụ) |
 
 Language boundary: these frontend files stay English (code-adjacent); `docs/knowledge-base` stays Vietnamese per [`../AGENTS.md`](../AGENTS.md) — link to it, never restate or translate it here.
 

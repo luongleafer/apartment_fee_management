@@ -18,15 +18,59 @@ call `fetch`. Current direct `api.*` calls in components are tracked as M5-05 in
 - Default export is the Axios instance (`api`).
 - Request interceptor attaches `Authorization: Bearer <token>` from
   `localStorage.getItem('token')`.
-- Response interceptor:
-  - `401` → remove `token` and `user`, clear the TanStack cache, redirect to
-    `/auth/sign-in` (unless already there).
-  - `403`/`500`/network errors → currently log only; it does not branch on
-    `error.response.data.code` yet (M1-06).
+- Response interceptor (branches on status + `error.response.data.code` via
+  `parseApiError`):
+  - `401` → clear the session (`token`/`user`/`expiresAt` via
+    `services/session.js:clearSession`), clear the TanStack cache, redirect to
+    `/auth/sign-in` (unless already there) — except a `401` from the login
+    request itself (`/auth/login`), which is rejected untouched so
+    `BAD_CREDENTIALS`/`ACCOUNT_LOCKED` stay on the form.
+  - `403` + `PASSWORD_CHANGE_REQUIRED` → redirect to `/auth/change-password`
+    without clearing the session (unless already there, or the failing
+    request is `/me/password` or `/auth/*`).
+  - other `403` → log and dispatch a `bluemoon:forbidden` window
+    `CustomEvent` (App root shows the permission toast).
+  - `500`/network errors → log only. Always rejects with the original error.
 - `getApiErrorMessage(error)` is re-exported from `services/apiErrors.js`, which
   parses the shared error contract; use `parseApiError`/`getFieldErrors`/
   `isApiErrorCode` for field mapping and `code` branching. Legacy payloads
   (string/array/field map) are still accepted.
+
+### `session.js`
+
+Session persistence over `localStorage` keys `token`, `user`, `expiresAt`:
+`setSession({token,expiresAt,user})`, `getStoredUser`/`setStoredUser`,
+`getTokenExpiresAt`, `clearSession`, `isSessionExpired(now)` (based only on
+the stored `expiresAt`; missing/unparseable → not expired by this check).
+The JWT is never decoded anywhere in app code.
+
+### `identityApi.js`
+
+Self-service identity transport per
+[identity.md](../../../docs/knowledge-base/modules/identity.md):
+`getMe()` → `GET /me` (🟢), `updateMe({fullName,email,phone})` → `PUT /me`
+(only those three fields; 🟡 planned — backend not yet implemented),
+`changePassword({currentPassword,newPassword})` → `PUT /me/password`
+(no `userId`; 🟢). **Fresh-token duty:** `PUT /me/password` returns 200 with a
+fresh `LoginResponse {token,expiresAt,user}` and revokes pre-change tokens, so
+callers must store it immediately via `storeFreshSession(data)` (validates
+like sign-in's `readLoginResponse` — non-empty token, parseable `expiresAt`,
+`isRole(user.role)` — then `session.js:setSession`) BEFORE any refetch; an
+empty/malformed body returns `null` and callers fall back to refetching `/me`.
+Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
+`parsePasswordError(error)` mapping
+`WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/`VALIDATION_ERROR` onto form
+fields — shared by the forced-change screen and the profile modal. Account
+administration below (`/admin/users*`) is 🟡 planned in identity.md: built
+against the documented contract and mock-verified, backend not yet implemented.
+**Temporary-password transport:** `createAdminUser` includes
+`temporaryPassword` in the POST body only for a non-empty string (omitted
+for undefined/null/`''`, so the server generates one);
+`resetAdminUserPassword(id, passwordOrPayload?)` accepts a string or
+`{temporaryPassword}` and posts no body when no usable password is given,
+else `{temporaryPassword}`. Create/reset responses carry
+`temporaryPassword` as a generated one-time string, or `null` when the
+admin entered their own password.
 
 ### `apiErrors.js`
 
@@ -39,7 +83,9 @@ on `message` text.
 
 Server-pagination helpers per
 [04#response-thành-công](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công):
-`buildPageQuery`, `buildQueryParams`, `normalizePageResponse` and `getPageRange`. Do not paginate
+`buildPageQuery`, `buildQueryParams`, `normalizePageResponse` and `getPageRange`
+(main helpers; also `normalizePage`/`normalizePageSize`/`normalizeSort`/`emptyPage`
+and `DEFAULT_PAGE`/`DEFAULT_PAGE_SIZE`/`MAX_PAGE_SIZE`). Do not paginate
 client-side in migrated screens. Legacy exception: `normalizePageResponse` still accepts a bare
 array instead of the `{ content, page, size, totalElements, totalPages }` page.
 
@@ -49,12 +95,10 @@ Transport-only functions grouped by resource (no Chakra, toasts, state, or
 navigation; return `response.data`). Legacy exceptions vs the
 [04 target](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công) (direct
 body, no envelope) — do not copy into new services: the shared `unwrap` tolerates
-`response.data?.data ?? response.data` for wrapped lists, and `usersApi.editDetail`
-returns `response.data.resident`.
+`response.data?.data ?? response.data` for wrapped lists.
 
-- `usersApi` — legacy `/admin/users/*` + `/residents/admin/filter`; target
-  [identity.md](../../../docs/knowledge-base/modules/identity.md) (accounts) and
-  [residence.md](../../../docs/knowledge-base/modules/residence.md) (residents).
+Account administration moved to `identityApi.js` (`/admin/users*` per
+[identity.md](../../../docs/knowledge-base/modules/identity.md)); `usersApi` was removed in M1.
 - `billsApi` — legacy `/admin/bills/*` + `/bills/filter`; target
   [billing.md](../../../docs/knowledge-base/modules/billing.md) and
   [fee.md](../../../docs/knowledge-base/modules/fee.md).

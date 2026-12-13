@@ -20,39 +20,8 @@ const fetchList = (filters, basePath, filterPath) => {
  * Components/hooks own UI concerns.
  */
 
-export const usersApi = {
-  list: (filters) => fetchList(filters, '/admin/users', '/residents/admin/filter'),
-  view: (id) =>
-    api.get(`/admin/users/resident-info/${id}`).then((response) => response.data),
-  editDetail: (id) =>
-    api.get(`/admin/users/edit/${id}`).then((response) => response.data.resident),
-  create: (payload) =>
-    api.post('/admin/users/add', payload).then((response) => response.data),
-  update: (id, payload) =>
-    api.post(`/admin/users/edit/${id}`, payload).then((response) => response.data),
-  remove: (id) =>
-    api.post(`/admin/users/delete/${id}`).then((response) => response.data),
-  activate: (id) =>
-    api.post(`/admin/users/activate/${id}`).then((response) => response.data),
-  deactivate: (id) =>
-    api.post(`/admin/users/deactivate/${id}`).then((response) => response.data),
-  batchActivate: (ids) =>
-    api
-      .post('/admin/users/batch/activate', { ids })
-      .then((response) => response.data),
-  batchDelete: (ids) =>
-    api
-      .post('/admin/users/batch/delete', { ids })
-      .then((response) => response.data),
-  notify: ({ ids, message }) =>
-    api
-      .post('/admin/users/batch/notify', { ids, message })
-      .then((response) => response.data),
-  exportFile: () =>
-    api
-      .get('/export/users', { responseType: 'blob' })
-      .then((response) => response.data),
-};
+// Account administration moved to services/identityApi.js (/admin/users*);
+// the legacy usersApi (delete/batch/notify/resident-info) is removed (M1-18).
 
 export const billsApi = {
   list: (filters) => fetchList(filters, '/admin/bills', '/bills/filter'),
@@ -110,6 +79,6 @@ export const apartmentsApi = {
       .then((response) => response.data),
 };
 
-const adminApi = { usersApi, billsApi, apartmentsApi };
+const adminApi = { billsApi, apartmentsApi };
 
 export default adminApi;
