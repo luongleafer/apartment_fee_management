@@ -224,6 +224,36 @@ class ApartmentControllerTest {
     }
 
     @Test
+    void listRejectsIgnoreCaseSortOnNumericFields() throws Exception {
+        Apartment a201 = saveApartment("201", 2, new BigDecimal("70.00"), ApartmentType.STANDARD, ApartmentStatus.VACANT);
+        Apartment a401 = saveApartment("401", 4, new BigDecimal("90.00"), ApartmentType.STANDARD, ApartmentStatus.VACANT);
+        Apartment ph01 = saveApartment("PH01", 30, new BigDecimal("150.00"), ApartmentType.PENTHOUSE, ApartmentStatus.VACANT);
+        saveOwner(a201, "Chủ 201", null, null, true, LocalDate.of(2024, 1, 1), null);
+        saveOwner(a401, "Chủ 401", null, null, true, LocalDate.of(2024, 1, 1), null);
+        saveOwner(ph01, "Chủ PH01", null, null, true, LocalDate.of(2024, 1, 1), null);
+
+        mockMvc.perform(get("/api/apartments")
+                        .param("sort", "floor,desc,ignorecase")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"));
+
+        mockMvc.perform(get("/api/apartments")
+                        .param("sort", "areaM2,asc,ignorecase")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"));
+
+        mockMvc.perform(get("/api/apartments")
+                        .param("sort", "code,asc,ignorecase")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].code", contains("201", "401", "PH01")));
+    }
+
+    @Test
     void getReturnsCurrentOwnersPrimaryFirst() throws Exception {
         Apartment apartment = saveApartment("1203", 12, new BigDecimal("75.50"), ApartmentType.STANDARD, ApartmentStatus.VACANT);
 

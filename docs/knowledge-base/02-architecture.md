@@ -109,7 +109,7 @@ backend/bluemoon/src/test/resources/application-test.properties   # H2, secret g
 
 Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạo migration cùng lúc không trùng
 số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261212_1__add_password_changed_at.sql`,
-`V20261213_1__create_residence_tables.sql`.
+`V20261213_1__create_residence_tables.sql`, `V20261213_2__add_apartment_owner_version.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 

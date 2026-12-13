@@ -11,6 +11,7 @@ import com.bluemoon.residence.entity.ApartmentOwner;
 import com.bluemoon.residence.repository.ApartmentOwnerRepository;
 import com.bluemoon.residence.repository.ApartmentRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,7 +71,7 @@ public class ApartmentOwnerService {
             ApartmentOwner saved = apartmentOwnerRepository.save(newOwner);
             apartmentOwnerRepository.flush();
             return OwnerResponse.from(saved);
-        } catch (DataIntegrityViolationException ex) {
+        } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException ex) {
             throw new ConflictException(CONCURRENT_MODIFICATION_MESSAGE);
         }
     }
@@ -121,7 +122,7 @@ public class ApartmentOwnerService {
             ApartmentOwner saved = apartmentOwnerRepository.save(owner);
             apartmentOwnerRepository.flush();
             return OwnerResponse.from(saved);
-        } catch (DataIntegrityViolationException ex) {
+        } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException ex) {
             throw new ConflictException(CONCURRENT_MODIFICATION_MESSAGE);
         }
     }

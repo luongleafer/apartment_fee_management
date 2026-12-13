@@ -108,6 +108,7 @@ căn đó, có thể sở hữu nhiều căn, một căn có thể đồng sở 
 | `from_date` | DATE | NOT NULL | Mới | Ngày bắt đầu sở hữu |
 | `to_date` | DATE | NULL, `>= from_date` | Mới | `NULL` = đang sở hữu. Chỉ ghi khi đã kết thúc (bán, sang tên) |
 | `primary_owner_apartment_id` | BIGINT | generated, UNIQUE | Mới | `apartment_id` nếu `is_primary` và `to_date IS NULL`, ngược lại `NULL` |
+| `version` | BIGINT | NOT NULL, DEFAULT 0 | Mới | Optimistic lock (`@Version`), Hibernate tự tăng mỗi lần cập nhật để chặn lost update trên dòng chủ sở hữu |
 
 ### `household`
 
@@ -348,8 +349,9 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | Thêm chủ sở hữu có `isPrimary = true` | Hạ đại diện hiện tại, `flush`, rồi mới lưu người mới (MySQL kiểm tra `UNIQUE` sau từng câu lệnh) |
 | Sửa chủ sở hữu (`PUT /apartment-owners/{id}`) | Gửi đủ `fullName`, `idNumber`, `phone`, `isPrimary`, `fromDate`, `toDate` (sửa được `fromDate` nhập nhầm). Chỉ sửa được dòng đang hiệu lực (`to_date IS NULL`). Chỉ khi `!owner.isPrimary() && request.isPrimary()` mới hạ đại diện cũ, `flush`, rồi nâng; sửa thông tin của chính đại diện thì không hạ ai. Đại diện hiện tại không được tự hạ (`isPrimary = false`) hay kết thúc (`toDate` khác `null`): phải nâng người khác trước |
 | Thứ tự kiểm tra `PUT /apartment-owners/{id}` | `404` → `OWNER_ENDED` → `INVALID_DATE_RANGE` → `INVALID_PRIMARY_OWNER`; khi đại diện gửi cả `isPrimary = false` lẫn `toDate` thì nhận thông điệp của nhánh `toDate` |
+| Khóa lạc quan `apartment_owner` | Cột `version` (`BIGINT NOT NULL DEFAULT 0`) + `@Version` trên `ApartmentOwner`: Hibernate ghi `UPDATE ... WHERE id = ? AND version = ?`; request đến sau với dữ liệu cũ nhận `409 CONFLICT` (`Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại`). Chặn lost update khiến căn mất đại diện (T2 đọc đồng sở hữu B với `is_primary = false` rồi chỉ sửa SĐT; cùng lúc T1 nâng B làm đại diện và hạ A; T2 ghi đè lại `is_primary = false` — `UNIQUE` chỉ chặn "nhiều hơn 1", không chặn "0"). Phạm vi: chỉ bảng `apartment_owner`, chỉ trong khoảng đọc–ghi của một request, client không gửi `version` (dữ liệu cũ trên form đã bị các luật `422` chặn). `DELETE /apartments/{id}` gặp xung đột tương tự trên dòng chủ sở hữu đang xóa cũng trả cùng `409` này |
 | Sang tên | `POST` chủ mới với `isPrimary = true`, rồi `PUT` từng chủ cũ với `toDate` |
-| `GET /apartments` | Query: `keyword` (chuỗi con của `code`, không phân biệt hoa thường; `%`, `_`, `\` hiểu theo nghĩa đen), `floor`, `status`, `type`, `page`, `size`, `sort`. `keyword` được trim, rỗng thì bỏ lọc; escape theo thứ tự `\` → `%` → `_`. `sort` client gửi chỉ nhận `code`, `floor`, `areaM2` (kiểm tra **trước** khi thêm mặc định); không gửi → `code,asc`; sau đó luôn nối `id,asc` làm khóa phụ; trường khác → `400 VALIDATION_ERROR` |
+| `GET /apartments` | Query: `keyword` (chuỗi con của `code`, không phân biệt hoa thường; `%`, `_`, `\` hiểu theo nghĩa đen), `floor`, `status`, `type`, `page`, `size`, `sort`. `keyword` được trim, rỗng thì bỏ lọc; escape theo thứ tự `\` → `%` → `_`. `sort` client gửi chỉ nhận `code`, `floor`, `areaM2` (kiểm tra **trước** khi thêm mặc định); không gửi → `code,asc`; sau đó luôn nối `id,asc` làm khóa phụ; trường khác → `400 VALIDATION_ERROR`. Chỉ `code` chấp nhận `ignorecase`; gửi `ignorecase` cho `floor` hoặc `areaM2` → `400 VALIDATION_ERROR` |
 | `GET /apartments/{id}/owners` | `?current=true`: chỉ dòng `to_date IS NULL`; mặc định trả cả lịch sử. Sắp `fromDate` giảm dần, rồi `id` giảm dần |
 | `GET /apartments/floors` | Mảng số tầng khác nhau, tăng dần, vd `[2, 3, 4, 5]` |
 
@@ -407,7 +409,7 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | 404 | `NOT_FOUND` | `Không tìm thấy chủ sở hữu` | id chủ sở hữu không tồn tại |
 | 409 | `CONFLICT` | `Mã căn hộ đã tồn tại` | trùng `code`, kể cả do request đồng thời |
 | 409 | `CONFLICT` | `Căn hộ đã có dữ liệu liên quan, không thể xóa` | xóa căn đã có hộ, có chủ đã kết thúc, hoặc bị khóa ngoại chặn |
-| 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | `UNIQUE` đại diện sở hữu bị vi phạm lúc `flush` |
+| 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | `UNIQUE` đại diện sở hữu bị vi phạm hoặc xung đột khóa lạc quan (`@Version`) trên `apartment_owner` lúc `flush` (khi thêm/sửa chủ sở hữu hoặc xóa căn hộ) |
 | 422 | `INVALID_PRIMARY_OWNER` | `Căn hộ phải có đúng một người đại diện sở hữu` | tạo căn với 0 hoặc nhiều hơn 1 đại diện; hạ đại diện hiện tại |
 | 422 | `INVALID_PRIMARY_OWNER` | `Hãy chọn người đại diện khác trước khi kết thúc sở hữu của người đại diện` | đặt `toDate` cho đại diện hiện tại, hoặc gửi `toDate` kèm `isPrimary = true` |
 | 422 | `OWNER_ENDED` | `Chủ sở hữu này đã kết thúc sở hữu, không thể sửa` | `PUT` dòng đã có `to_date` |

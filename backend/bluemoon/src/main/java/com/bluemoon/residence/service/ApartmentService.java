@@ -23,6 +23,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +40,7 @@ import java.util.stream.Collectors;
 public class ApartmentService {
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("code", "floor", "areaM2");
+    private static final Set<String> IGNORE_CASE_SORT_FIELDS = Set.of("code");
 
     private final ApartmentRepository apartmentRepository;
     private final ApartmentOwnerRepository apartmentOwnerRepository;
@@ -173,6 +175,8 @@ public class ApartmentService {
             apartmentRepository.flush();
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("Căn hộ đã có dữ liệu liên quan, không thể xóa");
+        } catch (ObjectOptimisticLockingFailureException ex) {
+            throw new ConflictException("Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại");
         }
     }
 
@@ -191,6 +195,9 @@ public class ApartmentService {
         Sort clientSort = pageable.getSort();
         for (Sort.Order order : clientSort) {
             if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Dữ liệu không hợp lệ");
+            }
+            if (order.isIgnoreCase() && !IGNORE_CASE_SORT_FIELDS.contains(order.getProperty())) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Dữ liệu không hợp lệ");
             }
         }

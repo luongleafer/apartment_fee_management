@@ -20,8 +20,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,6 +36,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,6 +66,12 @@ class ApartmentOwnerControllerTest {
 
     @Autowired
     private TestUsers testUsers;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private String adminToken;
     private String staffToken;
@@ -764,6 +774,115 @@ class ApartmentOwnerControllerTest {
                         .content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Chủ 1212 Cập Nhật"));
+    }
+
+    @Test
+    void staleOwnerUpdateThrowsOptimisticLockingFailure() throws Exception {
+        Apartment apartment = saveApartment("1213");
+        ApartmentOwner primaryA = saveOwner(
+                apartment, "Chủ Chính A", null, "0900000001", true,
+                LocalDate.of(2020, 1, 1), null
+        );
+        ApartmentOwner coOwnerB = saveOwner(
+                apartment, "Đồng Sở Hữu B", null, "0900000002", false,
+                LocalDate.of(2021, 1, 1), null
+        );
+
+        // T2 loads co-owner B before T1 commits (detached snapshot with isPrimary=false and old version)
+        ApartmentOwner staleB = transactionTemplate.execute(status ->
+                apartmentOwnerRepository.findById(coOwnerB.getId()).orElseThrow()
+        );
+        assertFalse(staleB.isPrimary());
+
+        // T1 promotes B to primary (demoting A) and commits
+        String promoteBody = """
+                {
+                  "fullName": "Đồng Sở Hữu B",
+                  "idNumber": null,
+                  "phone": "0900000002",
+                  "isPrimary": true,
+                  "fromDate": "2021-01-01",
+                  "toDate": null
+                }
+                """;
+        mockMvc.perform(put("/api/apartment-owners/{id}", coOwnerB.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(promoteBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isPrimary").value(true));
+
+        // T2 attempts to save its stale snapshot (phone changed, isPrimary still false) -> must be rejected
+        staleB.setPhone("0999999999");
+        assertThrows(ObjectOptimisticLockingFailureException.class, () ->
+                transactionTemplate.executeWithoutResult(status ->
+                        apartmentOwnerRepository.saveAndFlush(staleB)
+                )
+        );
+
+        // DB keeps T1's commit: B stays primary with original phone, apartment never loses its primary owner
+        ApartmentOwner reloadedA = apartmentOwnerRepository.findById(primaryA.getId()).orElseThrow();
+        ApartmentOwner reloadedB = apartmentOwnerRepository.findById(coOwnerB.getId()).orElseThrow();
+        assertFalse(reloadedA.isPrimary());
+        assertTrue(reloadedB.isPrimary());
+        assertEquals("0900000002", reloadedB.getPhone());
+        assertEquals(1L, reloadedB.getVersion());
+    }
+
+    @Test
+    void ownerVersionIncrementsOnEachUpdate() throws Exception {
+        Apartment apartment = saveApartment("1214");
+        ApartmentOwner owner = saveOwner(
+                apartment, "Chủ 1214", null, "0900000001", true,
+                LocalDate.of(2024, 1, 1), null
+        );
+
+        assertEquals(0L, queryOwnerVersion(owner.getId()));
+        assertEquals(0L, apartmentOwnerRepository.findById(owner.getId()).orElseThrow().getVersion());
+
+        String firstUpdate = """
+                {
+                  "fullName": "Chủ 1214",
+                  "idNumber": null,
+                  "phone": "0900000011",
+                  "isPrimary": true,
+                  "fromDate": "2024-01-01",
+                  "toDate": null
+                }
+                """;
+        mockMvc.perform(put("/api/apartment-owners/{id}", owner.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(firstUpdate))
+                .andExpect(status().isOk());
+        assertEquals(1L, queryOwnerVersion(owner.getId()));
+        assertEquals(1L, apartmentOwnerRepository.findById(owner.getId()).orElseThrow().getVersion());
+
+        String secondUpdate = """
+                {
+                  "fullName": "Chủ 1214",
+                  "idNumber": null,
+                  "phone": "0900000022",
+                  "isPrimary": true,
+                  "fromDate": "2024-01-01",
+                  "toDate": null
+                }
+                """;
+        mockMvc.perform(put("/api/apartment-owners/{id}", owner.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(secondUpdate))
+                .andExpect(status().isOk());
+        assertEquals(2L, queryOwnerVersion(owner.getId()));
+        assertEquals(2L, apartmentOwnerRepository.findById(owner.getId()).orElseThrow().getVersion());
+    }
+
+    private Long queryOwnerVersion(Long ownerId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT version FROM apartment_owner WHERE id = ?",
+                Long.class,
+                ownerId
+        );
     }
 
     private Apartment saveApartment(String code) {

@@ -11,6 +11,7 @@ import com.bluemoon.residence.service.ApartmentOwnerService;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -116,5 +118,81 @@ class ApartmentOwnerServiceTest {
         assertEquals(EXPECTED_CONFLICT_MESSAGE, updateConflict.getMessage());
         assertFalse(previousPrimary.isPrimary());
         verify(ownerRepoUpdate, times(2)).flush();
+    }
+
+    @Test
+    void optimisticLockingFailureOnFlushBecomes409() {
+        Apartment apartment = new Apartment();
+        apartment.setId(1L);
+
+        // Case 1: update hits optimistic locking failure on flush
+        ApartmentRepository apartmentRepoUpdate = mock(ApartmentRepository.class);
+        ApartmentOwnerRepository ownerRepoUpdate = mock(ApartmentOwnerRepository.class);
+        ApartmentOwnerService serviceUpdate = new ApartmentOwnerService(apartmentRepoUpdate, ownerRepoUpdate);
+
+        ApartmentOwner coOwner = new ApartmentOwner();
+        coOwner.setId(20L);
+        coOwner.setApartment(apartment);
+        coOwner.setFullName("Đồng Sở Hữu");
+        coOwner.setPrimary(false);
+        coOwner.setFromDate(LocalDate.of(2021, 1, 1));
+
+        when(ownerRepoUpdate.findById(20L)).thenReturn(Optional.of(coOwner));
+        when(ownerRepoUpdate.save(any(ApartmentOwner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new ObjectOptimisticLockingFailureException(ApartmentOwner.class, 20L))
+                .when(ownerRepoUpdate).flush();
+
+        UpdateOwnerRequest editRequest = new UpdateOwnerRequest(
+                "Đồng Sở Hữu",
+                null,
+                "0999999999",
+                false,
+                LocalDate.of(2021, 1, 1),
+                null
+        );
+
+        ConflictException updateConflict = assertThrows(
+                ConflictException.class,
+                () -> serviceUpdate.update(20L, editRequest)
+        );
+        assertEquals(HttpStatus.CONFLICT, updateConflict.getStatus());
+        assertEquals("CONFLICT", updateConflict.getCode());
+        assertEquals(EXPECTED_CONFLICT_MESSAGE, updateConflict.getMessage());
+        verify(ownerRepoUpdate, times(1)).flush();
+
+        // Case 2: add primary owner hits optimistic locking failure while demoting previous primary
+        ApartmentRepository apartmentRepoAdd = mock(ApartmentRepository.class);
+        ApartmentOwnerRepository ownerRepoAdd = mock(ApartmentOwnerRepository.class);
+        ApartmentOwnerService serviceAdd = new ApartmentOwnerService(apartmentRepoAdd, ownerRepoAdd);
+
+        ApartmentOwner currentPrimary = new ApartmentOwner();
+        currentPrimary.setId(10L);
+        currentPrimary.setApartment(apartment);
+        currentPrimary.setFullName("Chủ Chính Cũ");
+        currentPrimary.setPrimary(true);
+        currentPrimary.setFromDate(LocalDate.of(2020, 1, 1));
+
+        when(apartmentRepoAdd.findById(1L)).thenReturn(Optional.of(apartment));
+        when(ownerRepoAdd.findCurrentPrimaryOwnerByApartmentId(1L)).thenReturn(Optional.of(currentPrimary));
+        when(ownerRepoAdd.save(any(ApartmentOwner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new ObjectOptimisticLockingFailureException(ApartmentOwner.class, 10L))
+                .when(ownerRepoAdd).flush();
+
+        OwnerRequest addRequest = new OwnerRequest(
+                "Chủ Chính Mới",
+                null,
+                null,
+                true,
+                LocalDate.of(2025, 1, 1)
+        );
+
+        ConflictException addConflict = assertThrows(
+                ConflictException.class,
+                () -> serviceAdd.add(1L, addRequest)
+        );
+        assertEquals(HttpStatus.CONFLICT, addConflict.getStatus());
+        assertEquals("CONFLICT", addConflict.getCode());
+        assertEquals(EXPECTED_CONFLICT_MESSAGE, addConflict.getMessage());
+        verify(ownerRepoAdd, times(1)).flush();
     }
 }
