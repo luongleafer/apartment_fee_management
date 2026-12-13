@@ -1,0 +1,127 @@
+# src/services/ — API boundary and query keys
+
+Parent rules: [../../AGENTS.md](../../AGENTS.md). Contract:
+[04-api-conventions.md](../../../docs/knowledge-base/04-api-conventions.md) plus the *API* table of
+each [module](../../../docs/knowledge-base/modules/); migration order:
+[../../TODO.md](../../TODO.md).
+
+Target rule: all HTTP goes through this folder; hooks and components must not import `axios` or
+call `fetch`. Current direct `api.*` calls in components are tracked as M5-05 in
+[PROGRESS.md](../../PROGRESS.md).
+
+## Files
+
+### `apiConfig.js`
+
+- Creates the single Axios instance (`baseURL` = `REACT_APP_API_BASE_URL + '/api'`,
+  fallback `http://localhost:9090/api`).
+- Default export is the Axios instance (`api`).
+- Request interceptor attaches `Authorization: Bearer <token>` from
+  `localStorage.getItem('token')`.
+- Response interceptor (branches on status + `error.response.data.code` via
+  `parseApiError`):
+  - `401` → clear the session (`token`/`user`/`expiresAt` via
+    `services/session.js:clearSession`), clear the TanStack cache, redirect to
+    `/auth/sign-in` (unless already there) — except a `401` from the login
+    request itself (`/auth/login`), which is rejected untouched so
+    `BAD_CREDENTIALS`/`ACCOUNT_LOCKED` stay on the form.
+  - `403` + `PASSWORD_CHANGE_REQUIRED` → redirect to `/auth/change-password`
+    without clearing the session (unless already there, or the failing
+    request is `/me/password` or `/auth/*`).
+  - other `403` → log and dispatch a `bluemoon:forbidden` window
+    `CustomEvent` (App root shows the permission toast).
+  - `500`/network errors → log only. Always rejects with the original error.
+- `getApiErrorMessage(error)` is re-exported from `services/apiErrors.js`, which
+  parses the shared error contract; use `parseApiError`/`getFieldErrors`/
+  `isApiErrorCode` for field mapping and `code` branching. Legacy payloads
+  (string/array/field map) are still accepted.
+
+### `session.js`
+
+Session persistence over `localStorage` keys `token`, `user`, `expiresAt`:
+`setSession({token,expiresAt,user})`, `getStoredUser`/`setStoredUser`,
+`getTokenExpiresAt`, `clearSession`, `isSessionExpired(now)` (based only on
+the stored `expiresAt`; missing/unparseable → not expired by this check).
+The JWT is never decoded anywhere in app code.
+
+### `identityApi.js`
+
+Self-service identity transport per
+[identity.md](../../../docs/knowledge-base/modules/identity.md):
+`getMe()` → `GET /me` (🟢), `updateMe({fullName,email,phone})` → `PUT /me`
+(only those three fields; 🟡 planned — backend not yet implemented),
+`changePassword({currentPassword,newPassword})` → `PUT /me/password`
+(no `userId`; 🟢). **Fresh-token duty:** `PUT /me/password` returns 200 with a
+fresh `LoginResponse {token,expiresAt,user}` and revokes pre-change tokens, so
+callers must store it immediately via `storeFreshSession(data)` (validates
+like sign-in's `readLoginResponse` — non-empty token, parseable `expiresAt`,
+`isRole(user.role)` — then `session.js:setSession`) BEFORE any refetch; an
+empty/malformed body returns `null` and callers fall back to refetching `/me`.
+Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
+`parsePasswordError(error)` mapping
+`WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/`VALIDATION_ERROR` onto form
+fields — shared by the forced-change screen and the profile modal. Account
+administration below (`/admin/users*`) is 🟡 planned in identity.md: built
+against the documented contract and mock-verified, backend not yet implemented.
+**Temporary-password transport:** `createAdminUser` includes
+`temporaryPassword` in the POST body only for a non-empty string (omitted
+for undefined/null/`''`, so the server generates one);
+`resetAdminUserPassword(id, passwordOrPayload?)` accepts a string or
+`{temporaryPassword}` and posts no body when no usable password is given,
+else `{temporaryPassword}`. Create/reset responses carry
+`temporaryPassword` as a generated one-time string, or `null` when the
+admin entered their own password.
+
+### `apiErrors.js`
+
+Parser for the error contract in
+[04#response-lỗi](../../../docs/knowledge-base/04-api-conventions.md#response-lỗi). Returns
+`{ status, code, message, errors[], fieldErrors, isNetworkError }`; never branch
+on `message` text.
+
+### `pagination.js`
+
+Server-pagination helpers per
+[04#response-thành-công](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công):
+`buildPageQuery`, `buildQueryParams`, `normalizePageResponse` and `getPageRange`
+(main helpers; also `normalizePage`/`normalizePageSize`/`normalizeSort`/`emptyPage`
+and `DEFAULT_PAGE`/`DEFAULT_PAGE_SIZE`/`MAX_PAGE_SIZE`). Do not paginate
+client-side in migrated screens. Legacy exception: `normalizePageResponse` still accepts a bare
+array instead of the `{ content, page, size, totalElements, totalPages }` page.
+
+### `adminApi.js` (legacy endpoints — migrating in M1–M4)
+
+Transport-only functions grouped by resource (no Chakra, toasts, state, or
+navigation; return `response.data`). Legacy exceptions vs the
+[04 target](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công) (direct
+body, no envelope) — do not copy into new services: the shared `unwrap` tolerates
+`response.data?.data ?? response.data` for wrapped lists.
+
+Account administration moved to `identityApi.js` (`/admin/users*` per
+[identity.md](../../../docs/knowledge-base/modules/identity.md)); `usersApi` was removed in M1.
+- `billsApi` — legacy `/admin/bills/*` + `/bills/filter`; target
+  [billing.md](../../../docs/knowledge-base/modules/billing.md) and
+  [fee.md](../../../docs/knowledge-base/modules/fee.md).
+- `apartmentsApi` — legacy `/apartments/list`, `/apartments/filter`,
+  `/admin/apartment-list/*`; target
+  [residence.md](../../../docs/knowledge-base/modules/residence.md).
+
+Some legacy writes use `POST`; the method/path replacement for each old path is
+in the module *API* tables (its *Thay cho API cũ* column) — never change paths by
+guesswork.
+
+### `adminKeys.js`
+
+Query-key factory for admin resources. List keys are nested under a resource
+root (`['admin', 'users', ...]`) so
+`invalidateQueries({ queryKey: adminKeys.users.root })` refreshes every filtered
+and unfiltered variant. Add new keys here rather than inline arrays.
+
+## Adding an API module
+
+1. Create `services/<module>.js` and import `api` from `services/apiConfig`.
+2. Export plain functions that accept DTO payloads and return data.
+3. Add a key factory (or extend `adminKeys`) if TanStack Query is used.
+4. Take endpoints and field names from the module *API* tables under
+   [`docs/knowledge-base/modules/`](../../../docs/knowledge-base/modules/); never
+   guess them. Migration order is in [../../TODO.md](../../TODO.md).

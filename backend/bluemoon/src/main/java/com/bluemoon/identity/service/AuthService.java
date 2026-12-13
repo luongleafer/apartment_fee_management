@@ -77,13 +77,6 @@ public class AuthService {
         userAccountRepository.save(account);
 
         IssuedToken issued = jwtService.issue(account);
-        UserSummary summary = new UserSummary(
-                account.getId(),
-                account.getUsername(),
-                account.getFullName(),
-                account.getRole(),
-                account.isMustChangePassword()
-        );
-        return new LoginResponse(issued.token(), issued.expiresAt(), summary);
+        return new LoginResponse(issued.token(), issued.expiresAt(), UserSummary.from(account));
     }
 }

@@ -1,0 +1,35 @@
+# src/views/admin/ — board management screens
+
+Parent rules: [../AGENTS.md](../AGENTS.md). Milestones: [../../../TODO.md](../../../TODO.md).
+
+| Folder       | Branch file                                | Route / purpose                                                                                  | Owning module doc |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------ | ----------------- |
+| `apartment/` | [apartment/AGENTS.md](apartment/AGENTS.md) | `/admin/apartment` — apartment CRUD, residents, legacy batch status                              | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
+| `bill/`      | [bill/AGENTS.md](bill/AGENTS.md)           | `/admin/bill` — legacy bill CRUD, batch status, payment verify (target M4: obligations/payments) | [billing.md](../../../../docs/knowledge-base/modules/billing.md), [fee.md](../../../../docs/knowledge-base/modules/fee.md) |
+| `user/`      | [user/AGENTS.md](user/AGENTS.md)           | `/admin/resident` — account-administration screen (ADMIN-only via policy)                        | [identity.md](../../../../docs/knowledge-base/modules/identity.md) |
+| `utilities/` | [utilities/AGENTS.md](utilities/AGENTS.md) | Legacy batch bill creation screens (**not routed**)                                              | [billing.md](../../../../docs/knowledge-base/modules/billing.md) (v2) |
+
+Screens follow the list/table/modal/filter pattern in `views/AGENTS.md`. Server
+state comes from `hooks/admin/*`; transport comes from `services/adminApi.js`
+for apartment/bill, `services/identityApi.js` for `user/` account
+administration (exception: the utilities screens call `api` directly —
+tracked as M5-05).
+
+## Cross-cutting rules
+
+- Account administration is ADMIN-only via `constants/policy.js`
+  (`ACTIONS.ACCOUNT_MANAGE` on `/admin/resident` in `routes.js`); self/last-admin
+  guards are by account id in [user/guards.js](user/guards.js) (see
+  [user/AGENTS.md](user/AGENTS.md)). The remaining hardcoded `admin` string
+  guard + direct calls live only in orphaned `user/NotifModal.js`, slated for
+  removal in M5-02.
+- Use the legacy enum spellings only in the current screens (`OCCUPIED`, `RENT`,
+  `PENDING`, `THUONGTRU`, `TAMTRU`, …); target fields and enums are in
+  [03-erd.md](../../../../docs/knowledge-base/03-erd.md) and each module's
+  *Dữ liệu* section.
+- Batch/destructive operations confirm via
+  [ConfirmModal](../../components/modals/AGENTS.md) and surface errors following
+  [services/AGENTS.md](../../services/AGENTS.md).
+- `views/admin/utilities/` is not referenced by `routes.js` (M4-15 covers v2
+  utility import); the route/icon rule is in
+  [src/AGENTS.md](../../AGENTS.md).
