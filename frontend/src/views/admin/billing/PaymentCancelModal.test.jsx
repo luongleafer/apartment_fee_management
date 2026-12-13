@@ -8,8 +8,8 @@ describe('PaymentCancelModal (boilerplate)', () => {
     renderWithProviders(
       <PaymentCancelModal isOpen canCancel={false} payment={{ id: 1 }} onConfirm={jest.fn()} onClose={jest.fn()} />,
     );
-    expect(screen.queryByText(/cancel payment/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/cancel reason/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/hủy thanh toán/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/lý do hủy/i)).not.toBeInTheDocument();
   });
 
   it('confirm disabled until reason typed; submits trimmed reason', () => {
@@ -17,9 +17,9 @@ describe('PaymentCancelModal (boilerplate)', () => {
     renderWithProviders(
       <PaymentCancelModal isOpen canCancel payment={{ id: 1 }} onConfirm={onConfirm} onClose={jest.fn()} />,
     );
-    const confirm = screen.getByRole('button', { name: /confirm cancel/i });
+    const confirm = screen.getByRole('button', { name: /^xác nhận hủy$/i });
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/cancel reason/i), { target: { value: '  sai số tiền  ' } });
+    fireEvent.change(screen.getByLabelText(/lý do hủy/i), { target: { value: '  sai số tiền  ' } });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledWith({ cancelReason: 'sai số tiền' });
@@ -31,8 +31,8 @@ describe('PaymentCancelModal (boilerplate)', () => {
     const { rerender } = renderWithProviders(
       <PaymentCancelModal isOpen canCancel payment={{ id: 1 }} onConfirm={onConfirm} onClose={onClose} />,
     );
-    fireEvent.change(screen.getByLabelText(/cancel reason/i), { target: { value: 'first reason' } });
-    expect(screen.getByRole('button', { name: /confirm cancel/i })).not.toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/lý do hủy/i), { target: { value: 'first reason' } });
+    expect(screen.getByRole('button', { name: /^xác nhận hủy$/i })).not.toBeDisabled();
 
     rerender(
       <PaymentCancelModal isOpen={false} canCancel payment={{ id: 1 }} onConfirm={onConfirm} onClose={onClose} />,
@@ -40,15 +40,15 @@ describe('PaymentCancelModal (boilerplate)', () => {
     rerender(
       <PaymentCancelModal isOpen canCancel payment={{ id: 1 }} onConfirm={onConfirm} onClose={onClose} />,
     );
-    expect(screen.getByLabelText(/cancel reason/i)).toHaveValue('');
-    expect(screen.getByRole('button', { name: /confirm cancel/i })).toBeDisabled();
+    expect(screen.getByLabelText(/lý do hủy/i)).toHaveValue('');
+    expect(screen.getByRole('button', { name: /^xác nhận hủy$/i })).toBeDisabled();
 
     // Switching to a different payment also resets.
-    fireEvent.change(screen.getByLabelText(/cancel reason/i), { target: { value: 'second reason' } });
+    fireEvent.change(screen.getByLabelText(/lý do hủy/i), { target: { value: 'second reason' } });
     rerender(
       <PaymentCancelModal isOpen canCancel payment={{ id: 2 }} onConfirm={onConfirm} onClose={onClose} />,
     );
-    expect(screen.getByLabelText(/cancel reason/i)).toHaveValue('');
-    expect(screen.getByRole('button', { name: /confirm cancel/i })).toBeDisabled();
+    expect(screen.getByLabelText(/lý do hủy/i)).toHaveValue('');
+    expect(screen.getByRole('button', { name: /^xác nhận hủy$/i })).toBeDisabled();
   });
 });

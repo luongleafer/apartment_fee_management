@@ -44,8 +44,8 @@ describe('PeriodList (boilerplate)', () => {
     renderWithProviders(<PeriodList canWrite />);
     expect(await screen.findByText(fee.period.name)).toBeInTheDocument();
     expect(await screen.findByText(openPeriod.name)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^create$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^tạo mới$/i })).toBeInTheDocument();
     // Exactly one Edit button: the DRAFT one only.
-    expect(screen.getAllByRole('button', { name: /^edit$/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^sửa$/i })).toHaveLength(1);
   });
 });

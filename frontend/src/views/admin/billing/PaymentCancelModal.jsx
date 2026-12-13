@@ -18,17 +18,17 @@ export default function PaymentCancelModal({ isOpen, onClose, payment, onConfirm
   };
   return (
     <BaseModal
-      isOpen={isOpen} onClose={onClose} title="Cancel payment" size="md"
+      isOpen={isOpen} onClose={onClose} title="Hủy thanh toán" size="md"
       footer={
         <>
-          <Button variant="ghost" mr={3} onClick={onClose}>Cancel</Button>
-          <Button colorScheme="red" onClick={handleConfirm} isLoading={isCancelling} isDisabled={!trimmed}>Confirm cancel</Button>
+          <Button variant="ghost" mr={3} onClick={onClose}>Hủy</Button>
+          <Button colorScheme="red" onClick={handleConfirm} isLoading={isCancelling} isDisabled={!trimmed}>Xác nhận hủy</Button>
         </>
       }
     >
       <VStack align="stretch" spacing={3}>
-        {payment && <div>Payment {payment.id ?? payment.paymentId ?? ''}</div>}
-        <Textarea aria-label="Cancel reason" placeholder="Cancel reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+        {payment && <div>Thanh toán {payment.id ?? payment.paymentId ?? ''}</div>}
+        <Textarea aria-label="Lý do hủy" placeholder="Lý do hủy" value={reason} onChange={(e) => setReason(e.target.value)} />
       </VStack>
     </BaseModal>
   );

@@ -4,6 +4,7 @@ import BaseModal from 'components/modals/BaseModal';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
 import FormErrors from 'components/errors/FormErrors';
+import { formatEnumLabel } from 'utils/formatters';
 
 // M3-04/M3-05 boilerplate. unitPriceOverride field only — the effective-date
 // rule is open decision 5; do not encode any rule disabling the field.
@@ -53,37 +54,37 @@ export default function PeriodModal({ isOpen, onClose, initialValues, onSave, is
 
   return (
     <BaseModal
-      isOpen={isOpen} onClose={onClose} title={iv.id ? 'Edit period' : 'Create period'} size="md"
+      isOpen={isOpen} onClose={onClose} title={iv.id ? 'Sửa đợt thu' : 'Tạo đợt thu'} size="md"
       formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
-          <Button variant="ghost" mr={3} onClick={onClose}>Cancel</Button>
-          {!isReadOnly && <Button type="submit" isLoading={isSaving}>Save</Button>}
+          <Button variant="ghost" mr={3} onClick={onClose}>Hủy</Button>
+          {!isReadOnly && <Button type="submit" isLoading={isSaving}>Lưu</Button>}
         </>
       }
     >
       <VStack spacing={4} align="stretch">
         <FormErrors errors={serverErrors} />
-        <FormInput label="Name" name="name" value={form.name} onChange={set('name')} isDisabled={isReadOnly} mb="0" />
-        <FormSelect label="Type" name="type" value={form.type} onChange={set('type')} isDisabled={isReadOnly} mb="0">
-          <option value="MONTHLY">MONTHLY</option>
-          <option value="CAMPAIGN">CAMPAIGN</option>
+        <FormInput label="Tên" name="name" value={form.name} onChange={set('name')} isDisabled={isReadOnly} mb="0" />
+        <FormSelect label="Loại" name="type" value={form.type} onChange={set('type')} isDisabled={isReadOnly} mb="0">
+          <option value="MONTHLY">{formatEnumLabel('MONTHLY')}</option>
+          <option value="CAMPAIGN">{formatEnumLabel('CAMPAIGN')}</option>
         </FormSelect>
-        <FormInput label="Start Date" name="startDate" type="date" value={form.startDate} onChange={set('startDate')} isDisabled={isReadOnly} mb="0" />
-        <FormInput label="End Date" name="endDate" type="date" value={form.endDate} onChange={set('endDate')} isDisabled={isReadOnly} mb="0" />
-        <FormInput label="Due Date" name="dueDate" type="date" value={form.dueDate} onChange={set('dueDate')} isDisabled={isReadOnly} mb="0" />
+        <FormInput label="Ngày bắt đầu" name="startDate" type="date" value={form.startDate} onChange={set('startDate')} isDisabled={isReadOnly} mb="0" />
+        <FormInput label="Ngày kết thúc" name="endDate" type="date" value={form.endDate} onChange={set('endDate')} isDisabled={isReadOnly} mb="0" />
+        <FormInput label="Hạn nộp" name="dueDate" type="date" value={form.dueDate} onChange={set('dueDate')} isDisabled={isReadOnly} mb="0" />
         <Box>
           {fees.map((row, idx) => (
             <HStack key={idx} spacing={2} mb={2}>
-              <FormInput label={`Fee Type ID ${idx + 1}`} name={`feeTypeId-${idx}`} type="number" value={row.feeTypeId} onChange={setFee(idx, 'feeTypeId')} isDisabled={isReadOnly} mb="0" />
-              <FormInput label={`Unit Price Override ${idx + 1}`} name={`unitPriceOverride-${idx}`} type="number" value={row.unitPriceOverride} onChange={setFee(idx, 'unitPriceOverride')} isDisabled={isReadOnly} mb="0" />
+              <FormInput label={`Mã loại phí ${idx + 1}`} name={`feeTypeId-${idx}`} type="number" value={row.feeTypeId} onChange={setFee(idx, 'feeTypeId')} isDisabled={isReadOnly} mb="0" />
+              <FormInput label={`Đơn giá ghi đè ${idx + 1}`} name={`unitPriceOverride-${idx}`} type="number" value={row.unitPriceOverride} onChange={setFee(idx, 'unitPriceOverride')} isDisabled={isReadOnly} mb="0" />
               {!isReadOnly && (
-                <Button size="sm" onClick={() => setFees((r) => r.filter((_, i) => i !== idx))}>Remove</Button>
+                <Button size="sm" onClick={() => setFees((r) => r.filter((_, i) => i !== idx))}>Xóa phí</Button>
               )}
             </HStack>
           ))}
           {!isReadOnly && (
-            <Button size="sm" onClick={() => setFees((r) => [...r, { feeTypeId: '', unitPriceOverride: '' }])}>Add fee</Button>
+            <Button size="sm" onClick={() => setFees((r) => [...r, { feeTypeId: '', unitPriceOverride: '' }])}>Thêm phí</Button>
           )}
         </Box>
       </VStack>

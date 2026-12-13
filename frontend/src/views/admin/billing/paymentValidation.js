@@ -46,16 +46,16 @@ export function normalizePaymentItems(items) {
 export function validatePaymentItems(items, obligationsById = {}) {
   const errors = [];
   if (!Array.isArray(items) || items.length === 0) {
-    return [{ code: 'EMPTY_ITEMS', message: 'At least one payment item is required.' }];
+    return [{ code: 'EMPTY_ITEMS', message: 'Cần ít nhất một mục thanh toán.' }];
   }
   const normalized = normalizePaymentItems(items);
   const sums = new Map();
 
   normalized.forEach((item, index) => {
     if (!Number.isInteger(item.amount) || Number.isNaN(item.amount)) {
-      errors.push({ index, code: 'INVALID_AMOUNT', message: `Item ${index + 1}: amount must be an integer VND amount.` });
+      errors.push({ index, code: 'INVALID_AMOUNT', message: `Mục ${index + 1}: số tiền phải là số nguyên VND.` });
     } else if (item.amount <= 0) {
-      errors.push({ index, code: 'INVALID_AMOUNT', message: `Item ${index + 1}: amount must be greater than 0.` });
+      errors.push({ index, code: 'INVALID_AMOUNT', message: `Mục ${index + 1}: số tiền phải lớn hơn 0.` });
     }
 
     const hasObligation = item.obligationId !== null && item.obligationId !== undefined;
@@ -64,20 +64,20 @@ export function validatePaymentItems(items, obligationsById = {}) {
 
     if (hasObligation) {
       if (Object.keys(obligationsById).length > 0 && !(item.obligationId in obligationsById)) {
-        errors.push({ index, obligationId: item.obligationId, code: 'UNKNOWN_OBLIGATION', message: `Item ${index + 1}: unknown obligation ${item.obligationId}.` });
+        errors.push({ index, obligationId: item.obligationId, code: 'UNKNOWN_OBLIGATION', message: `Mục ${index + 1}: khoản phải nộp ${item.obligationId} không tồn tại.` });
       }
       if (hasPeriod || hasFeeType) {
-        errors.push({ index, obligationId: item.obligationId, code: 'INVALID_ITEM_SHAPE', message: `Item ${index + 1}: an obligation item must not also carry periodId/feeTypeId.` });
+        errors.push({ index, obligationId: item.obligationId, code: 'INVALID_ITEM_SHAPE', message: `Mục ${index + 1}: mục khoản phải nộp không được có thêm mã đợt thu/mã loại phí.` });
       }
       if (Number.isInteger(item.amount) && item.amount > 0) {
         sums.set(item.obligationId, (sums.get(item.obligationId) || 0) + item.amount);
       }
     } else if (hasPeriod || hasFeeType) {
       if (!hasPeriod || !hasFeeType) {
-        errors.push({ index, code: 'INVALID_ITEM_SHAPE', message: `Item ${index + 1}: a voluntary item needs both periodId and feeTypeId.` });
+        errors.push({ index, code: 'INVALID_ITEM_SHAPE', message: `Mục ${index + 1}: mục tự nguyện cần cả mã đợt thu và mã loại phí.` });
       }
     } else {
-      errors.push({ index, code: 'INVALID_ITEM_SHAPE', message: `Item ${index + 1}: specify an obligationId or periodId+feeTypeId.` });
+      errors.push({ index, code: 'INVALID_ITEM_SHAPE', message: `Mục ${index + 1}: hãy nhập mã khoản phải nộp hoặc mã đợt thu + mã loại phí.` });
     }
   });
 
@@ -92,7 +92,7 @@ export function validatePaymentItems(items, obligationsById = {}) {
           index,
           obligationId,
           code: 'OVERPAYMENT',
-          message: `Overpayment: amount exceeds remaining balance (${remaining} VND) for obligation ${obligationId}.`,
+          message: `Nộp thừa: số tiền vượt quá số còn phải nộp (${remaining} VND) cho khoản phải nộp ${obligationId}.`,
         });
       }
     }

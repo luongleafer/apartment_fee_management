@@ -21,7 +21,7 @@ export default function PeriodList({ canWrite = false }) {
   const detailFees = detailPeriod?.periodFees || [];
 
   if (query.isLoading) return <Spinner />;
-  if (query.isError) return <Text color="red.500">Failed to load periods.</Text>;
+  if (query.isError) return <Text color="red.500">Không tải được danh sách đợt thu.</Text>;
 
   const openCreate = () => { setEditing(null); setModalOpen(true); };
   const openEdit = (row) => { setEditing(row); setModalOpen(true); };
@@ -38,16 +38,16 @@ export default function PeriodList({ canWrite = false }) {
 
   return (
     <Box>
-      {canWrite && <Button onClick={openCreate} mb={3}>Create</Button>}
+      {canWrite && <Button onClick={openCreate} mb={3}>Tạo mới</Button>}
       <Table variant="simple">
         <Thead>
           <Tr>
-            <Th>Name</Th><Th>Type</Th><Th>Start Date</Th><Th>End Date</Th><Th>Due Date</Th><Th>Status</Th>
-            {canWrite && <Th>Actions</Th>}
+            <Th>Tên</Th><Th>Loại</Th><Th>Ngày bắt đầu</Th><Th>Ngày kết thúc</Th><Th>Hạn nộp</Th><Th>Trạng thái</Th>
+            {canWrite && <Th>Thao tác</Th>}
           </Tr>
         </Thead>
         <Tbody>
-          {rows.length === 0 && <Tr><Td colSpan={canWrite ? 7 : 6}>No periods</Td></Tr>}
+          {rows.length === 0 && <Tr><Td colSpan={canWrite ? 7 : 6}>Chưa có đợt thu nào</Td></Tr>}
           {rows.map((row) => (
             <Tr key={row.id} onClick={() => setSelectedId(row.id)} cursor="pointer">
               <Td>{row.name}</Td>
@@ -59,7 +59,7 @@ export default function PeriodList({ canWrite = false }) {
               {canWrite && (
                 <Td onClick={(e) => e.stopPropagation()}>
                   {row.status === 'DRAFT' && (
-                    <Button size="sm" onClick={() => openEdit(row)}>Edit</Button>
+                    <Button size="sm" onClick={() => openEdit(row)}>Sửa</Button>
                   )}
                 </Td>
               )}
@@ -68,17 +68,17 @@ export default function PeriodList({ canWrite = false }) {
         </Tbody>
       </Table>
       <Box mt={3}>
-        <Button size="sm" mr={2} isDisabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
-        <Button size="sm" isDisabled={(query.data?.totalPages || 1) <= page + 1} onClick={() => setPage((p) => p + 1)}>Next</Button>
+        <Button size="sm" mr={2} isDisabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Trước</Button>
+        <Button size="sm" isDisabled={(query.data?.totalPages || 1) <= page + 1} onClick={() => setPage((p) => p + 1)}>Sau</Button>
       </Box>
 
       {selectedId !== null && detailPeriod && (
         <Box mt={6}>
           <Heading size="md">{detailPeriod.name}</Heading>
           <Table variant="simple" mt={3}>
-            <Thead><Tr><Th>Fee Type ID</Th><Th>Unit Price Override</Th></Tr></Thead>
+            <Thead><Tr><Th>Mã loại phí</Th><Th>Đơn giá ghi đè</Th></Tr></Thead>
             <Tbody>
-              {detailFees.length === 0 && <Tr><Td colSpan={2}>No period fees</Td></Tr>}
+              {detailFees.length === 0 && <Tr><Td colSpan={2}>Chưa có phí trong đợt thu</Td></Tr>}
               {detailFees.map((f, i) => (
                 <Tr key={i}>
                   <Td>{f.feeTypeId}</Td>

@@ -24,7 +24,7 @@ describe('ObligationsList (boilerplate)', () => {
     const row = screen.getByText(formatVnd(billing.obligation.amountDue)).closest('tr');
     fireEvent.click(row);
     // Detail snapshot renders "Amount Due: <value>" and "Remaining: <value>".
-    await screen.findByText(/remaining:/i);
+    await screen.findByText(/còn lại:/i);
     expect(screen.getAllByText(formatVnd(billing.obligation.amountDue)).length).toBeGreaterThan(0);
   });
 });

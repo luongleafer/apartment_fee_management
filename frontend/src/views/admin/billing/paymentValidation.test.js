@@ -48,7 +48,7 @@ describe('paymentValidation', () => {
   it('overpayment: amount > remaining -> OVERPAYMENT', () => {
     const errs = validatePaymentItems([{ obligationId: 501, amount: 598501 }], byId);
     expect(errs.some((e) => e.code === 'OVERPAYMENT')).toBe(true);
-    expect(errs[0].message).toMatch(/overpayment/i);
+    expect(errs[0].message).toMatch(/nộp thừa/i);
   });
 
   it('duplicate obligation items summed vs remaining', () => {

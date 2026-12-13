@@ -31,7 +31,7 @@ export default function PeriodActions({ period, canPublishClose = true, onPublis
     } catch (error) {
       const parsed = parseApiError(error);
       if (parsed.code === 'PERIOD_ALREADY_PUBLISHED' || parsed.status === 409) {
-        setErrorMessage(parsed.message || 'Period already published.');
+        setErrorMessage(parsed.message || 'Đợt thu đã được phát hành.');
       } else {
         setErrorMessage(parsed.message);
       }
@@ -44,17 +44,18 @@ export default function PeriodActions({ period, canPublishClose = true, onPublis
         <Alert status="error" mb={3}>{errorMessage}</Alert>
       )}
       <HStack spacing={2}>
-        {showPublish && <Button size="sm" onClick={() => setPending('publish')}>Publish</Button>}
-        {showClose && <Button size="sm" onClick={() => setPending('close')}>Close</Button>}
+        {showPublish && <Button size="sm" onClick={() => setPending('publish')}>Phát hành</Button>}
+        {showClose && <Button size="sm" onClick={() => setPending('close')}>Đóng đợt</Button>}
       </HStack>
       <ConfirmModal
         isOpen={pending !== null}
         onClose={() => setPending(null)}
-        title={pending === 'publish' ? 'Publish period' : 'Close period'}
+        title={pending === 'publish' ? 'Phát hành đợt thu' : 'Đóng đợt'}
         message={pending === 'publish'
-          ? 'Publish this period? Obligations will be generated.'
-          : 'Close this period?'}
-        confirmLabel={pending === 'publish' ? 'Publish' : 'Close'}
+          ? 'Phát hành đợt thu này? Các khoản phải nộp sẽ được tạo.'
+          : 'Đóng đợt thu này?'}
+        cancelLabel="Hủy"
+        confirmLabel={pending === 'publish' ? 'Phát hành' : 'Đóng đợt'}
         onConfirm={handleConfirm}
         isConfirming={mutations.publishPeriod.isPending || mutations.closePeriod.isPending}
       />

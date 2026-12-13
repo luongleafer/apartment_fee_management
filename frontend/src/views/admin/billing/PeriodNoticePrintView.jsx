@@ -14,18 +14,18 @@ export default function PeriodNoticePrintView({ period, notices, noticeData }) {
   };
   return (
     <Box className="period-notice-print-view">
-      <Heading size="md">Period Notice</Heading>
+      <Heading size="md">Thông báo thu tiền</Heading>
       <VStack align="stretch" spacing={2} mt={3}>
-        {p.name && <Text>Period: {p.name}</Text>}
-        {p.dueDate && <Text>Due Date: {formatDate(p.dueDate)}</Text>}
+        {p.name && <Text>Đợt thu: {p.name}</Text>}
+        {p.dueDate && <Text>Hạn nộp: {formatDate(p.dueDate)}</Text>}
         {rows.map((n, i) => (
           <Text key={i}>
-            {n.apartmentCode ?? n.apartmentId ?? n.householdId ?? `Notice ${i + 1}`}
+            {n.apartmentCode ?? n.apartmentId ?? n.householdId ?? `Thông báo ${i + 1}`}
             {n.amountDue !== undefined ? `: ${formatVnd(n.amountDue)}` : ''}
           </Text>
         ))}
       </VStack>
-      <Button mt={4} onClick={handlePrint}>Print</Button>
+      <Button mt={4} onClick={handlePrint}>In</Button>
     </Box>
   );
 }

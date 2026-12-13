@@ -5,26 +5,26 @@ import { remainingForObligation } from './paymentValidation';
 
 // M4-04 boilerplate: snapshot layout. ADR 0009 — apartmentId ?? householdId.
 export default function ObligationDetail({ obligation }) {
-  if (!obligation) return <Text>Select an obligation</Text>;
+  if (!obligation) return <Text>Chọn một khoản phải nộp</Text>;
   const hasApartment = obligation.apartmentId !== null && obligation.apartmentId !== undefined;
   const scopeId = hasApartment ? obligation.apartmentId : obligation.householdId;
   return (
     <Box mt={6}>
-      <Heading size="md">Obligation Detail</Heading>
+      <Heading size="md">Chi tiết khoản phải nộp</Heading>
       <VStack align="stretch" spacing={2} mt={3}>
-        <Text>Period ID: {obligation.periodId ?? '—'}</Text>
-        <Text>Fee Type ID: {obligation.feeTypeId ?? '—'}</Text>
+        <Text>Mã đợt thu: {obligation.periodId ?? '—'}</Text>
+        <Text>Mã loại phí: {obligation.feeTypeId ?? '—'}</Text>
         {hasApartment ? (
-          <Text>Apartment ID: {scopeId ?? '—'}</Text>
+          <Text>Mã căn hộ: {scopeId ?? '—'}</Text>
         ) : (
-          <Text>Household ID (snapshot): {scopeId ?? '—'}</Text>
+          <Text>Mã hộ gia đình (bản chụp): {scopeId ?? '—'}</Text>
         )}
-        <Text>Quantity: {obligation.quantity ?? '—'}</Text>
-        <Text>Unit Price: {formatVnd(obligation.unitPrice)}</Text>
-        <Text>Amount Due: {formatVnd(obligation.amountDue)}</Text>
-        <Text>Amount Paid: {formatVnd(obligation.amountPaid)}</Text>
-        <Text>Remaining: {formatVnd(remainingForObligation(obligation))}</Text>
-        <Text>Status: {formatEnumLabel(obligation.status)}</Text>
+        <Text>Số lượng: {obligation.quantity ?? '—'}</Text>
+        <Text>Đơn giá: {formatVnd(obligation.unitPrice)}</Text>
+        <Text>Số tiền phải nộp: {formatVnd(obligation.amountDue)}</Text>
+        <Text>Số tiền đã nộp: {formatVnd(obligation.amountPaid)}</Text>
+        <Text>Còn lại: {formatVnd(remainingForObligation(obligation))}</Text>
+        <Text>Trạng thái: {formatEnumLabel(obligation.status)}</Text>
       </VStack>
     </Box>
   );

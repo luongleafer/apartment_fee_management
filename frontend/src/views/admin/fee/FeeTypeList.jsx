@@ -41,21 +41,21 @@ export default function FeeTypeList({ canWrite = false }) {
   };
 
   if (query.isLoading) return <Spinner />;
-  if (query.isError) return <Text color="red.500">Failed to load fee types.</Text>;
+  if (query.isError) return <Text color="red.500">Không tải được danh sách loại phí.</Text>;
 
   return (
     <Box>
-      {canWrite && <Button onClick={openCreate} mb={3}>Create</Button>}
+      {canWrite && <Button onClick={openCreate} mb={3}>Tạo mới</Button>}
       <Table variant="simple">
         <Thead>
           <Tr>
-            <Th>Name</Th><Th>Category</Th><Th>Calc Method</Th><Th>Unit Price</Th><Th>Active</Th>
-            {canWrite && <Th>Actions</Th>}
+            <Th>Tên</Th><Th>Loại</Th><Th>Cách tính</Th><Th>Đơn giá</Th><Th>Đang hoạt động</Th>
+            {canWrite && <Th>Thao tác</Th>}
           </Tr>
         </Thead>
         <Tbody>
           {rows.length === 0 && (
-            <Tr><Td colSpan={canWrite ? 6 : 5}>No fee types</Td></Tr>
+            <Tr><Td colSpan={canWrite ? 6 : 5}>Chưa có loại phí nào</Td></Tr>
           )}
           {rows.map((row) => (
             <Tr key={row.id}>
@@ -63,11 +63,11 @@ export default function FeeTypeList({ canWrite = false }) {
               <Td>{formatEnumLabel(row.category)}</Td>
               <Td>{formatEnumLabel(row.calcMethod)}</Td>
               <Td>{formatVnd(row.unitPrice)}</Td>
-              <Td>{row.active ? 'Yes' : 'No'}</Td>
+              <Td>{row.active ? 'Có' : 'Không'}</Td>
               {canWrite && (
                 <Td>
-                  <Button size="sm" mr={2} onClick={() => openEdit(row)}>Edit</Button>
-                  <Button size="sm" onClick={() => handleDeactivate(row)}>Deactivate</Button>
+                  <Button size="sm" mr={2} onClick={() => openEdit(row)}>Sửa</Button>
+                  <Button size="sm" onClick={() => handleDeactivate(row)}>Vô hiệu hóa</Button>
                 </Td>
               )}
             </Tr>
@@ -75,8 +75,8 @@ export default function FeeTypeList({ canWrite = false }) {
         </Tbody>
       </Table>
       <Box mt={3}>
-        <Button size="sm" mr={2} isDisabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
-        <Button size="sm" isDisabled={(query.data?.totalPages || 1) <= page + 1} onClick={() => setPage((p) => p + 1)}>Next</Button>
+        <Button size="sm" mr={2} isDisabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Trước</Button>
+        <Button size="sm" isDisabled={(query.data?.totalPages || 1) <= page + 1} onClick={() => setPage((p) => p + 1)}>Sau</Button>
       </Box>
       {canWrite && (
         <FeeTypeModal

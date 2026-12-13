@@ -21,7 +21,7 @@ describe('print views (boilerplate)', () => {
   it('print button click does not crash (stubbed window.print)', () => {
     const printSpy = jest.spyOn(window, 'print').mockImplementation(() => {});
     renderWithProviders(<ReceiptPrintView receipt={billing.payment} />);
-    fireEvent.click(screen.getByRole('button', { name: /print/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^in$/i }));
     expect(printSpy).toHaveBeenCalled();
   });
 
