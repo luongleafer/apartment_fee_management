@@ -50,16 +50,16 @@ function typeCredentials(
   username = identity.loginRequest.username,
   secret = password,
 ) {
-  fireEvent.change(screen.getByPlaceholderText('Username'), {
+  fireEvent.change(screen.getByPlaceholderText('Tên đăng nhập'), {
     target: { value: username },
   });
-  fireEvent.change(screen.getByPlaceholderText('Min. 8 characters'), {
+  fireEvent.change(screen.getByPlaceholderText('Tối thiểu 8 ký tự'), {
     target: { value: secret },
   });
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 }
 
 describe('SignIn', () => {
@@ -79,17 +79,17 @@ describe('SignIn', () => {
 
     submit();
 
-    expect(screen.getByText(/must not be empty/i)).toBeInTheDocument();
+    expect(screen.getByText(/không được để trống/i)).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 
   it('renders the username field as text (not email) inside a form', () => {
     renderSignIn();
 
-    const username = screen.getByPlaceholderText('Username');
+    const username = screen.getByPlaceholderText('Tên đăng nhập');
     expect(username).toHaveAttribute('type', 'text');
     expect(username.closest('form')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign In' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toHaveAttribute(
       'type',
       'submit',
     );
@@ -101,7 +101,7 @@ describe('SignIn', () => {
     renderSignIn();
 
     typeCredentials();
-    fireEvent.submit(screen.getByPlaceholderText('Username').closest('form'));
+    fireEvent.submit(screen.getByPlaceholderText('Tên đăng nhập').closest('form'));
 
     await screen.findByText(DASHBOARD_MARKER);
     expect(api.post).toHaveBeenCalledTimes(1);
@@ -113,7 +113,7 @@ describe('SignIn', () => {
     typeCredentials('   ', '   ');
     submit();
 
-    expect(screen.getByText(/must not be empty/i)).toBeInTheDocument();
+    expect(screen.getByText(/không được để trống/i)).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 
@@ -170,7 +170,7 @@ describe('SignIn', () => {
       submit();
 
       expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
       expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
       expect(localStorage.getItem('token')).toBeNull();
       expect(localStorage.getItem('user')).toBeNull();
@@ -196,7 +196,7 @@ describe('SignIn', () => {
     typeCredentials();
     submit();
 
-    expect(await screen.findByText(/login response is invalid/i)).toBeInTheDocument();
+    expect(await screen.findByText(/phản hồi đăng nhập không hợp lệ/i)).toBeInTheDocument();
     expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
     expect(localStorage.getItem('token')).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
@@ -211,7 +211,7 @@ describe('SignIn', () => {
     typeCredentials();
     submit();
 
-    expect(await screen.findByText(/login response is invalid/i)).toBeInTheDocument();
+    expect(await screen.findByText(/phản hồi đăng nhập không hợp lệ/i)).toBeInTheDocument();
     expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
     expect(localStorage.getItem('token')).toBeNull();
     expect(localStorage.getItem('expiresAt')).toBeNull();
@@ -241,7 +241,7 @@ describe('SignIn', () => {
     );
     renderSignIn();
 
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
     expect(screen.queryByText(DASHBOARD_MARKER)).not.toBeInTheDocument();
     expect(localStorage.getItem('token')).toBeNull();
   });

@@ -1,20 +1,21 @@
 import PaginatedTableModal from 'components/modals/PaginatedTableModal';
+import { formatEnumLabel } from 'utils/formatters';
 
 const columns = [
-  { key: 'billType', label: 'Bill Type', sortable: true },
-  { key: 'amount', label: 'Amount', sortable: true },
+  { key: 'billType', label: 'Loại hóa đơn', sortable: true },
+  { key: 'amount', label: 'Số tiền', sortable: true },
   {
     key: 'dueDate',
-    label: 'Due Date',
+    label: 'Hạn nộp',
     sortable: true,
     sortValue: (bill) => new Date(bill.dueDate),
   },
-  { key: 'description', label: 'Description', sortable: true },
+  { key: 'description', label: 'Mô tả', sortable: true },
   {
     key: 'status',
-    label: 'Status',
+    label: 'Trạng thái',
     sortable: true,
-    render: (bill) => bill.status || 'N/A',
+    render: (bill) => formatEnumLabel(bill.status) || 'Không có',
   },
 ];
 
@@ -23,7 +24,7 @@ const BillListModal = ({ isOpen, onClose, users = [] }) => {
     <PaginatedTableModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Your Bill List"
+      title="Danh sách hóa đơn của bạn"
       columns={columns}
       rows={users}
     />

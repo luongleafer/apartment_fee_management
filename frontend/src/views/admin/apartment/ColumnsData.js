@@ -1,9 +1,9 @@
 export const apartmentColumns = [
-  { Header: 'Code', accessor: 'code' },
-  { Header: 'Floor', accessor: 'floor' },
-  { Header: 'Area (m²)', accessor: 'areaM2' },
-  { Header: 'Type', accessor: 'type' },
-  { Header: 'Status', accessor: 'status' },
+  { Header: 'Mã căn hộ', accessor: 'code' },
+  { Header: 'Tầng', accessor: 'floor' },
+  { Header: 'Diện tích (m²)', accessor: 'areaM2' },
+  { Header: 'Loại', accessor: 'type' },
+  { Header: 'Trạng thái', accessor: 'status' },
 ];
 
 export const APARTMENT_TYPE_VALUES = ['STANDARD', 'PENTHOUSE'];

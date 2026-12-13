@@ -73,9 +73,9 @@ export default function ServerTable({
   pageMeta,
   queryLoading = false,
   queryError = null,
-  emptyText = 'No records found.',
-  searchLabel = 'Search',
-  searchPlaceholder = 'Search',
+  emptyText = 'Không tìm thấy bản ghi nào.',
+  searchLabel = 'Tìm kiếm',
+  searchPlaceholder = 'Tìm kiếm',
   onSearch,
   createLabel,
   onCreate,
@@ -121,7 +121,7 @@ export default function ServerTable({
           )}
           {onFilter && (
             <ActionButton variant="whiteBrand" onClick={onFilter}>
-              Filter
+              Lọc
             </ActionButton>
           )}
           {headerExtra}
@@ -169,7 +169,7 @@ export default function ServerTable({
                 {renderActions && (
                   <Th pe="10px" borderColor={borderColor}>
                     <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-                      Actions
+                      Thao tác
                     </Text>
                   </Th>
                 )}
@@ -206,7 +206,7 @@ export default function ServerTable({
 
           <Flex justifyContent="center" align="center" gap="8px" mt={4} mb={4} flexWrap="wrap">
             <Text fontSize="sm" color={textColor}>
-              {totalElements === 0 ? '0 of 0' : `${from}–${to} of ${totalElements}`}
+              {totalElements === 0 ? '0 trong 0' : `${from}–${to} trong ${totalElements}`}
             </Text>
             <Button
               onClick={() => changePage(Math.max(page - 1, 0))}
@@ -214,7 +214,7 @@ export default function ServerTable({
               size="sm"
               variant="outline"
             >
-              Previous
+              Trước
             </Button>
             {getPaginationItems(page, totalPages).map((item, index) =>
               item === 'ellipsis' ? (
@@ -223,7 +223,7 @@ export default function ServerTable({
                   isDisabled
                   size="sm"
                   variant="outline"
-                  aria-label="More pages"
+                  aria-label="Thêm trang"
                 >
                   …
                 </Button>
@@ -233,7 +233,7 @@ export default function ServerTable({
                   onClick={() => changePage(item)}
                   variant={page === item ? 'solid' : 'outline'}
                   size="sm"
-                  aria-label={`Page ${item + 1}`}
+                  aria-label={`Trang ${item + 1}`}
                   aria-current={page === item ? 'page' : undefined}
                 >
                   {item + 1}
@@ -246,7 +246,7 @@ export default function ServerTable({
               size="sm"
               variant="outline"
             >
-              Next
+              Sau
             </Button>
           </Flex>
         </>

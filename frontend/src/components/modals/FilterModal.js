@@ -174,7 +174,7 @@ export default function FilterModal({
         color={textColor}
         mb="8px"
       >
-        Filter Logic<Text color={brandStars}>*</Text>
+        Logic lọc<Text color={brandStars}>*</Text>
       </FormLabel>
       <RadioGroup
         name="filterLogic"
@@ -183,10 +183,10 @@ export default function FilterModal({
       >
         <HStack spacing="24px">
           <Radio value="AND" fontSize="sm">
-            And
+            Và
           </Radio>
           <Radio value="OR" fontSize="sm">
-            Or
+            Hoặc
           </Radio>
         </HStack>
       </RadioGroup>
@@ -209,7 +209,7 @@ export default function FilterModal({
       footer={
         <>
           <ActionButton variant="whiteBrand" mr={3} onClick={handleResetFilters}>
-            Reset
+            Đặt lại
           </ActionButton>
           <ActionButton
             onClick={handleFilterSubmit}
@@ -222,7 +222,7 @@ export default function FilterModal({
               ) : null
             }
           >
-            {isFiltering ? 'Filtering...' : filterSuccess ? 'Success' : 'Filter'}
+            {isFiltering ? 'Đang lọc…' : filterSuccess ? 'Thành công' : 'Lọc'}
           </ActionButton>
         </>
       }

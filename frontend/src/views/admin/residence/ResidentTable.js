@@ -106,7 +106,7 @@ export default function ResidentTable({
       const parsed = parseApiError(error);
       setDetailError(error);
       toast({
-        title: 'Failed!',
+        title: 'Thất bại!',
         description: parsed.message,
         status: 'error',
         duration: 3000,
@@ -191,17 +191,17 @@ export default function ResidentTable({
   return (
     <>
       <ServerTable
-        title="Residents"
+        title="Nhân khẩu"
         columnsConfig={columnsConfig}
         tableData={tableData}
         pageMeta={pageMeta}
         queryLoading={queryLoading}
         queryError={detailError || queryError}
-        emptyText="No residents found."
-        searchLabel="Search residents"
-        searchPlaceholder="Search by full name or CCCD"
+        emptyText="Không tìm thấy nhân khẩu nào."
+        searchLabel="Tìm kiếm nhân khẩu"
+        searchPlaceholder="Tìm kiếm theo họ và tên hoặc CCCD"
         onSearch={handleParams}
-        createLabel={canWrite ? 'New Resident' : undefined}
+        createLabel={canWrite ? 'Nhân khẩu mới' : undefined}
         onCreate={openCreate}
         onFilter={filterModal.onOpen}
         headerExtra={
@@ -211,7 +211,7 @@ export default function ResidentTable({
               onClick={handleExport}
               isDisabled={isExporting}
             >
-              Export Excel
+              Xuất Excel
             </ActionButton>
           ) : undefined
         }
@@ -219,11 +219,11 @@ export default function ResidentTable({
         renderActions={(row) => (
           <Flex gap="4px" flexWrap="wrap">
             <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'view')}>
-              View
+              Xem
             </Button>
             {canWrite && (
               <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'edit')}>
-                Edit
+                Sửa
               </Button>
             )}
           </Flex>

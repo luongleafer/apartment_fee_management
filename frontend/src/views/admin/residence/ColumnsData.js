@@ -1,43 +1,43 @@
 export const householdColumns = [
-  { Header: 'ID', accessor: 'id' },
-  { Header: 'Apartment ID', accessor: 'apartmentId' },
-  { Header: 'Move In', accessor: 'moveInDate' },
-  { Header: 'Move Out', accessor: 'moveOutDate' },
+  { Header: 'Mã', accessor: 'id' },
+  { Header: 'Mã căn hộ', accessor: 'apartmentId' },
+  { Header: 'Ngày chuyển đến', accessor: 'moveInDate' },
+  { Header: 'Ngày chuyển đi', accessor: 'moveOutDate' },
 ];
 
 export const residentColumns = [
-  { Header: 'Full Name', accessor: 'fullName' },
-  { Header: 'Household ID', accessor: 'householdId' },
-  { Header: 'Relation', accessor: 'relationToHead' },
-  { Header: 'Residence Type', accessor: 'residenceType' },
-  { Header: 'Status', accessor: 'status' },
-  { Header: 'Date of Birth', accessor: 'dateOfBirth' },
+  { Header: 'Họ và tên', accessor: 'fullName' },
+  { Header: 'Mã hộ gia đình', accessor: 'householdId' },
+  { Header: 'Quan hệ', accessor: 'relationToHead' },
+  { Header: 'Loại cư trú', accessor: 'residenceType' },
+  { Header: 'Trạng thái', accessor: 'status' },
+  { Header: 'Ngày sinh', accessor: 'dateOfBirth' },
 ];
 
 export const tempResidenceColumns = [
-  { Header: 'ID', accessor: 'id' },
-  { Header: 'Resident ID', accessor: 'residentId' },
-  { Header: 'From', accessor: 'fromDate' },
-  { Header: 'To', accessor: 'toDate' },
-  { Header: 'Reason', accessor: 'reason' },
+  { Header: 'Mã', accessor: 'id' },
+  { Header: 'Mã nhân khẩu', accessor: 'residentId' },
+  { Header: 'Từ', accessor: 'fromDate' },
+  { Header: 'Đến', accessor: 'toDate' },
+  { Header: 'Lý do', accessor: 'reason' },
 ];
 
 export const tempAbsenceColumns = [
-  { Header: 'ID', accessor: 'id' },
-  { Header: 'Resident ID', accessor: 'residentId' },
-  { Header: 'From', accessor: 'fromDate' },
-  { Header: 'To', accessor: 'toDate' },
-  { Header: 'Destination', accessor: 'destination' },
-  { Header: 'Reason', accessor: 'reason' },
+  { Header: 'Mã', accessor: 'id' },
+  { Header: 'Mã nhân khẩu', accessor: 'residentId' },
+  { Header: 'Từ', accessor: 'fromDate' },
+  { Header: 'Đến', accessor: 'toDate' },
+  { Header: 'Nơi đến', accessor: 'destination' },
+  { Header: 'Lý do', accessor: 'reason' },
 ];
 
 export const residenceChangeColumns = [
-  { Header: 'Type', accessor: 'type' },
-  { Header: 'Household ID', accessor: 'householdId' },
-  { Header: 'From Household', accessor: 'fromHouseholdId' },
-  { Header: 'Relation', accessor: 'relationToHead' },
-  { Header: 'Change Date', accessor: 'changeDate' },
-  { Header: 'Note', accessor: 'note' },
+  { Header: 'Loại', accessor: 'type' },
+  { Header: 'Mã hộ gia đình', accessor: 'householdId' },
+  { Header: 'Từ hộ gia đình', accessor: 'fromHouseholdId' },
+  { Header: 'Quan hệ', accessor: 'relationToHead' },
+  { Header: 'Ngày thay đổi', accessor: 'changeDate' },
+  { Header: 'Ghi chú', accessor: 'note' },
 ];
 
 export const RELATION_VALUES = [

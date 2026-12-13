@@ -80,9 +80,9 @@ export default function Settings() {
       <SimpleGrid mb="20px" columns={{ sm: 1, md: 1 }} spacing={{ base: '20px', xl: '20px' }}>
         <Tabs>
           <TabList>
-            <Tab>Households</Tab>
-            <Tab>Residents</Tab>
-            <Tab>Temporary</Tab>
+            <Tab>Hộ gia đình</Tab>
+            <Tab>Nhân khẩu</Tab>
+            <Tab>Tạm trú/tạm vắng</Tab>
           </TabList>
           <TabPanels>
             <TabPanel px={0}>

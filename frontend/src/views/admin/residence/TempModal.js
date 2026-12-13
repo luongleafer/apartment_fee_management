@@ -20,12 +20,12 @@ const emptyForm = {
 export function validateTempStay(form = {}) {
   const errors = {};
   if (!String(form.residentId ?? '').trim()) {
-    errors.residentId = 'Resident is required.';
+    errors.residentId = 'Nhân khẩu là bắt buộc.';
   }
-  if (!form.fromDate) errors.fromDate = 'From date is required.';
-  if (!form.toDate) errors.toDate = 'To date is required.';
+  if (!form.fromDate) errors.fromDate = 'Ngày bắt đầu là bắt buộc.';
+  if (!form.toDate) errors.toDate = 'Ngày kết thúc là bắt buộc.';
   if (form.fromDate && form.toDate && form.toDate < form.fromDate) {
-    errors.toDate = 'To date must be on or after from date.';
+    errors.toDate = 'Ngày kết thúc phải vào hoặc sau ngày bắt đầu.';
   }
   return errors;
 }
@@ -80,16 +80,16 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title={isAbsence ? 'Create Temp Absence' : 'Create Temp Residence'}
+      title={isAbsence ? 'Tạo tạm vắng' : 'Tạo tạm trú'}
       size="2xl"
       formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
           <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-            Save
+            Lưu
           </ActionButton>
           <ActionButton type="button" variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -97,7 +97,7 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         <FormInput
-          label="Resident ID"
+          label="Mã nhân khẩu"
           labelColor={textColor}
           showRequired
           type="number"
@@ -107,7 +107,7 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
           errorText={fieldErrors.residentId}
         />
         <FormInput
-          label="From Date"
+          label="Ngày bắt đầu"
           labelColor={textColor}
           showRequired
           type="date"
@@ -117,7 +117,7 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
           errorText={fieldErrors.fromDate}
         />
         <FormInput
-          label="To Date"
+          label="Ngày kết thúc"
           labelColor={textColor}
           showRequired
           type="date"
@@ -128,7 +128,7 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
         />
         {isAbsence && (
           <FormInput
-            label="Destination"
+            label="Nơi đến"
             labelColor={textColor}
             name="destination"
             value={formData.destination}
@@ -137,7 +137,7 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
           />
         )}
         <FormInput
-          label="Reason"
+          label="Lý do"
           labelColor={textColor}
           name="reason"
           value={formData.reason}

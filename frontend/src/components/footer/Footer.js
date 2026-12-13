@@ -13,7 +13,7 @@ export default function Footer({ variant = 'admin' }) {
       px={{ base: '30px', md: isAuth ? '0px' : '50px' }}
       pb='30px'>
       <Text color={textColor} textAlign='center'>
-        &copy; {new Date().getFullYear()} BlueMoon. All Rights Reserved.
+        &copy; {new Date().getFullYear()} BlueMoon. Bảo lưu mọi quyền.
       </Text>
     </Flex>
   );

@@ -144,43 +144,43 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
 
   it('renders the server household page and Next requests page 1 params', async () => {
     renderWithProviders(<Settings />);
-    expect(await screen.findByText(/1–1 of 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/1–1 trong 2/)).toBeInTheDocument();
     expect(screen.getByText('01/02/2024')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
 
     await waitFor(() =>
       expect(listHouseholds).toHaveBeenCalledWith(
         expect.objectContaining({ page: 1 }),
       ),
     );
-    expect(await screen.findByText(/2–2 of 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/2–2 trong 2/)).toBeInTheDocument();
   });
 
   it('creates a household with the head resident in the same payload', async () => {
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
+    await screen.findByText(/1–1 trong 2/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'New Household' }));
-    fireEvent.change(screen.getByLabelText(/Apartment ID/), {
+    fireEvent.click(screen.getByRole('button', { name: 'Hộ gia đình mới' }));
+    fireEvent.change(screen.getByLabelText(/Mã căn hộ/), {
       target: { value: '1' },
     });
-    fireEvent.change(screen.getByLabelText(/Move In Date/), {
+    fireEvent.change(screen.getByLabelText(/Ngày chuyển đến/), {
       target: { value: '2024-02-01' },
     });
-    fireEvent.change(screen.getByLabelText(/Head Full Name/), {
+    fireEvent.change(screen.getByLabelText(/Họ và tên chủ hộ/), {
       target: { value: 'Nguyễn Văn A' },
     });
-    fireEvent.change(screen.getByLabelText(/Head Date of Birth/), {
+    fireEvent.change(screen.getByLabelText(/Ngày sinh của chủ hộ/), {
       target: { value: '1985-05-20' },
     });
-    fireEvent.change(screen.getByLabelText(/Head Gender/), {
+    fireEvent.change(screen.getByLabelText(/Giới tính của chủ hộ/), {
       target: { value: 'Nam' },
     });
-    fireEvent.change(screen.getByLabelText(/Head ID Number/), {
+    fireEvent.change(screen.getByLabelText(/Số CCCD\/Định danh của chủ hộ/), {
       target: { value: '001085000001' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(createHousehold).toHaveBeenCalledTimes(1));
     expect(createHousehold).toHaveBeenCalledWith({
@@ -199,13 +199,13 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
 
   it('move-out posts {moveOutDate} from the confirm modal', async () => {
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
+    await screen.findByText(/1–1 trong 2/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Move out' }));
-    fireEvent.change(screen.getByLabelText(/Move Out Date/), {
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển đi' }));
+    fireEvent.change(screen.getByLabelText(/Ngày chuyển đi/), {
       target: { value: '2026-06-30' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm move-out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận chuyển đi' }));
 
     await waitFor(() => expect(moveOutHousehold).toHaveBeenCalledTimes(1));
     expect(moveOutHousehold).toHaveBeenCalledWith(12, {
@@ -215,20 +215,20 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
 
   it('creates a resident under the selected household via POST /households/{id}/residents', async () => {
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
+    await screen.findByText(/1–1 trong 2/);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New Resident' }));
-    fireEvent.change(screen.getByLabelText(/Full Name/), {
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhân khẩu mới' }));
+    fireEvent.change(screen.getByLabelText(/Họ và tên/), {
       target: { value: 'Nguyễn Văn B' },
     });
-    fireEvent.change(screen.getByLabelText(/Date of Birth/), {
+    fireEvent.change(screen.getByLabelText(/Ngày sinh/), {
       target: { value: '2015-05-20' },
     });
-    fireEvent.change(screen.getByLabelText(/Gender/), {
+    fireEvent.change(screen.getByLabelText(/Giới tính/), {
       target: { value: 'Nam' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(createResident).toHaveBeenCalledTimes(1));
     expect(createResident).toHaveBeenCalledWith(12, {
@@ -243,39 +243,39 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
 
   async function openResidentDetail() {
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
-    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem' })[0]);
     // Resident detail shows the change history (MOVE_IN labelled).
     expect(await screen.findByText(/Chuyển đến/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm thay đổi' }));
   }
 
   it('change modal validates TRANSFER fields and posts the change', async () => {
     await openResidentDetail();
-    fireEvent.change(screen.getByLabelText(/Change Type/), {
+    fireEvent.change(screen.getByLabelText(/Loại thay đổi/), {
       target: { value: 'TRANSFER' },
     });
-    fireEvent.change(screen.getByLabelText(/Change Date/), {
+    fireEvent.change(screen.getByLabelText(/Ngày thay đổi/), {
       target: { value: '2026-03-01' },
     });
     // The resident-detail modal underneath also has a Relation select; the
     // change modal is rendered last.
-    const relationSelects = screen.getAllByLabelText(/Relation to Head/);
+    const relationSelects = screen.getAllByLabelText(/Quan hệ với chủ hộ/);
     fireEvent.change(relationSelects[relationSelects.length - 1], {
       target: { value: 'CHILD_IN_LAW' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(
-      await screen.findByText(/Source household is required/),
+      await screen.findByText(/Hộ gia đình nguồn là bắt buộc/),
     ).toBeInTheDocument();
     expect(createResidenceChange).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Source Household ID/), {
+    fireEvent.change(screen.getByLabelText(/Mã hộ gia đình nguồn/), {
       target: { value: '13' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(createResidenceChange).toHaveBeenCalledTimes(1));
     expect(createResidenceChange).toHaveBeenCalledWith(
       101,
@@ -292,22 +292,22 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
 
   it('change modal validates HEAD_CHANGE previousHeadId and posts the change', async () => {
     await openResidentDetail();
-    fireEvent.change(screen.getByLabelText(/Change Type/), {
+    fireEvent.change(screen.getByLabelText(/Loại thay đổi/), {
       target: { value: 'HEAD_CHANGE' },
     });
-    fireEvent.change(screen.getByLabelText(/Change Date/), {
+    fireEvent.change(screen.getByLabelText(/Ngày thay đổi/), {
       target: { value: '2026-03-02' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(
-      await screen.findByText(/Previous head is required/),
+      await screen.findByText(/Chủ hộ trước là bắt buộc/),
     ).toBeInTheDocument();
     expect(createResidenceChange).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Previous Head ID/), {
+    fireEvent.change(screen.getByLabelText(/Mã chủ hộ trước/), {
       target: { value: '100' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(createResidenceChange).toHaveBeenCalledTimes(1));
     expect(createResidenceChange).toHaveBeenLastCalledWith(
       101,
@@ -322,24 +322,24 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
 
   it('temp absence blocks toDate<fromDate client-side and surfaces 409 keeping the form', async () => {
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
+    await screen.findByText(/1–1 trong 2/);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Temporary' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Temp Absences' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New Temp Absence' }));
-    fireEvent.change(screen.getByLabelText(/Resident ID/), {
+    fireEvent.click(screen.getByRole('tab', { name: 'Tạm trú/tạm vắng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm vắng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm vắng mới' }));
+    fireEvent.change(screen.getByLabelText(/Mã nhân khẩu/), {
       target: { value: '101' },
     });
-    fireEvent.change(screen.getByLabelText(/From Date/), {
+    fireEvent.change(screen.getByLabelText(/Ngày bắt đầu/), {
       target: { value: '2026-02-15' },
     });
-    fireEvent.change(screen.getByLabelText(/To Date/), {
+    fireEvent.change(screen.getByLabelText(/Ngày kết thúc/), {
       target: { value: '2026-02-01' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(
-      await screen.findByText(/To date must be on or after from date/),
+      await screen.findByText(/Ngày kết thúc phải vào hoặc sau ngày bắt đầu/),
     ).toBeInTheDocument();
     expect(createTempAbsence).not.toHaveBeenCalled();
 
@@ -350,27 +350,27 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
         errors: [],
       }),
     );
-    fireEvent.change(screen.getByLabelText(/To Date/), {
+    fireEvent.change(screen.getByLabelText(/Ngày kết thúc/), {
       target: { value: '2026-02-20' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(
       await screen.findByText(/Temp absence overlaps/),
     ).toBeInTheDocument();
     // Form kept open with its values.
-    expect(screen.getByLabelText(/Resident ID/)).toHaveValue(101);
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mã nhân khẩu/)).toHaveValue(101);
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
   });
 
   it('active household (moveOutDate null) renders an empty move-out in list and detail (M2-15 one-active-household)', async () => {
     renderWithProviders(<Settings />);
-    expect(await screen.findByText(/1–1 of 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/1–1 trong 2/)).toBeInTheDocument();
     // Active household: move-out cell is the em-dash placeholder, not a date.
     expect(screen.getByText('—')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
-    expect(await screen.findByLabelText(/Move Out Date/)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Xem' }));
+    expect(await screen.findByLabelText(/Ngày chuyển đi/)).toHaveValue('');
   });
 
   it('household create surfaces a 409 active-apartment conflict keeping the form (M2-15)', async () => {
@@ -382,33 +382,33 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
       }),
     );
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
+    await screen.findByText(/1–1 trong 2/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'New Household' }));
-    fireEvent.change(screen.getByLabelText(/Apartment ID/), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText(/Move In Date/), { target: { value: '2024-02-01' } });
-    fireEvent.change(screen.getByLabelText(/Head Full Name/), { target: { value: 'Nguyễn Văn A' } });
-    fireEvent.change(screen.getByLabelText(/Head Date of Birth/), { target: { value: '1985-05-20' } });
-    fireEvent.change(screen.getByLabelText(/Head Gender/), { target: { value: 'Nam' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hộ gia đình mới' }));
+    fireEvent.change(screen.getByLabelText(/Mã căn hộ/), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Ngày chuyển đến/), { target: { value: '2024-02-01' } });
+    fireEvent.change(screen.getByLabelText(/Họ và tên chủ hộ/), { target: { value: 'Nguyễn Văn A' } });
+    fireEvent.change(screen.getByLabelText(/Ngày sinh của chủ hộ/), { target: { value: '1985-05-20' } });
+    fireEvent.change(screen.getByLabelText(/Giới tính của chủ hộ/), { target: { value: 'Nam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText(/already has an active household/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Apartment ID/)).toHaveValue(1);
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mã căn hộ/)).toHaveValue(1);
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
   });
 
   it('resident change history is append-only: rows render with no edit/delete controls (M2-15)', async () => {
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
-    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
-    expect(await screen.findByText(/Residence Changes/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem' })[0]);
+    expect(await screen.findByText(/Thay đổi cư trú/)).toBeInTheDocument();
     expect(screen.getByText(/Chuyển đến/)).toBeInTheDocument();
     // The only write affordance on the detail is adding a new change; the
     // recorded history rows themselves have no edit/delete controls.
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add change' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thêm thay đổi' })).toBeInTheDocument();
   });
 
   it('STAFF sees Residents Export Excel; click exports with resident params and saves the blob (M2-13)', async () => {
@@ -416,11 +416,11 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     const blob = new Blob(['xlsx']);
     exportResidents.mockResolvedValue({ blob, filename: 'residents.xlsx' });
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
-    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
 
     await waitFor(() => expect(exportResidents).toHaveBeenCalledTimes(1));
     expect(exportResidents).toHaveBeenCalledWith(
@@ -439,10 +439,10 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
   it('resident export error toasts the parsed message and keeps the list (M2-13)', async () => {
     exportResidents.mockRejectedValueOnce(axiosError(500, { message: 'Resident export failed' }));
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
-    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Export Excel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
     await waitFor(() => expect(parseExportError).toHaveBeenCalled());
     expect(await screen.findByText(/Resident export failed/)).toBeInTheDocument();
     expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
@@ -452,15 +452,16 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
   it('ACCOUNTANT sees reads but no write actions', async () => {
     seedSession(accountantMe);
     renderWithProviders(<Settings />);
-    await screen.findByText(/1–1 of 2/);
+    await screen.findByText(/1–1 trong 2/);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Export Excel' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New Household' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Move out' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New Resident' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Temporary' }));
-    expect(screen.queryByRole('button', { name: /New Temp/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xuất Excel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hộ gia đình mới' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chuyển đi' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nhân khẩu mới' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tạm trú/tạm vắng' }));
+    expect(screen.queryByRole('button', { name: 'Tạm trú mới' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tạm vắng mới' })).not.toBeInTheDocument();
   });
 });

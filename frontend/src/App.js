@@ -18,7 +18,7 @@ function ForbiddenToastListener() {
     const handler = () => {
       toast({
         id: 'forbidden',
-        title: "You don't have permission to perform this action.",
+        title: "Bạn không có quyền thực hiện thao tác này.",
         status: 'error',
         duration: 3000,
         isClosable: true,

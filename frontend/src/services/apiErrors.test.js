@@ -174,7 +174,7 @@ describe('parseApiError', () => {
     expect(parsed.status).toBeNull();
     expect(parsed.isNetworkError).toBe(true);
     expect(parsed.message).toBe(
-      'Cannot reach the server. Please try again later.',
+      'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.',
     );
   });
 
@@ -186,12 +186,12 @@ describe('parseApiError', () => {
     expect(parseApiError(undefined)).toEqual({
       status: null,
       code: null,
-      message: 'An unexpected error occurred.',
+      message: 'Đã xảy ra lỗi không mong muốn.',
       errors: [],
       fieldErrors: {},
       isNetworkError: false,
     });
-    expect(parseApiError({}).message).toBe('An unexpected error occurred.');
+    expect(parseApiError({}).message).toBe('Đã xảy ra lỗi không mong muốn.');
   });
 
   it('ignores a non-string code and a falsy code argument', () => {

@@ -29,8 +29,8 @@ export function useBlobExport({ successMessage } = {}) {
         const { blob, filename } = await requestFn();
         saveBlobAsFile(blob, filename);
         toast({
-          title: 'Export started',
-          description: successMessage ?? `Downloading ${filename}`,
+          title: 'Bắt đầu xuất tệp',
+          description: successMessage ?? `Đang tải xuống ${filename}`,
           status: 'success',
           duration: 3000,
           isClosable: true,
@@ -38,7 +38,7 @@ export function useBlobExport({ successMessage } = {}) {
       } catch (error) {
         const parsed = await parseExportError(error);
         toast({
-          title: 'Failed!',
+          title: 'Thất bại!',
           description: parsed.message,
           status: 'error',
           duration: 3000,

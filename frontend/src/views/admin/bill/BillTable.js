@@ -37,6 +37,7 @@ import {
   import UserListModal from 'components/profile/UserListModal';
 import ActionButton from 'components/buttons/ActionButton';
 import ConfirmModal from 'components/modals/ConfirmModal';
+import { formatEnumLabel } from 'utils/formatters';
   
   const columnHelper = createColumnHelper();
   
@@ -57,7 +58,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         id: 'select',
         header: () => (
           <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-            Select
+            Chọn
           </Text>
         ),
         cell: ({ row }) => (
@@ -84,9 +85,14 @@ import ConfirmModal from 'components/modals/ConfirmModal';
           cell: (info) => {
             const cellValue = info.getValue();
 
+            const displayValue =
+              accessor === 'status' || accessor === 'billType'
+                ? formatEnumLabel(cellValue)
+                : cellValue;
+
             return (
               <Text color={textColor} fontSize="sm" fontWeight="700">
-                {cellValue}
+                {displayValue}
               </Text>
             );
           },
@@ -172,7 +178,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         if (mode === 'create') {
           await create.mutateAsync(formData);
           toast({
-            title: 'Creation Successful!',
+            title: 'Tạo thành công!',
             status: 'success',
             duration: 2000,
             isClosable: true,
@@ -181,7 +187,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         } else if (mode === 'edit') {
           await update.mutateAsync({ id: idEdit, payload: formData });
           toast({
-            title: 'Updating Successful!',
+            title: 'Cập nhật thành công!',
             status: 'success',
             duration: 2000,
             isClosable: true,
@@ -203,7 +209,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       } catch (error) {
         console.error('Error viewing bill:', error);
         toast({
-          title: 'Failed!',
+          title: 'Thất bại!',
           description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
@@ -222,7 +228,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       } catch (error) {
         console.error('Error editing bill:', error);
         toast({
-          title: 'Failed!',
+          title: 'Thất bại!',
           description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
@@ -244,8 +250,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     const handleSetStatus = async () => {
       if (!selectedRows.length) {
         toast({
-          title: 'No bills selected!',
-          description: 'Please select at least one bill to update status.',
+          title: 'Chưa chọn hóa đơn nào!',
+          description: 'Vui lòng chọn ít nhất một hóa đơn để cập nhật trạng thái.',
           status: 'warning',
           duration: 2000,
           isClosable: true,
@@ -258,8 +264,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
     const handleStatusSubmit = async () => {
       if (!selectedStatus) {
         toast({
-          title: 'No status selected!',
-          description: 'Please select a status to update.',
+          title: 'Chưa chọn trạng thái!',
+          description: 'Vui lòng chọn trạng thái để cập nhật.',
           status: 'warning',
           duration: 2000,
           isClosable: true,
@@ -274,8 +280,8 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         });
 
         toast({
-          title: 'Status Updated!',
-          description: `Status for ${selectedRows.length} bills updated to ${selectedStatus}.`,
+          title: 'Đã cập nhật trạng thái!',
+          description: `Đã cập nhật trạng thái cho ${selectedRows.length} hóa đơn thành ${formatEnumLabel(selectedStatus)}.`,
           status: 'success',
           duration: 2000,
           isClosable: true,
@@ -296,7 +302,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
       } catch (error) {
         console.error('Error updating status:', error);
         toast({
-          title: 'Update Failed!',
+          title: 'Cập nhật thất bại!',
           description: getApiErrorMessage(error),
           status: 'error',
           duration: 2000,
@@ -378,7 +384,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
               lineHeight="100%"
               mr="12px"
             >
-              Bill Table
+              Bảng hóa đơn
             </Text>
           </Flex>
         </Flex>
@@ -402,18 +408,18 @@ import ConfirmModal from 'components/modals/ConfirmModal';
                 });
               }}
             >
-              New Bill
+              Hóa đơn mới
             </ActionButton>
             <ActionButton
               leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
               onClick={handleToggleSelectAll}
             >
-              {isAllSelected ? 'Deselect All' : 'Select All'}
+              {isAllSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
             </ActionButton>
           </Flex>
           <Box w={{ base: '100%', md: '300px' }}>
             <Input
-              placeholder="Search by bill name..."
+              placeholder="Tìm theo tên hóa đơn..."
               onChange={(e) => debouncedSetSearchTerm(e.target.value)}
               size="md"
               bg="whiteAlpha.800"
@@ -442,7 +448,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
                   size="xl"
                 />
                 <Text color={textColor} fontSize="md">
-                  Loading bill data...
+                  Đang tải dữ liệu hóa đơn...
                 </Text>
               </Flex>
             ) : (
@@ -503,7 +509,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
                     variant="outline"
                     size="sm"
                   >
-                    Previous
+                    Trước
                   </Button>
                   {pageNumbers.map((page) => (
                     <Button
@@ -525,7 +531,7 @@ import ConfirmModal from 'components/modals/ConfirmModal';
                     variant="outline"
                     size="sm"
                   >
-                    Next
+                    Sau
                   </Button>
                 </Flex>
               </>
@@ -554,21 +560,22 @@ import ConfirmModal from 'components/modals/ConfirmModal';
         <ConfirmModal
           isOpen={isStatusModalOpen}
           onClose={onStatusModalClose}
-          title="Setup Bill Status"
-          confirmLabel="Submit"
+          title="Thiết lập trạng thái hóa đơn"
+          confirmLabel="Xác nhận"
+          cancelLabel="Hủy"
           onConfirm={handleStatusSubmit}
         >
           <Text mb={4}>
-            You are setting up status for {selectedRows.length} bill(s).
+            Bạn đang thiết lập trạng thái cho {selectedRows.length} hóa đơn.
           </Text>
           <Select
-            placeholder="Select status"
+            placeholder="Chọn trạng thái"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
           >
-            <option value="PAID">PAID</option>
-            <option value="UNPAID">UNPAID</option>
-            <option value="PENDING">PENDING</option>
+            <option value="PAID">{formatEnumLabel('PAID')}</option>
+            <option value="UNPAID">{formatEnumLabel('UNPAID')}</option>
+            <option value="PENDING">{formatEnumLabel('PENDING')}</option>
           </Select>
         </ConfirmModal>
       </Card>

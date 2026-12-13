@@ -9,7 +9,7 @@ describe('Footer', () => {
 
     const year = new Date().getFullYear();
     expect(
-      screen.getByText(new RegExp(`© ${year} BlueMoon\\. All Rights Reserved\\.`)),
+      screen.getByText(new RegExp(`© ${year} BlueMoon\\. Bảo lưu mọi quyền\\.`)),
     ).toBeInTheDocument();
   });
 
@@ -18,6 +18,6 @@ describe('Footer', () => {
   it('also renders the copyright text for the auth variant', () => {
     renderWithProviders(<Footer variant="auth" />);
 
-    expect(screen.getByText(/BlueMoon\. All Rights Reserved\./)).toBeInTheDocument();
+    expect(screen.getByText(/BlueMoon\. Bảo lưu mọi quyền\./)).toBeInTheDocument();
   });
 });

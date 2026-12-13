@@ -530,16 +530,16 @@ describe('residenceApi Excel exports (M2-05/M2-13)', () => {
       response: { status: 500, data: new Blob(['not json{'], { type: 'application/json' }) },
     };
     await expect(parseExportError(malformed)).resolves.toEqual(
-      expect.objectContaining({ status: 500, message: 'An unexpected error occurred.' }),
+      expect.objectContaining({ status: 500, message: 'Đã xảy ra lỗi không mong muốn.' }),
     );
     await expect(parseExportError(null)).resolves.toEqual(
-      expect.objectContaining({ message: 'An unexpected error occurred.' }),
+      expect.objectContaining({ message: 'Đã xảy ra lỗi không mong muốn.' }),
     );
     await expect(parseExportError(undefined)).resolves.toEqual(
-      expect.objectContaining({ message: 'An unexpected error occurred.' }),
+      expect.objectContaining({ message: 'Đã xảy ra lỗi không mong muốn.' }),
     );
     await expect(
       parseExportError({ response: { status: 500, data: new Blob(['x']) }, message: '' }),
-    ).resolves.toEqual(expect.objectContaining({ message: 'An unexpected error occurred.' }));
+    ).resolves.toEqual(expect.objectContaining({ message: 'Đã xảy ra lỗi không mong muốn.' }));
   });
 });

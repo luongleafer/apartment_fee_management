@@ -1,4 +1,5 @@
 import FilterModal from 'components/modals/FilterModal';
+import { formatEnumLabel } from 'utils/formatters';
 import {
   APARTMENT_STATUS_VALUES,
   APARTMENT_TYPE_VALUES,
@@ -15,33 +16,33 @@ export default function ApartmentFilterModal({ floorOptions = [], ...props }) {
   const fields = [
     {
       name: 'type',
-      label: 'Type',
+      label: 'Loại',
       column: 0,
-      placeholder: 'Select type',
+      placeholder: 'Chọn loại',
       options: [
-        { value: 'None', label: 'None' },
-        ...APARTMENT_TYPE_VALUES.map((value) => ({ value, label: value })),
+        { value: 'None', label: 'Không chọn' },
+        ...APARTMENT_TYPE_VALUES.map((value) => ({ value, label: formatEnumLabel(value) })),
       ],
     },
     {
       name: 'status',
-      label: 'Status',
+      label: 'Trạng thái',
       column: 1,
-      placeholder: 'Select status',
+      placeholder: 'Chọn trạng thái',
       options: [
-        { value: 'None', label: 'None' },
-        ...APARTMENT_STATUS_VALUES.map((value) => ({ value, label: value })),
+        { value: 'None', label: 'Không chọn' },
+        ...APARTMENT_STATUS_VALUES.map((value) => ({ value, label: formatEnumLabel(value) })),
       ],
     },
     {
       name: 'floor',
-      label: 'Floor',
+      label: 'Tầng',
       column: 1,
-      placeholder: 'Select floor',
+      placeholder: 'Chọn tầng',
       ...(floorOptions.length > 0
         ? {
             options: [
-              { value: 'None', label: 'None' },
+              { value: 'None', label: 'Không chọn' },
               ...floorOptions.map((floor) => ({
                 value: String(floor),
                 label: String(floor),
@@ -52,5 +53,5 @@ export default function ApartmentFilterModal({ floorOptions = [], ...props }) {
     },
   ];
 
-  return <FilterModal {...props} title="Filter Apartments" fields={fields} />;
+  return <FilterModal {...props} title="Lọc căn hộ" fields={fields} />;
 }

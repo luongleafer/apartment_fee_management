@@ -25,7 +25,7 @@ import { ACTIONS } from 'constants/policy';
 // Admin routes
 export const adminRoutes = [
   {
-    name: 'Admin Main Dashboard',
+    name: 'Bảng điều khiển',
     layout: '/admin',
     path: '/dashboard',
     icon: (
@@ -40,21 +40,21 @@ export const adminRoutes = [
     secondary: true,
   },
   {
-    name: 'Profile',
+    name: 'Hồ sơ',
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
     component: <Profile />,
   },
   {
-    name: 'Apartment Management',
+    name: 'Quản lý căn hộ',
     layout: '/admin',
     path: '/apartment',
     icon: <Icon as={MdHome} width="20px" height="20px" color="inherit" />,
     component: <AdminApartment />,
   },
   {
-    name: 'Account Management',
+    name: 'Quản lý tài khoản',
     layout: '/admin',
     path: '/resident',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
@@ -62,14 +62,14 @@ export const adminRoutes = [
     action: ACTIONS.ACCOUNT_MANAGE,
   },
   {
-    name: 'Residence Management',
+    name: 'Quản lý cư dân',
     layout: '/admin',
     path: '/residence',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
     component: <Residence />,
   },
   {
-    name: 'Bill Management',
+    name: 'Quản lý hóa đơn',
     layout: '/admin',
     path: '/bill',
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
@@ -80,21 +80,21 @@ export const adminRoutes = [
 // User routes
 export const userRoutes = [
     {
-    name: 'User Profile',
+    name: 'Hồ sơ người dùng',
     layout: '/user',
     path: '/profile-user',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
     component: <Profile />,
   },
   {
-    name: 'User Homepage',
+    name: 'Trang chủ người dùng',
     layout: '/user',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
     component: <HomePage />,
   },
   {
-    name: 'Bill Payment Service',
+    name: 'Dịch vụ thanh toán hóa đơn',
     layout: '/user',
     path: '/payment',
     icon: <Icon as={MdPayment} width="20px" height="20px" color="inherit" />,
@@ -105,14 +105,14 @@ export const userRoutes = [
 // Auth routes
 export const authRoutes = [
   {
-    name: 'Sign In',
+    name: 'Đăng nhập',
     layout: '/auth',
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,
     component: <SignInCentered />,
   },
   {
-    name: 'Change Password',
+    name: 'Đổi mật khẩu',
     layout: '/auth',
     path: '/change-password',
     component: <ChangePassword />,

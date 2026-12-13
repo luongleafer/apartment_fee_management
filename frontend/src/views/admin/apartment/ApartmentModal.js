@@ -99,28 +99,28 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
   const validate = () => {
     const errors = {};
     const code = String(formData.code).trim();
-    if (!code) errors.code = 'Code is required.';
+    if (!code) errors.code = 'Mã căn hộ là bắt buộc.';
     else if (!CODE_PATTERN.test(code.toUpperCase()))
-      errors.code = 'Code must be at most 10 characters, only letters without diacritics, digits and hyphens.';
+      errors.code = 'Mã căn hộ phải tối đa 10 ký tự, chỉ gồm chữ không dấu, chữ số và dấu gạch ngang.';
     if (String(formData.floor).trim() === '') {
-      errors.floor = 'Floor is required.';
+      errors.floor = 'Tầng là bắt buộc.';
     } else if (
       !Number.isInteger(Number(formData.floor)) ||
       Number(formData.floor) <= 0
     ) {
-      errors.floor = 'Floor must be a positive integer.';
+      errors.floor = 'Tầng phải là số nguyên dương.';
     }
     if (String(formData.areaM2).trim() === '') {
-      errors.areaM2 = 'Area is required.';
+      errors.areaM2 = 'Diện tích là bắt buộc.';
     } else if (
       Number.isNaN(Number(formData.areaM2)) ||
       Number(formData.areaM2) <= 0
     ) {
-      errors.areaM2 = 'Area must be greater than 0.';
+      errors.areaM2 = 'Diện tích phải lớn hơn 0.';
     } else if (!/^\d{1,6}(\.\d{1,2})?$/.test(String(formData.areaM2).trim())) {
-      errors.areaM2 = 'Area must have at most 2 decimal places.';
+      errors.areaM2 = 'Diện tích phải có tối đa 2 chữ số thập phân.';
     }
-    if (!formData.type) errors.type = 'Type is required.';
+    if (!formData.type) errors.type = 'Loại là bắt buộc.';
     return errors;
   };
 
@@ -128,23 +128,23 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
     const errors = owners.map(() => ({}));
     let ownersMsg = null;
     if (owners.length === 0) {
-      ownersMsg = 'Apartment must have at least one owner.';
+      ownersMsg = 'Căn hộ phải có ít nhất một chủ sở hữu.';
     }
     const primaryCount = owners.filter((o) => o.isPrimary).length;
     if (owners.length > 0 && primaryCount !== 1) {
-      ownersMsg = 'Exactly one primary owner is required.';
+      ownersMsg = 'Phải có đúng một chủ sở hữu chính.';
     }
     owners.forEach((owner, i) => {
-      if (!String(owner.fullName).trim()) errors[i].fullName = 'Full name is required.';
+      if (!String(owner.fullName).trim()) errors[i].fullName = 'Họ và tên là bắt buộc.';
       else if (String(owner.fullName).trim().length > 100)
-        errors[i].fullName = 'Full name must be at most 100 characters.';
+        errors[i].fullName = 'Họ và tên phải tối đa 100 ký tự.';
       const idNumber = String(owner.idNumber || '').trim();
       if (idNumber && !ID_NUMBER_PATTERN.test(idNumber))
-        errors[i].idNumber = 'ID number must be exactly 12 digits.';
+        errors[i].idNumber = 'Số CCCD/Định danh phải đúng 12 chữ số.';
       const phone = String(owner.phone || '').trim();
       if (phone && !PHONE_PATTERN.test(phone))
-        errors[i].phone = 'Phone must be 10 digits and start with 0.';
-      if (!owner.fromDate) errors[i].fromDate = 'From date is required.';
+        errors[i].phone = 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.';
+      if (!owner.fromDate) errors[i].fromDate = 'Ngày bắt đầu là bắt buộc.';
     });
     return { errors, ownersMsg };
   };
@@ -222,10 +222,10 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
   const readOnly = mode === 'view';
   const title =
     mode === 'create'
-      ? 'Create Apartment'
+      ? 'Tạo căn hộ'
       : mode === 'edit'
-        ? 'Edit Apartment'
-        : 'Apartment Details';
+        ? 'Sửa căn hộ'
+        : 'Chi tiết căn hộ';
 
   return (
     <BaseModal
@@ -242,7 +242,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
               isLoading={isSubmitting}
               isDisabled={isSubmitting}
             >
-              Save
+              Lưu
             </ActionButton>
           )}
           <ActionButton
@@ -251,7 +251,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
             onClick={onClose}
             ml={3}
           >
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -259,7 +259,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         <FormInput
-          label="Code"
+          label="Mã căn hộ"
           labelColor={textColor}
           showRequired={!readOnly}
           name="code"
@@ -269,7 +269,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
           errorText={fieldErrors.code}
         />
         <FormInput
-          label="Floor"
+          label="Tầng"
           labelColor={textColor}
           showRequired={!readOnly}
           type="number"
@@ -280,7 +280,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
           errorText={fieldErrors.floor}
         />
         <FormInput
-          label="Area (m²)"
+          label="Diện tích (m²)"
           labelColor={textColor}
           showRequired={!readOnly}
           type="number"
@@ -292,13 +292,13 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
         />
         {!readOnly ? (
           <FormSelect
-            label="Type"
+            label="Loại"
             labelColor={textColor}
             showRequired
             name="type"
             value={formData.type}
             onChange={handleChange}
-            placeholder="Select type"
+            placeholder="Chọn loại"
             errorText={fieldErrors.type}
           >
             {APARTMENT_TYPE_VALUES.map((value) => (
@@ -309,7 +309,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
           </FormSelect>
         ) : (
           <FormInput
-            label="Type"
+            label="Loại"
             labelColor={textColor}
             name="type"
             value={formatEnumLabel(formData.type)}
@@ -318,7 +318,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
         )}
         {readOnly && (
           <FormInput
-            label="Status"
+            label="Trạng thái"
             labelColor={textColor}
             name="status"
             value={formatEnumLabel(apartmentData?.status)}
@@ -328,16 +328,16 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
         {mode === 'create' && (
           <>
             <Text fontSize="sm" fontWeight="700" mt="8px" mb="4px">
-              Owners
+              Chủ sở hữu
             </Text>
             {ownersError && <FormErrors errors={ownersError} />}
             {owners.map((owner, index) => (
               <Flex key={index} direction="column" gap="4px" mb="12px">
                 <Text fontSize="sm" fontWeight="600">
-                  Owner {index + 1}
+                  Chủ sở hữu {index + 1}
                 </Text>
                 <FormInput
-                  label="Full Name"
+                  label="Họ và tên"
                   labelColor={textColor}
                   showRequired
                   name="fullName"
@@ -346,7 +346,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
                   errorText={ownerFieldErrors[index]?.fullName}
                 />
                 <FormInput
-                  label="ID Number"
+                  label="Số CCCD/Định danh"
                   labelColor={textColor}
                   name="idNumber"
                   value={owner.idNumber}
@@ -354,7 +354,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
                   errorText={ownerFieldErrors[index]?.idNumber}
                 />
                 <FormInput
-                  label="Phone"
+                  label="Số điện thoại"
                   labelColor={textColor}
                   name="phone"
                   value={owner.phone}
@@ -368,11 +368,11 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
                   mb="8px"
                 >
                   <Text fontSize="sm" color={textColor}>
-                    Primary representative (fee notices)
+                    Đại diện chính (thông báo phí)
                   </Text>
                 </Checkbox>
                 <FormInput
-                  label="From Date"
+                  label="Ngày bắt đầu"
                   labelColor={textColor}
                   showRequired
                   type="date"
@@ -388,7 +388,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
                   onClick={() => removeOwner(index)}
                   isDisabled={owners.length <= 1}
                 >
-                  Remove Owner
+                  Xóa chủ sở hữu
                 </Button>
               </Flex>
             ))}
@@ -398,7 +398,7 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
               variant="outline"
               onClick={addOwner}
             >
-              Add Owner
+              Thêm chủ sở hữu
             </Button>
           </>
         )}

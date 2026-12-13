@@ -1,4 +1,5 @@
 import FilterModal from 'components/modals/FilterModal';
+import { formatEnumLabel } from 'utils/formatters';
 import {
   RESIDENT_STATUS_VALUES,
   RESIDENCE_TYPE_VALUES,
@@ -7,59 +8,59 @@ import {
 const householdFields = [
   {
     name: 'keyword',
-    label: 'Keyword',
+    label: 'Từ khóa',
     column: 0,
-    placeholder: 'Search by apartment or household',
+    placeholder: 'Tìm kiếm theo căn hộ hoặc hộ gia đình',
   },
   {
     name: 'apartmentId',
-    label: 'Apartment ID',
+    label: 'Mã căn hộ',
     column: 1,
-    placeholder: 'Apartment id',
+    placeholder: 'Mã căn hộ',
   },
 ];
 
 const residentFields = [
   {
     name: 'keyword',
-    label: 'Keyword',
+    label: 'Từ khóa',
     column: 0,
-    placeholder: 'Search by full name or CCCD',
+    placeholder: 'Tìm kiếm theo họ và tên hoặc CCCD',
   },
   {
     name: 'householdId',
-    label: 'Household ID',
+    label: 'Mã hộ gia đình',
     column: 0,
-    placeholder: 'Household id',
+    placeholder: 'Mã hộ gia đình',
   },
   {
     name: 'status',
-    label: 'Status',
+    label: 'Trạng thái',
     column: 1,
-    placeholder: 'Select status',
+    placeholder: 'Chọn trạng thái',
     options: [
-      { value: 'None', label: 'None' },
-      ...RESIDENT_STATUS_VALUES.map((value) => ({ value, label: value })),
+      { value: 'None', label: 'Không chọn' },
+      ...RESIDENT_STATUS_VALUES.map((value) => ({ value, label: formatEnumLabel(value) })),
     ],
   },
   {
     name: 'residenceType',
-    label: 'Residence Type',
+    label: 'Loại cư trú',
     column: 1,
-    placeholder: 'Select residence type',
+    placeholder: 'Chọn loại cư trú',
     options: [
-      { value: 'None', label: 'None' },
-      ...RESIDENCE_TYPE_VALUES.map((value) => ({ value, label: value })),
+      { value: 'None', label: 'Không chọn' },
+      ...RESIDENCE_TYPE_VALUES.map((value) => ({ value, label: formatEnumLabel(value) })),
     ],
   },
 ];
 
 export function HouseholdFilterModal(props) {
-  return <FilterModal {...props} title="Filter Households" fields={householdFields} />;
+  return <FilterModal {...props} title="Lọc hộ gia đình" fields={householdFields} />;
 }
 
 export function ResidentFilterModal(props) {
-  return <FilterModal {...props} title="Filter Residents" fields={residentFields} />;
+  return <FilterModal {...props} title="Lọc nhân khẩu" fields={residentFields} />;
 }
 
 export default HouseholdFilterModal;

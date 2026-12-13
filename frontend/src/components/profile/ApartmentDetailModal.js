@@ -27,17 +27,17 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Your Apartment Detail"
+      title="Chi tiết căn hộ của bạn"
       footer={
         <ActionButton variant="whiteBrand" onClick={onClose}>
-          Close
+          Đóng
         </ActionButton>
       }
     >
       <Flex direction="row" w="100%" gap="20px">
         <Box flex="1">
           <FormInput
-            label="Apartment Number"
+            label="Số căn hộ"
             labelColor={textColor}
             showRequired
             type="text"
@@ -48,7 +48,7 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
           />
 
           <FormInput
-            label="Room Number"
+            label="Số phòng"
             labelColor={textColor}
             showRequired
             name="roomNumber"
@@ -60,7 +60,7 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
 
         <Box flex="1">
           <FormInput
-            label="Floor"
+            label="Tầng"
             labelColor={textColor}
             showRequired
             name="floor"
@@ -70,7 +70,7 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
           />
 
           <FormInput
-            label="Area (m²)"
+            label="Diện tích (m²)"
             labelColor={textColor}
             showRequired
             name="area"
@@ -80,7 +80,7 @@ const AppartmentModal = ({ isOpen, onClose, userData }) => {
           />
 
           <FormInput
-            label="Date Created"
+            label="Ngày tạo"
             labelColor={textColor}
             showRequired
             name="dateCreated"

@@ -8,6 +8,7 @@ import BaseModal from 'components/modals/BaseModal';
 import ConfirmModal from 'components/modals/ConfirmModal';
 import { RESIDENCE_TYPE_VALUES } from './ColumnsData';
 import { isFormError } from 'components/tables/ServerTable';
+import { formatEnumLabel } from 'utils/formatters';
 
 const emptyCreate = {
   apartmentId: '',
@@ -67,25 +68,25 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
   const validate = () => {
     const errors = {};
     if (!String(formData.apartmentId).trim()) {
-      errors.apartmentId = 'Apartment is required.';
+      errors.apartmentId = 'Căn hộ là bắt buộc.';
     }
-    if (!formData.moveInDate) errors.moveInDate = 'Move-in date is required.';
+    if (!formData.moveInDate) errors.moveInDate = 'Ngày chuyển đến là bắt buộc.';
     if (
       formData.moveOutDate &&
       formData.moveInDate &&
       formData.moveOutDate < formData.moveInDate
     ) {
-      errors.moveOutDate = 'Move-out date must be on or after move-in date.';
+      errors.moveOutDate = 'Ngày chuyển đi phải vào hoặc sau ngày chuyển đến.';
     }
     if (mode === 'create') {
       if (!formData.headFullName.trim()) {
-        errors.headFullName = 'Head full name is required.';
+        errors.headFullName = 'Họ và tên chủ hộ là bắt buộc.';
       }
       if (!formData.headDateOfBirth) {
-        errors.headDateOfBirth = 'Head date of birth is required.';
+        errors.headDateOfBirth = 'Ngày sinh của chủ hộ là bắt buộc.';
       }
       if (!formData.headGender.trim()) {
-        errors.headGender = 'Head gender is required.';
+        errors.headGender = 'Giới tính của chủ hộ là bắt buộc.';
       }
     }
     return errors;
@@ -114,10 +115,10 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
 
   const title =
     mode === 'create'
-      ? 'Create Household'
+      ? 'Tạo hộ gia đình'
       : mode === 'edit'
-        ? 'Edit Household'
-        : 'Household Details';
+        ? 'Sửa hộ gia đình'
+        : 'Chi tiết hộ gia đình';
   const readOnly = mode === 'view';
 
   return (
@@ -131,11 +132,11 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
         <>
           {!readOnly && (
             <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-              Save
+              Lưu
             </ActionButton>
           )}
           <ActionButton type="button" variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -143,7 +144,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         <FormInput
-          label="Apartment ID"
+          label="Mã căn hộ"
           labelColor={textColor}
           showRequired={!readOnly}
           type="number"
@@ -154,7 +155,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
           errorText={fieldErrors.apartmentId}
         />
         <FormInput
-          label="Move In Date"
+          label="Ngày chuyển đến"
           labelColor={textColor}
           showRequired={!readOnly}
           type="date"
@@ -166,7 +167,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
         />
         {mode !== 'create' && (
           <FormInput
-            label="Move Out Date"
+            label="Ngày chuyển đi"
             labelColor={textColor}
             type="date"
             name="moveOutDate"
@@ -179,10 +180,10 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
         {mode === 'create' && (
           <>
             <Text fontSize="sm" fontWeight="700" mt="8px" mb="4px">
-              Head of Household
+              Chủ hộ
             </Text>
             <FormInput
-              label="Head Full Name"
+              label="Họ và tên chủ hộ"
               labelColor={textColor}
               showRequired
               name="headFullName"
@@ -191,7 +192,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
               errorText={fieldErrors.headFullName}
             />
             <FormInput
-              label="Head Date of Birth"
+              label="Ngày sinh của chủ hộ"
               labelColor={textColor}
               showRequired
               type="date"
@@ -201,7 +202,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
               errorText={fieldErrors.headDateOfBirth}
             />
             <FormInput
-              label="Head Gender"
+              label="Giới tính của chủ hộ"
               labelColor={textColor}
               showRequired
               name="headGender"
@@ -210,7 +211,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
               errorText={fieldErrors.headGender}
             />
             <FormInput
-              label="Head ID Number"
+              label="Số CCCD/Định danh của chủ hộ"
               labelColor={textColor}
               name="headIdNumber"
               value={formData.headIdNumber}
@@ -218,14 +219,14 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
               errorText={fieldErrors.headIdNumber}
             />
             <FormInput
-              label="Head Relation"
+              label="Quan hệ với chủ hộ"
               labelColor={textColor}
               name="headRelationToHead"
-              value="HEAD"
+              value={formatEnumLabel(formData.headRelationToHead || 'HEAD')}
               isReadOnly
             />
             <FormSelect
-              label="Head Residence Type"
+              label="Loại cư trú của chủ hộ"
               labelColor={textColor}
               showRequired
               name="headResidenceType"
@@ -235,7 +236,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
             >
               {RESIDENCE_TYPE_VALUES.map((value) => (
                 <option key={value} value={value}>
-                  {value}
+                  {formatEnumLabel(value)}
                 </option>
               ))}
             </FormSelect>
@@ -262,7 +263,7 @@ export function MoveOutHouseholdModal({ isOpen, onClose, householdData, onSubmit
 
   const handleConfirm = async () => {
     if (!moveOutDate) {
-      setFieldErrors({ moveOutDate: 'Move-out date is required.' });
+      setFieldErrors({ moveOutDate: 'Ngày chuyển đi là bắt buộc.' });
       return;
     }
     setIsSubmitting(true);
@@ -283,20 +284,20 @@ export function MoveOutHouseholdModal({ isOpen, onClose, householdData, onSubmit
     <ConfirmModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Move Out Household"
-      confirmLabel="Confirm move-out"
+      title="Cho hộ gia đình chuyển đi"
+      confirmLabel="Xác nhận chuyển đi"
       onConfirm={handleConfirm}
       isConfirming={isSubmitting}
     >
       <Flex direction="column" gap="8px">
         <Text fontSize="sm">
-          Move out household {householdData?.id ?? ''}? Every remaining
-          resident is recorded as moved out and the household move-out date
-          is set.
+          Cho hộ gia đình {householdData?.id ?? ''} chuyển đi? Mọi nhân
+          khẩu còn lại được ghi nhận đã chuyển đi và ngày chuyển đi của hộ
+          gia đình được đặt.
         </Text>
         {summary && <FormErrors errors={summary} />}
         <FormInput
-          label="Move Out Date"
+          label="Ngày chuyển đi"
           labelColor={textColor}
           showRequired
           type="date"

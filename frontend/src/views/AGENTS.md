@@ -10,7 +10,7 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 - `admin/` — board management screens (`apartment`, `bill`, `residence`, `user`, `utilities`);
   see [admin/AGENTS.md](admin/AGENTS.md).
 - `auth/signIn/index.jsx` — public sign-in page inside `layouts/auth/Default`
-  (`auth.png` illustration, `AuthInput`, decorative "Keep me logged in").
+  (`auth.png` illustration, `AuthInput`, decorative "Ghi nhớ đăng nhập" (UI text is Vietnamese — see [frontend AGENTS.md rule 11](../AGENTS.md))).
   - **Current behavior:** posts `{ username, password }` to `/auth/login`, requires
     the `{ token, expiresAt, user }` response shape (non-empty token, parseable
     `expiresAt`, role from `constants/roles.js:isRole`) before storing the session

@@ -27,8 +27,8 @@ export const API_ERROR_CODES = Object.freeze({
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 });
 
-const NETWORK_MESSAGE = 'Cannot reach the server. Please try again later.';
-const FALLBACK_MESSAGE = 'An unexpected error occurred.';
+const NETWORK_MESSAGE = 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.';
+const FALLBACK_MESSAGE = 'Đã xảy ra lỗi không mong muốn.';
 
 const isNonEmptyString = (value) =>
   typeof value === 'string' && value.trim().length > 0;

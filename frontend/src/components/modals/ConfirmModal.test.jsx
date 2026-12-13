@@ -46,7 +46,7 @@ describe('ConfirmModal', () => {
   it('calls onConfirm when the confirm button is clicked', () => {
     const { onConfirm } = renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
@@ -54,7 +54,7 @@ describe('ConfirmModal', () => {
   it('calls onClose when the cancel button is clicked', () => {
     const { onClose } = renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -65,7 +65,7 @@ describe('ConfirmModal', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep' })).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Confirm' }),
+      screen.queryByRole('button', { name: 'Xác nhận' }),
     ).not.toBeInTheDocument();
   });
 
@@ -74,7 +74,7 @@ describe('ConfirmModal', () => {
 
     // Chakra's ButtonSpinner also renders "Loading..." inside the button, so
     // the accessible name is "Loading... Confirm" while confirming.
-    const confirmButton = screen.getByRole('button', { name: /Confirm/ });
+    const confirmButton = screen.getByRole('button', { name: /Xác nhận/ });
 
     expect(confirmButton).toBeDisabled();
     expect(confirmButton).toHaveAttribute('data-loading');
@@ -86,7 +86,7 @@ describe('ConfirmModal', () => {
       cancelProps: { isDisabled: true },
     });
 
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled();
   });
 });

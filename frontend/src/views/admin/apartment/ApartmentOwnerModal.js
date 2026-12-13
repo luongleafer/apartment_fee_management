@@ -105,25 +105,25 @@ const ApartmentOwnerModal = ({
   const validate = () => {
     const errors = {};
     if (!String(formData.fullName).trim()) {
-      errors.fullName = 'Full name is required.';
+      errors.fullName = 'Họ và tên là bắt buộc.';
     } else if (String(formData.fullName).trim().length > 100) {
-      errors.fullName = 'Full name must be at most 100 characters.';
+      errors.fullName = 'Họ và tên phải tối đa 100 ký tự.';
     }
     const idNumber = String(formData.idNumber || '').trim();
     if (idNumber && !ID_NUMBER_PATTERN.test(idNumber)) {
-      errors.idNumber = 'ID number must be exactly 12 digits.';
+      errors.idNumber = 'Số CCCD/Định danh phải đúng 12 chữ số.';
     }
     const phone = String(formData.phone || '').trim();
     if (phone && !PHONE_PATTERN.test(phone)) {
-      errors.phone = 'Phone must be 10 digits and start with 0.';
+      errors.phone = 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.';
     }
-    if (!formData.fromDate) errors.fromDate = 'From date is required.';
+    if (!formData.fromDate) errors.fromDate = 'Ngày bắt đầu là bắt buộc.';
     if (
       formData.toDate &&
       formData.fromDate &&
       formData.toDate < formData.fromDate
     ) {
-      errors.toDate = 'To date must be on or after from date.';
+      errors.toDate = 'Ngày kết thúc phải vào hoặc sau ngày bắt đầu.';
     }
     return errors;
   };
@@ -176,7 +176,7 @@ const ApartmentOwnerModal = ({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Apartment Owners${apartment?.code ? ` — ${apartment.code}` : ''}`}
+      title={`Chủ sở hữu căn hộ${apartment?.code ? ` — ${apartment.code}` : ''}`}
       size="3xl"
       formProps={{ onSubmit: handleSubmit }}
       footer={
@@ -187,7 +187,7 @@ const ApartmentOwnerModal = ({
               isLoading={isSubmitting}
               isDisabled={isSubmitting}
             >
-              Save
+              Lưu
             </ActionButton>
           )}
           <ActionButton
@@ -196,7 +196,7 @@ const ApartmentOwnerModal = ({
             onClick={onClose}
             ml={3}
           >
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -204,22 +204,22 @@ const ApartmentOwnerModal = ({
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         {ownersQuery.isLoading ? (
-          <Text fontSize="sm">Loading owners…</Text>
+          <Text fontSize="sm">Đang tải danh sách chủ sở hữu…</Text>
         ) : ownersQuery.error ? (
           <FormErrors errors={parseApiError(ownersQuery.error).message} />
         ) : owners.length === 0 ? (
-          <Text fontSize="sm">No owners found.</Text>
+          <Text fontSize="sm">Không tìm thấy chủ sở hữu nào.</Text>
         ) : (
           <>
           <Table variant="simple" color="gray.500" size="sm" mb="12px">
             <Thead>
               <Tr>
-                <Th>Full Name</Th>
-                <Th>Phone</Th>
-                <Th>Primary</Th>
-                <Th>From</Th>
-                <Th>To</Th>
-                {canWrite && <Th>Actions</Th>}
+                <Th>Họ và tên</Th>
+                <Th>Số điện thoại</Th>
+                <Th>Chính</Th>
+                <Th>Từ</Th>
+                <Th>Đến</Th>
+                {canWrite && <Th>Thao tác</Th>}
               </Tr>
             </Thead>
             <Tbody>
@@ -227,7 +227,7 @@ const ApartmentOwnerModal = ({
                 <Tr key={owner.id}>
                   <Td fontSize="sm">{owner.fullName}</Td>
                   <Td fontSize="sm">{owner.phone || '—'}</Td>
-                  <Td fontSize="sm">{owner.isPrimary ? 'Yes' : 'No'}</Td>
+                  <Td fontSize="sm">{owner.isPrimary ? 'Có' : 'Không'}</Td>
                   <Td fontSize="sm">{formatDate(owner.fromDate) || '—'}</Td>
                   <Td fontSize="sm">
                     {owner.toDate ? formatDate(owner.toDate) : '—'}
@@ -242,14 +242,14 @@ const ApartmentOwnerModal = ({
                         isDisabled={Boolean(owner.toDate)}
                         title={
                           owner.toDate
-                            ? 'Ended owners cannot be edited'
+                            ? 'Không thể sửa chủ sở hữu đã kết thúc'
                             : undefined
                         }
                       >
-                        Edit
+                        Sửa
                       </ActionButton>
                       {owner.toDate && (
-                        <Text fontSize="xs">Ended</Text>
+                        <Text fontSize="xs">Đã kết thúc</Text>
                       )}
                     </Td>
                   )}
@@ -269,17 +269,17 @@ const ApartmentOwnerModal = ({
           mb="8px"
         >
           <Text fontSize="sm" color={textColor}>
-            Current owners only
+            Chỉ chủ sở hữu hiện tại
           </Text>
         </Checkbox>
 
         {canWrite && (
           <>
             <Text fontSize="sm" fontWeight="700" mt="8px" mb="4px">
-              {editing ? 'Edit Owner' : 'New Owner'}
+              {editing ? 'Sửa chủ sở hữu' : 'Chủ sở hữu mới'}
             </Text>
             <FormInput
-              label="Full Name"
+              label="Họ và tên"
               labelColor={textColor}
               showRequired
               name="fullName"
@@ -288,7 +288,7 @@ const ApartmentOwnerModal = ({
               errorText={fieldErrors.fullName}
             />
             <FormInput
-              label="Phone"
+              label="Số điện thoại"
               labelColor={textColor}
               name="phone"
               value={formData.phone}
@@ -296,7 +296,7 @@ const ApartmentOwnerModal = ({
               errorText={fieldErrors.phone}
             />
             <FormInput
-              label="ID Number"
+              label="Số CCCD/Định danh"
               labelColor={textColor}
               name="idNumber"
               value={formData.idNumber}
@@ -310,11 +310,11 @@ const ApartmentOwnerModal = ({
               mb="16px"
             >
               <Text fontSize="sm" color={textColor}>
-                Primary representative (fee notices)
+                Đại diện chính (thông báo phí)
               </Text>
             </Checkbox>
             <FormInput
-              label="From Date"
+              label="Ngày bắt đầu"
               labelColor={textColor}
               showRequired
               type="date"
@@ -325,7 +325,7 @@ const ApartmentOwnerModal = ({
             />
             {editing && (
               <FormInput
-                label="To Date"
+                label="Ngày kết thúc"
                 labelColor={textColor}
                 type="date"
                 name="toDate"
@@ -340,7 +340,7 @@ const ApartmentOwnerModal = ({
                 variant="whiteBrand"
                 onClick={cancelEdit}
               >
-                Cancel edit
+                Hủy sửa
               </ActionButton>
             )}
           </>

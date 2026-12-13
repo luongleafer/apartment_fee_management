@@ -10,9 +10,9 @@ import { getStoredUser } from "services/session";
 import { parseApiError } from "services/apiErrors";
 
 const ROLE_SUBTITLES = {
-  ADMIN: "You are admin",
-  ACCOUNTANT: "You are accountant",
-  STAFF: "You are staff",
+  ADMIN: "Bạn là quản trị viên",
+  ACCOUNTANT: "Bạn là kế toán",
+  STAFF: "Bạn là nhân viên",
 };
 
 export default function Profile({ job }) {
@@ -42,7 +42,7 @@ export default function Profile({ job }) {
           gridArea="1 / 1 / 2 / 2"
           banner={banner}
           avatar={avatar}
-          name={user.fullName || user.username || "Resident of BlueMoon Apartment"}
+          name={user.fullName || user.username || "Cư dân chung cư BlueMoon"}
           job={subtitle}
         />
         <General

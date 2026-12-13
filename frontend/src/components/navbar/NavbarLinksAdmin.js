@@ -54,8 +54,8 @@ export default function HeaderLinks(props) {
       clearSession();
       queryClient.clear();
       toast({
-        title: 'Logout successful!',
-        description: 'You will be redirected shortly...',
+        title: 'Đăng xuất thành công!',
+        description: 'Bạn sẽ được chuyển hướng trong giây lát…',
         status: 'success',
         duration: 2000,
         isClosable: true,
@@ -122,7 +122,7 @@ export default function HeaderLinks(props) {
             onClick={handleLogout}>
             <Icon as={FiLogOut} me='8px' />
             <Text fontSize='sm' color={textColor}>
-              Log out
+              Đăng xuất
             </Text>
           </MenuItem>
         </MenuList>

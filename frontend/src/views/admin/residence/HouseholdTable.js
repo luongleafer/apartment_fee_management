@@ -71,7 +71,7 @@ export default function HouseholdTable({
       const parsed = parseApiError(error);
       setDetailError(error);
       toast({
-        title: 'Failed!',
+        title: 'Thất bại!',
         description: parsed.message,
         status: 'error',
         duration: 3000,
@@ -126,29 +126,29 @@ export default function HouseholdTable({
   return (
     <>
       <ServerTable
-        title="Households"
+        title="Hộ gia đình"
         columnsConfig={columnsConfig}
         tableData={tableData}
         pageMeta={pageMeta}
         queryLoading={queryLoading}
         queryError={detailError || queryError}
-        emptyText="No households found."
-        searchLabel="Search households"
-        searchPlaceholder="Search by apartment or household"
+        emptyText="Không tìm thấy hộ gia đình nào."
+        searchLabel="Tìm kiếm hộ gia đình"
+        searchPlaceholder="Tìm kiếm theo căn hộ hoặc hộ gia đình"
         onSearch={handleParams}
-        createLabel={canWrite ? 'New Household' : undefined}
+        createLabel={canWrite ? 'Hộ gia đình mới' : undefined}
         onCreate={openCreate}
         onFilter={filterModal.onOpen}
         formatCell={cellValue}
         renderActions={(row) => (
           <Flex gap="4px" flexWrap="wrap">
             <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'view')}>
-              View
+              Xem
             </Button>
             {canWrite && (
               <>
                 <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'edit')}>
-                  Edit
+                  Sửa
                 </Button>
                 <Button
                   size="xs"
@@ -158,7 +158,7 @@ export default function HouseholdTable({
                     moveOutModal.onOpen();
                   }}
                 >
-                  Move out
+                  Chuyển đi
                 </Button>
               </>
             )}

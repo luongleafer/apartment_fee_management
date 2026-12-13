@@ -70,15 +70,15 @@ export default function TempTable({
   return (
     <>
       <ServerTable
-        title={isAbsence ? 'Temp Absences' : 'Temp Residences'}
+        title={isAbsence ? 'Tạm vắng' : 'Tạm trú'}
         columnsConfig={isAbsence ? tempAbsenceColumns : tempResidenceColumns}
         tableData={pageMeta?.content || []}
         pageMeta={pageMeta}
         queryLoading={isAbsence ? absencesLoading : residencesLoading}
         queryError={isAbsence ? absencesError : residencesError}
-        emptyText={isAbsence ? 'No temp absences found.' : 'No temp residences found.'}
+        emptyText={isAbsence ? 'Không tìm thấy tạm vắng nào.' : 'Không tìm thấy tạm trú nào.'}
         createLabel={
-          canWrite ? (isAbsence ? 'New Temp Absence' : 'New Temp Residence') : undefined
+          canWrite ? (isAbsence ? 'Tạm vắng mới' : 'Tạm trú mới') : undefined
         }
         onCreate={tempModal.onOpen}
         formatCell={cellValue}
@@ -89,20 +89,20 @@ export default function TempTable({
               variant={!isAbsence ? 'solid' : 'outline'}
               onClick={() => setKind('residence')}
             >
-              Temp Residences
+              Tạm trú
             </Button>
             <Button
               size="sm"
               variant={isAbsence ? 'solid' : 'outline'}
               onClick={() => setKind('absence')}
             >
-              Temp Absences
+              Tạm vắng
             </Button>
           </Flex>
         }
         onSearch={handlePageChange}
-        searchLabel={isAbsence ? 'Filter temp absences by resident' : 'Filter temp residences by resident'}
-        searchPlaceholder="Resident ID"
+        searchLabel={isAbsence ? 'Lọc tạm vắng theo nhân khẩu' : 'Lọc tạm trú theo nhân khẩu'}
+        searchPlaceholder="Mã nhân khẩu"
       />
       <TempModal
         isOpen={tempModal.isOpen}

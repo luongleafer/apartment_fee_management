@@ -33,25 +33,25 @@ const emptyResident = {
 export function validateResidenceChange(form = {}) {
   const errors = {};
   const has = (value) => value !== undefined && value !== null && String(value).trim() !== '';
-  if (!form.type) errors.type = 'Change type is required.';
-  if (!form.changeDate) errors.changeDate = 'Change date is required.';
+  if (!form.type) errors.type = 'Loại thay đổi là bắt buộc.';
+  if (!form.changeDate) errors.changeDate = 'Ngày thay đổi là bắt buộc.';
   const needsHousehold = true; // every type requires householdId
   if (needsHousehold && !has(form.householdId)) {
-    errors.householdId = 'Household is required.';
+    errors.householdId = 'Hộ gia đình là bắt buộc.';
   }
   if ((form.type === 'BIRTH' || form.type === 'MOVE_IN') && !has(form.relationToHead)) {
-    errors.relationToHead = 'Relation to head is required.';
+    errors.relationToHead = 'Quan hệ với chủ hộ là bắt buộc.';
   }
   if (form.type === 'TRANSFER') {
     if (!has(form.fromHouseholdId)) {
-      errors.fromHouseholdId = 'Source household is required for a transfer.';
+      errors.fromHouseholdId = 'Hộ gia đình nguồn là bắt buộc khi chuyển hộ.';
     }
     if (!has(form.relationToHead)) {
-      errors.relationToHead = 'Relation to head is required.';
+      errors.relationToHead = 'Quan hệ với chủ hộ là bắt buộc.';
     }
   }
   if (form.type === 'HEAD_CHANGE' && !has(form.previousHeadId)) {
-    errors.previousHeadId = 'Previous head is required.';
+    errors.previousHeadId = 'Chủ hộ trước là bắt buộc.';
   }
   return errors;
 }
@@ -130,13 +130,13 @@ const ResidentModal = ({
   const validate = () => {
     const errors = {};
     if (mode === 'create' && !String(formData.householdId).trim()) {
-      errors.householdId = 'Household is required.';
+      errors.householdId = 'Hộ gia đình là bắt buộc.';
     }
-    if (!formData.fullName.trim()) errors.fullName = 'Full name is required.';
-    if (!formData.dateOfBirth) errors.dateOfBirth = 'Date of birth is required.';
-    if (!formData.gender.trim()) errors.gender = 'Gender is required.';
-    if (!formData.relationToHead) errors.relationToHead = 'Relation is required.';
-    if (!formData.residenceType) errors.residenceType = 'Residence type is required.';
+    if (!formData.fullName.trim()) errors.fullName = 'Họ và tên là bắt buộc.';
+    if (!formData.dateOfBirth) errors.dateOfBirth = 'Ngày sinh là bắt buộc.';
+    if (!formData.gender.trim()) errors.gender = 'Giới tính là bắt buộc.';
+    if (!formData.relationToHead) errors.relationToHead = 'Quan hệ là bắt buộc.';
+    if (!formData.residenceType) errors.residenceType = 'Loại cư trú là bắt buộc.';
     return errors;
   };
 
@@ -163,10 +163,10 @@ const ResidentModal = ({
 
   const title =
     mode === 'create'
-      ? 'Create Resident'
+      ? 'Tạo nhân khẩu'
       : mode === 'edit'
-        ? 'Edit Resident'
-        : 'Resident Details';
+        ? 'Sửa nhân khẩu'
+        : 'Chi tiết nhân khẩu';
   const readOnly = mode === 'view';
   const changeRows = Array.isArray(changes) ? changes : changes?.content || [];
 
@@ -181,11 +181,11 @@ const ResidentModal = ({
         <>
           {!readOnly && (
             <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-              Save
+              Lưu
             </ActionButton>
           )}
           <ActionButton type="button" variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -195,7 +195,7 @@ const ResidentModal = ({
         {mode === 'create' &&
           (householdOptions.length > 0 ? (
             <FormSelect
-              label="Household"
+              label="Hộ gia đình"
               labelColor={textColor}
               showRequired
               name="householdId"
@@ -205,14 +205,14 @@ const ResidentModal = ({
             >
               {householdOptions.map((household) => (
                 <option key={household.id} value={String(household.id)}>
-                  Household {household.id}
-                  {household.apartmentId ? ` (Apartment ${household.apartmentId})` : ''}
+                  Hộ gia đình {household.id}
+                  {household.apartmentId ? ` (Căn hộ ${household.apartmentId})` : ''}
                 </option>
               ))}
             </FormSelect>
           ) : (
             <FormInput
-              label="Household ID"
+              label="Mã hộ gia đình"
               labelColor={textColor}
               showRequired
               type="number"
@@ -223,7 +223,7 @@ const ResidentModal = ({
             />
           ))}
         <FormInput
-          label="Full Name"
+          label="Họ và tên"
           labelColor={textColor}
           showRequired={!readOnly}
           name="fullName"
@@ -233,7 +233,7 @@ const ResidentModal = ({
           errorText={fieldErrors.fullName}
         />
         <FormInput
-          label="Date of Birth"
+          label="Ngày sinh"
           labelColor={textColor}
           showRequired={!readOnly}
           type="date"
@@ -244,7 +244,7 @@ const ResidentModal = ({
           errorText={fieldErrors.dateOfBirth}
         />
         <FormInput
-          label="Gender"
+          label="Giới tính"
           labelColor={textColor}
           showRequired={!readOnly}
           name="gender"
@@ -254,7 +254,7 @@ const ResidentModal = ({
           errorText={fieldErrors.gender}
         />
         <FormInput
-          label="ID Number"
+          label="Số CCCD/Định danh"
           labelColor={textColor}
           name="idNumber"
           value={formData.idNumber}
@@ -263,7 +263,7 @@ const ResidentModal = ({
           errorText={fieldErrors.idNumber}
         />
         <FormSelect
-          label="Relation to Head"
+          label="Quan hệ với chủ hộ"
           labelColor={textColor}
           showRequired={!readOnly}
           name="relationToHead"
@@ -280,7 +280,7 @@ const ResidentModal = ({
           ))}
         </FormSelect>
         <FormSelect
-          label="Residence Type"
+          label="Loại cư trú"
           labelColor={textColor}
           showRequired={!readOnly}
           name="residenceType"
@@ -297,13 +297,13 @@ const ResidentModal = ({
         </FormSelect>
         {readOnly && (
           <Box>
-            <Text fontSize="sm">Household ID: {residentData?.householdId ?? ''}</Text>
-            <Text fontSize="sm">Status: {formatEnumLabel(residentData?.status)}</Text>
+            <Text fontSize="sm">Mã hộ gia đình: {residentData?.householdId ?? ''}</Text>
+            <Text fontSize="sm">Trạng thái: {formatEnumLabel(residentData?.status)}</Text>
             <Text fontSize="sm" fontWeight="700" mt="12px" mb="4px">
-              Residence Changes
+              Thay đổi cư trú
             </Text>
             {changeRows.length === 0 ? (
-              <Text fontSize="sm">No residence changes recorded.</Text>
+              <Text fontSize="sm">Chưa ghi nhận thay đổi cư trú nào.</Text>
             ) : (
               changeRows.map((change) => (
                 <Text key={change.id} fontSize="sm">
@@ -316,7 +316,7 @@ const ResidentModal = ({
             )}
             {canWrite && (
               <ActionButton type="button" mt="12px" onClick={() => onAddChange?.(residentData)}>
-                Add change
+                Thêm thay đổi
               </ActionButton>
             )}
           </Box>
@@ -392,16 +392,16 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Add Residence Change"
+      title="Thêm thay đổi cư trú"
       size="3xl"
       formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
           <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-            Save
+            Lưu
           </ActionButton>
           <ActionButton type="button" variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -409,10 +409,10 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
         <Text fontSize="sm">
-          Resident: {residentData?.fullName || residentData?.id || ''}
+          Nhân khẩu: {residentData?.fullName || residentData?.id || ''}
         </Text>
         <FormSelect
-          label="Change Type"
+          label="Loại thay đổi"
           labelColor={textColor}
           showRequired
           name="type"
@@ -427,7 +427,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
           ))}
         </FormSelect>
         <FormInput
-          label={type === 'TRANSFER' ? 'Destination Household ID' : 'Household ID'}
+          label={type === 'TRANSFER' ? 'Mã hộ gia đình đích' : 'Mã hộ gia đình'}
           labelColor={textColor}
           showRequired
           type="number"
@@ -438,7 +438,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
         />
         {showFrom && (
           <FormInput
-            label="Source Household ID"
+            label="Mã hộ gia đình nguồn"
             labelColor={textColor}
             showRequired
             type="number"
@@ -450,7 +450,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
         )}
         {showPreviousHead && (
           <FormInput
-            label="Previous Head ID"
+            label="Mã chủ hộ trước"
             labelColor={textColor}
             showRequired
             type="number"
@@ -462,7 +462,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
         )}
         {showRelation && (
           <FormSelect
-            label="Relation to Head"
+            label="Quan hệ với chủ hộ"
             labelColor={textColor}
             showRequired
             name="relationToHead"
@@ -470,7 +470,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
             onChange={handleChange}
             errorText={fieldErrors.relationToHead}
           >
-            <option value="">Select relation</option>
+            <option value="">Chọn quan hệ</option>
             {RELATION_VALUES.map((value) => (
               <option key={value} value={value}>
                 {formatEnumLabel(value)}
@@ -479,7 +479,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
           </FormSelect>
         )}
         <FormInput
-          label="Change Date"
+          label="Ngày thay đổi"
           labelColor={textColor}
           showRequired
           type="date"
@@ -489,7 +489,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
           errorText={fieldErrors.changeDate}
         />
         <FormInput
-          label="New Head ID"
+          label="Mã chủ hộ mới"
           labelColor={textColor}
           type="number"
           name="newHeadId"
@@ -498,7 +498,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
           errorText={fieldErrors.newHeadId}
         />
         <FormInput
-          label="Note"
+          label="Ghi chú"
           labelColor={textColor}
           name="note"
           value={formData.note}

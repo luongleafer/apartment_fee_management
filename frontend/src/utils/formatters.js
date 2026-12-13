@@ -109,6 +109,11 @@ export const ENUM_LABELS = Object.freeze({
   TRANSFER: 'Chuyển khoản',
   VALID: 'Hợp lệ',
   CANCELLED: 'Đã hủy',
+  PENDING: 'Chờ xử lý',
+  IN_PROGRESS: 'Đang thực hiện',
+  OVERDUE: 'Quá hạn',
+  FIXED_COST: 'Chi phí cố định',
+  SERVICE_COST: 'Chi phí dịch vụ',
 });
 
 // Scoped label map for residence-change types: TRANSFER here means a

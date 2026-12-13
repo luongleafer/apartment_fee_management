@@ -19,7 +19,7 @@ export default function Dashboard(props) {
   const [toggleSidebar, setToggleSidebar] = useState(false);
   // functions for changing the states from components
   const getActiveRoute = (routes) => {
-    let activeRoute = 'Dashboard';
+    let activeRoute = 'Bảng điều khiển';
     for (let i = 0; i < routes.length; i++) {
       if (routes[i].collapse) {
         let collapseActiveRoute = getActiveRoute(routes[i].items);
@@ -131,7 +131,7 @@ export default function Dashboard(props) {
                 <Navbar
                   onOpen={onOpen}
                   routes={authorizedRoutes}
-                  logoText={'BlueMoon Dashboard'}
+                  logoText={'Bảng điều khiển BlueMoon'}
                   brandText={getActiveRoute(adminRoutes)}
                   secondary={getActiveNavbar(adminRoutes)}
                   message={getActiveNavbarText(adminRoutes)}

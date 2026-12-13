@@ -96,7 +96,7 @@ export default function ApartmentTable({
       const parsed = parseApiError(error);
       setDetailError(error);
       toast({
-        title: 'Failed!',
+        title: 'Thất bại!',
         description: parsed.message,
         status: 'error',
         duration: 3000,
@@ -175,17 +175,17 @@ export default function ApartmentTable({
   return (
     <>
       <ServerTable
-        title="Apartments"
+        title="Căn hộ"
         columnsConfig={columnsConfig}
         tableData={tableData}
         pageMeta={pageMeta}
         queryLoading={queryLoading}
         queryError={detailError || queryError}
-        emptyText="No apartments found."
-        searchLabel="Search apartments"
-        searchPlaceholder="Search by code"
+        emptyText="Không tìm thấy căn hộ nào."
+        searchLabel="Tìm kiếm căn hộ"
+        searchPlaceholder="Tìm kiếm theo mã"
         onSearch={handleParams}
-        createLabel={canWrite ? 'New Apartment' : undefined}
+        createLabel={canWrite ? 'Căn hộ mới' : undefined}
         onCreate={openCreate}
         onFilter={filterModal.onOpen}
         headerExtra={
@@ -195,7 +195,7 @@ export default function ApartmentTable({
               onClick={handleExport}
               isDisabled={isExporting}
             >
-              Export Excel
+              Xuất Excel
             </ActionButton>
           ) : undefined
         }
@@ -203,7 +203,7 @@ export default function ApartmentTable({
         renderActions={(row) => (
           <Flex gap="4px" flexWrap="wrap">
             <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'view')}>
-              View
+              Xem
             </Button>
             <Button
               size="xs"
@@ -213,12 +213,12 @@ export default function ApartmentTable({
                 ownersModal.onOpen();
               }}
             >
-              Owners
+              Chủ sở hữu
             </Button>
             {canWrite && (
               <>
                 <Button size="xs" variant="ghost" onClick={() => openWithDetail(row, 'edit')}>
-                  Edit
+                  Sửa
                 </Button>
                 <Button
                   size="xs"
@@ -229,7 +229,7 @@ export default function ApartmentTable({
                     deleteModal.onOpen();
                   }}
                 >
-                  Delete
+                  Xóa
                 </Button>
               </>
             )}
@@ -266,16 +266,16 @@ export default function ApartmentTable({
       <ConfirmModal
         isOpen={deleteModal.isOpen}
         onClose={deleteModal.onClose}
-        title="Delete Apartment"
-        confirmLabel="Delete"
+        title="Xóa căn hộ"
+        confirmLabel="Xóa"
         onConfirm={handleDelete}
         isConfirming={isDeleting}
       >
         <Flex direction="column" gap="8px">
           <Text fontSize="sm">
-            Delete apartment {selected?.code ?? ''}? Apartments with history
-            cannot be deleted; the server will refuse deletion for them. This
-            action cannot be undone.
+            Xóa căn hộ {selected?.code ?? ''}? Căn hộ có lịch sử
+            không thể xóa; máy chủ sẽ từ chối xóa đối với các căn hộ đó. Hành
+            động này không thể hoàn tác.
           </Text>
           {deleteError && <FormErrors errors={deleteError} />}
         </Flex>

@@ -62,7 +62,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 
 Writes are gated by `can(role, ACTIONS.RESIDENCE_WRITE)` (ADMIN/STAFF per
 residence.md); ACCOUNTANT sees reads only. Routing:
-`routes.js` registers `/admin/residence` (Residence Management) and
+`routes.js` registers `/admin/residence` (Quản lý cư dân) and
 `constants/policy.js:ROUTE_POLICIES` maps it to `ACTIONS.RESIDENCE_READ`.
 Errors never clear the form: field errors render per field, other server
 messages (incl. 409 overlaps) render as the summary.
