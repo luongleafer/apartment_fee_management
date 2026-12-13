@@ -42,8 +42,8 @@ public record CreateUserRequest(
 ) {
 
     public CreateUserRequest {
-        username = username == null ? null : username.trim().toLowerCase(Locale.ROOT);
-        fullName = fullName == null ? null : fullName.trim();
+        username = (username == null || username.isBlank()) ? null : username.trim().toLowerCase(Locale.ROOT);
+        fullName = (fullName == null || fullName.isBlank()) ? null : fullName.trim();
         email = (email == null || email.isBlank()) ? null : email.trim().toLowerCase(Locale.ROOT);
         phone = (phone == null || phone.isBlank()) ? null : phone.trim();
         temporaryPassword = (temporaryPassword == null || temporaryPassword.isBlank()) ? null : temporaryPassword;

@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -712,6 +713,22 @@ class AdminUserControllerTest {
                 .andExpect(jsonPath("$.errors[?(@.field == 'username')].message",
                         hasItem("Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang; bắt đầu và kết thúc bằng chữ hoặc số")))
                 .andExpect(jsonPath("$.errors[*].message", everyItem(not(containsString("must")))));
+
+        String blankUsernameBody = objectMapper.writeValueAsString(Map.of(
+                "username", "   ",
+                "fullName", "Valid Name",
+                "role", "STAFF"
+        ));
+
+        mockMvc.perform(post("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(blankUsernameBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("username"))
+                .andExpect(jsonPath("$.errors[0].message").value("Không được để trống"));
     }
 
     @Test
@@ -766,5 +783,163 @@ class AdminUserControllerTest {
         assertFalse(created.toString().contains(secret));
         assertTrue(reset.toString().contains("temporaryPassword=[REDACTED]"));
         assertFalse(reset.toString().contains(secret));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void updateProfileChangesOnlyProfileFields(CapturedOutput output) throws Exception {
+        UserAccount staff = testUsers.create("canbo01", Role.STAFF, AccountStatus.ACTIVE, false);
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "  Trần Thị B  ",
+                "email", "  B@Example.com  ",
+                "phone", "  0987654321  "
+        ));
+
+        mockMvc.perform(put("/api/admin/users/{id}", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(staff.getId()))
+                .andExpect(jsonPath("$.username").value("canbo01"))
+                .andExpect(jsonPath("$.fullName").value("Trần Thị B"))
+                .andExpect(jsonPath("$.email").value("b@example.com"))
+                .andExpect(jsonPath("$.phone").value("0987654321"))
+                .andExpect(jsonPath("$.role").value("STAFF"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(content().string(not(containsString("passwordHash"))));
+
+        UserAccount reloaded = userAccountRepository.findById(staff.getId()).orElseThrow();
+        assertEquals("canbo01", reloaded.getUsername());
+        assertEquals("Trần Thị B", reloaded.getFullName());
+        assertEquals("b@example.com", reloaded.getEmail());
+        assertEquals("0987654321", reloaded.getPhone());
+        assertEquals(Role.STAFF, reloaded.getRole());
+        assertEquals(AccountStatus.ACTIVE, reloaded.getStatus());
+
+        String logs = output.getAll();
+        assertTrue(logs.contains("ACCOUNT_PROFILE_UPDATED"), "Audit log should contain ACCOUNT_PROFILE_UPDATED");
+        assertTrue(logs.contains("actorId=" + admin.getId()));
+        assertTrue(logs.contains("targetId=" + staff.getId()));
+        assertTrue(logs.contains("targetUsername=canbo01"));
+        assertFalse(logs.contains("b@example.com"), "Logs must not contain email");
+        assertFalse(logs.contains("0987654321"), "Logs must not contain phone");
+    }
+
+    @Test
+    void updateProfileNormalizesBlankEmailAndPhoneToNull() throws Exception {
+        UserAccount staff = testUsers.create("canbo_blank", Role.STAFF, AccountStatus.ACTIVE, false);
+        staff.setEmail("old@example.com");
+        staff.setPhone("0912345678");
+        staff = userAccountRepository.save(staff);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Cán Bộ Mới",
+                "email", "",
+                "phone", "   "
+        ));
+
+        mockMvc.perform(put("/api/admin/users/{id}", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Cán Bộ Mới"))
+                .andExpect(jsonPath("$.email", nullValue()))
+                .andExpect(jsonPath("$.phone", nullValue()));
+
+        UserAccount reloaded = userAccountRepository.findById(staff.getId()).orElseThrow();
+        assertNull(reloaded.getEmail());
+        assertNull(reloaded.getPhone());
+    }
+
+    @Test
+    void updateProfileKeepsOwnEmail() throws Exception {
+        UserAccount staff = testUsers.create("canbo02", Role.STAFF, AccountStatus.ACTIVE, false);
+        staff.setEmail("own@example.com");
+        staff = userAccountRepository.save(staff);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Updated Name",
+                "email", "OWN@EXAMPLE.COM",
+                "phone", "0912345678"
+        ));
+
+        mockMvc.perform(put("/api/admin/users/{id}", staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Updated Name"))
+                .andExpect(jsonPath("$.email").value("own@example.com"))
+                .andExpect(jsonPath("$.phone").value("0912345678"));
+    }
+
+    @Test
+    void updateProfileRejectsEmailOfAnotherAccount() throws Exception {
+        UserAccount owner = testUsers.create("owner01", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        owner.setEmail("taken@example.com");
+        userAccountRepository.save(owner);
+
+        UserAccount target = testUsers.create("target01", Role.STAFF, AccountStatus.ACTIVE, false);
+        target.setFullName("Original Name");
+        target.setEmail("original@example.com");
+        target.setPhone("0900000001");
+        target = userAccountRepository.save(target);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Should Not Persist",
+                "email", "TAKEN@EXAMPLE.COM",
+                "phone", "0999999999"
+        ));
+
+        mockMvc.perform(put("/api/admin/users/{id}", target.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Email đã được dùng cho tài khoản khác"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        UserAccount reloaded = userAccountRepository.findById(target.getId()).orElseThrow();
+        assertEquals("Original Name", reloaded.getFullName());
+        assertEquals("original@example.com", reloaded.getEmail());
+        assertEquals("0900000001", reloaded.getPhone());
+    }
+
+    @Test
+    void updateProfileUnknownId() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Nobody",
+                "email", "nobody@example.com",
+                "phone", "0912345678"
+        ));
+
+        mockMvc.perform(put("/api/admin/users/{id}", 999999L)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy tài khoản"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void nonAdminCannotUpdateProfile() throws Exception {
+        UserAccount staff = testUsers.create("canbo03", Role.STAFF, AccountStatus.ACTIVE, false);
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Blocked Edit",
+                "email", "blocked@example.com",
+                "phone", "0912345678"
+        ));
+
+        mockMvc.perform(put("/api/admin/users/{id}", admin.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(staff))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 }

@@ -8,6 +8,7 @@ import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.identity.dto.AdminUserResponse;
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
+import com.bluemoon.identity.dto.ProfileUpdateRequest;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.entity.UserAccount;
@@ -140,6 +141,28 @@ public class AdminUserService {
                 passwordSource
         );
         return CreatedUserResponse.from(saved, generated);
+    }
+
+    @Transactional
+    public AdminUserResponse updateProfile(Long id, ProfileUpdateRequest request) {
+        Long actorId = SecurityUtils.currentUserId();
+        UserAccount account = findAccount(id);
+
+        UserAccount saved;
+        try {
+            accountProfileWriter.applyProfile(account, request.fullName(), request.email(), request.phone());
+            saved = userAccountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Email đã được dùng cho tài khoản khác");
+        }
+
+        log.info(
+                "ACCOUNT_PROFILE_UPDATED actorId={} targetId={} targetUsername={}",
+                actorId,
+                saved.getId(),
+                saved.getUsername()
+        );
+        return AdminUserResponse.from(saved);
     }
 
     UserAccount findAccount(Long id) {

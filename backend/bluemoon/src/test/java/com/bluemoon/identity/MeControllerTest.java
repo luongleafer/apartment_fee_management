@@ -10,9 +10,12 @@ import com.bluemoon.support.TestUsers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,13 +27,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -354,6 +363,158 @@ class MeControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token3))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("pw_twice"));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void updateOwnProfile(CapturedOutput output) throws Exception {
+        UserAccount accountant = testUsers.create("ketoan_me", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        accountant.setLastLoginAt(LocalDateTime.of(2026, 12, 8, 9, 30, 0));
+        accountant = userAccountRepository.save(accountant);
+        String token = testUsers.tokenFor(accountant);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "  Nguyễn Văn B  ",
+                "email", " B@Example.com ",
+                "phone", " 0987654321 "
+        ));
+
+        mockMvc.perform(put("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(accountant.getId()))
+                .andExpect(jsonPath("$.username").value("ketoan_me"))
+                .andExpect(jsonPath("$.fullName").value("Nguyễn Văn B"))
+                .andExpect(jsonPath("$.email").value("b@example.com"))
+                .andExpect(jsonPath("$.phone").value("0987654321"))
+                .andExpect(jsonPath("$.role").value("ACCOUNTANT"))
+                .andExpect(jsonPath("$.mustChangePassword").value(false))
+                .andExpect(jsonPath("$.lastLoginAt").value("2026-12-08T09:30:00"))
+                .andExpect(content().string(not(containsString("passwordHash"))));
+
+        mockMvc.perform(get("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Nguyễn Văn B"))
+                .andExpect(jsonPath("$.email").value("b@example.com"))
+                .andExpect(jsonPath("$.phone").value("0987654321"));
+
+        String logs = output.getAll();
+        assertTrue(logs.contains("ACCOUNT_PROFILE_UPDATED"), "Audit log should contain ACCOUNT_PROFILE_UPDATED");
+        assertTrue(logs.contains("actorId=" + accountant.getId()));
+        assertTrue(logs.contains("targetId=" + accountant.getId()));
+        assertTrue(logs.contains("targetUsername=ketoan_me"));
+        assertFalse(logs.contains("b@example.com"), "Logs must not contain email");
+        assertFalse(logs.contains("0987654321"), "Logs must not contain phone");
+
+        String clearBody = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Nguyễn Văn B",
+                "email", "",
+                "phone", "   "
+        ));
+
+        mockMvc.perform(put("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(clearBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email", nullValue()))
+                .andExpect(jsonPath("$.phone", nullValue()));
+
+        UserAccount reloaded = userAccountRepository.findById(accountant.getId()).orElseThrow();
+        assertNull(reloaded.getEmail());
+        assertNull(reloaded.getPhone());
+    }
+
+    @Test
+    void updateOwnProfileRejectsDuplicateEmail() throws Exception {
+        UserAccount other = testUsers.create("other_me", Role.STAFF, AccountStatus.ACTIVE, false);
+        other.setEmail("taken@example.com");
+        userAccountRepository.save(other);
+
+        UserAccount self = testUsers.create("self_me", Role.ACCOUNTANT, AccountStatus.ACTIVE, false);
+        self.setEmail("self@example.com");
+        self = userAccountRepository.save(self);
+        String token = testUsers.tokenFor(self);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Self Updated",
+                "email", "TAKEN@example.com",
+                "phone", "0912345678"
+        ));
+
+        mockMvc.perform(put("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Email đã được dùng cho tài khoản khác"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        UserAccount reloaded = userAccountRepository.findById(self.getId()).orElseThrow();
+        assertEquals("self@example.com", reloaded.getEmail());
+    }
+
+    @Test
+    void updateOwnProfileBlockedWhilePasswordChangeRequired() throws Exception {
+        UserAccount pending = testUsers.create("pending_me", Role.STAFF, AccountStatus.ACTIVE, true);
+        String token = testUsers.tokenFor(pending);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Pending User",
+                "email", "pending@example.com",
+                "phone", "0912345678"
+        ));
+
+        mockMvc.perform(put("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    }
+
+    @Test
+    void updateOwnProfileValidates() throws Exception {
+        UserAccount staff = testUsers.create("validate_me", Role.STAFF, AccountStatus.ACTIVE, false);
+        String token = testUsers.tokenFor(staff);
+
+        String blankFullNameBody = objectMapper.writeValueAsString(Map.of(
+                "fullName", "   ",
+                "email", "valid@example.com",
+                "phone", "0912345678"
+        ));
+
+        mockMvc.perform(put("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(blankFullNameBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("fullName"))
+                .andExpect(jsonPath("$.errors[0].message").value("Không được để trống"));
+
+        String invalidContactBody = objectMapper.writeValueAsString(Map.of(
+                "fullName", "Valid Name",
+                "email", "not-an-email",
+                "phone", "12345"
+        ));
+
+        mockMvc.perform(put("/api/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidContactBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'email')].message",
+                        hasItem("Email không đúng định dạng")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'phone')].message",
+                        hasItem("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")))
+                .andExpect(jsonPath("$.errors[*].message", everyItem(not(containsString("must")))));
     }
 
     private String tokenIssuedInPast(UserAccount account, Duration age) {

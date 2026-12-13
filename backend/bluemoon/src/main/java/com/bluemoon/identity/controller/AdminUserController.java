@@ -4,6 +4,7 @@ import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.identity.dto.AdminUserResponse;
 import com.bluemoon.identity.dto.CreateUserRequest;
 import com.bluemoon.identity.dto.CreatedUserResponse;
+import com.bluemoon.identity.dto.ProfileUpdateRequest;
 import com.bluemoon.identity.entity.AccountStatus;
 import com.bluemoon.identity.entity.Role;
 import com.bluemoon.identity.service.AdminUserService;
@@ -17,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -59,5 +61,14 @@ public class AdminUserController {
     @PreAuthorize("hasRole('ADMIN')")
     public CreatedUserResponse create(@Valid @RequestBody CreateUserRequest request) {
         return adminUserService.create(request);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public AdminUserResponse updateProfile(
+            @PathVariable Long id,
+            @Valid @RequestBody ProfileUpdateRequest request
+    ) {
+        return adminUserService.updateProfile(id, request);
     }
 }

@@ -4,6 +4,7 @@ import com.bluemoon.common.security.SecurityUtils;
 import com.bluemoon.identity.dto.ChangePasswordRequest;
 import com.bluemoon.identity.dto.LoginResponse;
 import com.bluemoon.identity.dto.MeResponse;
+import com.bluemoon.identity.dto.ProfileUpdateRequest;
 import com.bluemoon.identity.service.AccountService;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -15,9 +16,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The current account: {@code GET /api/me} and {@code PUT /api/me/password}. The account is always taken
- * from the token ({@code SecurityUtils.currentUserId()}); requests never carry a user id. Both stay reachable
- * while {@code mustChangePassword} is set. {@code PUT /api/me/password} revokes earlier tokens and returns a
+ * The current account: {@code GET /api/me}, {@code PUT /api/me}, and {@code PUT /api/me/password}. The account is
+ * always taken from the token ({@code SecurityUtils.currentUserId()}); requests never carry a user id. {@code GET /api/me}
+ * and {@code PUT /api/me/password} stay reachable while {@code mustChangePassword} is set, whereas {@code PUT /api/me}
+ * is blocked by {@code MustChangePasswordFilter}. {@code PUT /api/me/password} revokes earlier tokens and returns a
  * fresh {@link LoginResponse}.
  */
 @RestController
@@ -34,6 +36,12 @@ public class MeController {
     @PreAuthorize("isAuthenticated()")
     public MeResponse getMe() {
         return accountService.getMe(SecurityUtils.currentUserId());
+    }
+
+    @PutMapping
+    @PreAuthorize("isAuthenticated()")
+    public MeResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
+        return accountService.updateOwnProfile(SecurityUtils.currentUserId(), request);
     }
 
     @PutMapping("/password")

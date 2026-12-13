@@ -9,6 +9,7 @@ import com.bluemoon.identity.repository.UserAccountRepository;
 import com.bluemoon.identity.security.JwtProperties;
 import com.bluemoon.identity.security.JwtService;
 import com.bluemoon.identity.security.TokenClaims;
+import com.bluemoon.identity.service.AccountProfileWriter;
 import com.bluemoon.identity.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -59,7 +60,7 @@ class AccountServiceTest {
         account.setPasswordHash(encoder.encode("OldPass123"));
         when(repo.findById(42L)).thenReturn(Optional.of(account));
 
-        AccountService accountService = new AccountService(repo, encoder, jwtService, FIXED_CLOCK);
+        AccountService accountService = new AccountService(repo, new AccountProfileWriter(repo), encoder, jwtService, FIXED_CLOCK);
         LoginResponse response = accountService.changeOwnPassword(
                 42L,
                 new ChangePasswordRequest("OldPass123", "BrandNew9")
@@ -109,7 +110,7 @@ class AccountServiceTest {
         account.setPasswordHash(encoder.encode("OldPass123"));
         when(repo.findById(43L)).thenReturn(Optional.of(account));
 
-        AccountService accountService = new AccountService(repo, encoder, issuingJwtService, steppingClock);
+        AccountService accountService = new AccountService(repo, new AccountProfileWriter(repo), encoder, issuingJwtService, steppingClock);
         LoginResponse response = accountService.changeOwnPassword(
                 43L,
                 new ChangePasswordRequest("OldPass123", "BrandNew9")
@@ -152,7 +153,7 @@ class AccountServiceTest {
         account.setPasswordHash(encoder.encode("OldPass123"));
         when(repo.findById(44L)).thenReturn(Optional.of(account));
 
-        AccountService accountService = new AccountService(repo, encoder, jwtService, kiritimatiClock);
+        AccountService accountService = new AccountService(repo, new AccountProfileWriter(repo), encoder, jwtService, kiritimatiClock);
         LoginResponse response = accountService.changeOwnPassword(
                 44L,
                 new ChangePasswordRequest("OldPass123", "BrandNew9")
