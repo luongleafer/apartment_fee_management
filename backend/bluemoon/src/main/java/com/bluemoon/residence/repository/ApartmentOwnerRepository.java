@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Spring Data repository for {@link ApartmentOwner}. Only the residence module may use it.
@@ -21,7 +22,19 @@ public interface ApartmentOwnerRepository extends JpaRepository<ApartmentOwner, 
             """)
     List<ApartmentOwner> findCurrentPrimaryOwnersByApartmentIds(@Param("apartmentIds") Collection<Long> apartmentIds);
 
+    @Query("""
+            select o from ApartmentOwner o
+            where o.apartment.id = :apartmentId
+              and o.primary = true
+              and o.toDate is null
+            """)
+    Optional<ApartmentOwner> findCurrentPrimaryOwnerByApartmentId(@Param("apartmentId") Long apartmentId);
+
     List<ApartmentOwner> findByApartmentIdAndToDateIsNull(Long apartmentId);
+
+    List<ApartmentOwner> findByApartmentIdOrderByFromDateDescIdDesc(Long apartmentId);
+
+    List<ApartmentOwner> findByApartmentIdAndToDateIsNullOrderByFromDateDescIdDesc(Long apartmentId);
 
     boolean existsByApartmentIdAndToDateIsNotNull(Long apartmentId);
 
