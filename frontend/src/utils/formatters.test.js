@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatEnumLabel,
   formatVnd,
+  RESIDENCE_CHANGE_LABELS,
   toApiDate,
   toLocalIsoInstant,
 } from './formatters';
@@ -93,6 +94,15 @@ describe('formatEnumLabel', () => {
     expect(formatEnumLabel(undefined)).toBe('');
     expect(formatEnumLabel('')).toBe('');
     expect(ENUM_LABELS.PAID).toBe('Đã nộp');
+  });
+
+  it('keeps TRANSFER scoped: billing method in the flat map, household transfer in the residence-change map', () => {
+    expect(ENUM_LABELS.TRANSFER).toBe('Chuyển khoản');
+    expect(RESIDENCE_CHANGE_LABELS.TRANSFER).toBe('Chuyển hộ');
+    expect(formatEnumLabel('TRANSFER')).toBe('Chuyển khoản');
+    expect(formatEnumLabel('TRANSFER', RESIDENCE_CHANGE_LABELS)).toBe('Chuyển hộ');
+    // All other residence-change labels still come from the flat map.
+    expect(formatEnumLabel('HEAD_CHANGE', RESIDENCE_CHANGE_LABELS)).toBe('Đổi chủ hộ');
   });
 
   it('accepts a custom label map', () => {

@@ -1,0 +1,132 @@
+import { Box, SimpleGrid, Tab, TabList, TabPanel, TabPanels, Tabs } from '@chakra-ui/react';
+import { useState } from 'react';
+import { useMeQuery } from 'hooks/useMe';
+import {
+  useHouseholdsQuery,
+  useResidentsQuery,
+  useTempAbsencesQuery,
+  useTempResidencesQuery,
+} from 'hooks/admin/useAdminResidence';
+import { can, ACTIONS } from 'constants/policy';
+import { getStoredUser } from 'services/session';
+import HouseholdTable from './HouseholdTable';
+import ResidentTable from './ResidentTable';
+import TempTable from './TempTable';
+import {
+  householdColumns,
+  residentColumns,
+} from './ColumnsData';
+
+/**
+ * Residence management (households / residents / temporary stays).
+ * Reads are visible to every role (RESIDENCE_READ); writes are gated by
+ * RESIDENCE_WRITE (ADMIN/STAFF) per residence.md. Endpoints are planned
+ * backend endpoints — this screen is mock/contract verified only.
+ * Note: /admin/resident is account administration (user/), this screen is
+ * the distinct /admin/residence prefix.
+ */
+export default function Settings() {
+  const [householdParams, setHouseholdParams] = useState({
+    keyword: '',
+    apartmentId: '',
+    page: 0,
+    size: 20,
+    sort: 'moveInDate,desc',
+  });
+  const [residentParams, setResidentParams] = useState({
+    keyword: '',
+    householdId: '',
+    status: '',
+    residenceType: '',
+    page: 0,
+    size: 20,
+    sort: 'fullName,asc',
+  });
+  const [tempResidenceParams, setTempResidenceParams] = useState({
+    residentId: '',
+    page: 0,
+    size: 20,
+  });
+  const [tempAbsenceParams, setTempAbsenceParams] = useState({
+    residentId: '',
+    page: 0,
+    size: 20,
+  });
+
+  const households = useHouseholdsQuery(householdParams);
+  const residents = useResidentsQuery(residentParams);
+  const tempResidences = useTempResidencesQuery(tempResidenceParams);
+  const tempAbsences = useTempAbsencesQuery(tempAbsenceParams);
+  const { data: me } = useMeQuery();
+  const currentUser = me || getStoredUser();
+  const canWrite = can(currentUser?.role, ACTIONS.RESIDENCE_WRITE);
+
+  const mergeParams = (setter) => (partial) =>
+    setter((prev) => ({ ...prev, ...partial }));
+
+  const handleTempParams = (which, partial) => {
+    const setter = which === 'absences' ? setTempAbsenceParams : setTempResidenceParams;
+    if (partial.keyword !== undefined) {
+      // ServerTable search box carries a residentId keyword for temp lists.
+      setter((prev) => ({ ...prev, residentId: partial.keyword, page: 0 }));
+    } else {
+      setter((prev) => ({ ...prev, ...partial }));
+    }
+  };
+
+  return (
+    <Box pt={{ base: '130px', md: '80px', xl: '80px' }}>
+      <SimpleGrid mb="20px" columns={{ sm: 1, md: 1 }} spacing={{ base: '20px', xl: '20px' }}>
+        <Tabs>
+          <TabList>
+            <Tab>Households</Tab>
+            <Tab>Residents</Tab>
+            <Tab>Temporary</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel px={0}>
+              <HouseholdTable
+                columnsConfig={householdColumns}
+                tableData={households.data?.content || []}
+                pageMeta={households.data}
+                queryLoading={households.isLoading}
+                queryError={households.error}
+                canWrite={canWrite}
+                currentFilters={householdParams}
+                onParamsChange={mergeParams(setHouseholdParams)}
+                onFilterChange={mergeParams(setHouseholdParams)}
+              />
+            </TabPanel>
+            <TabPanel px={0}>
+              <ResidentTable
+                columnsConfig={residentColumns}
+                tableData={residents.data?.content || []}
+                pageMeta={residents.data}
+                queryLoading={residents.isLoading}
+                queryError={residents.error}
+                canWrite={canWrite}
+                householdOptions={households.data?.content || []}
+                currentFilters={residentParams}
+                onParamsChange={mergeParams(setResidentParams)}
+                onFilterChange={mergeParams(setResidentParams)}
+              />
+            </TabPanel>
+            <TabPanel px={0}>
+              <TempTable
+                residencesPage={tempResidences.data}
+                absencesPage={tempAbsences.data}
+                residencesLoading={tempResidences.isLoading}
+                absencesLoading={tempAbsences.isLoading}
+                residencesError={tempResidences.error}
+                absencesError={tempAbsences.error}
+                canWrite={canWrite}
+                currentFilters={tempResidenceParams}
+                onParamsChange={handleTempParams}
+              />
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      </SimpleGrid>
+    </Box>
+  );
+}

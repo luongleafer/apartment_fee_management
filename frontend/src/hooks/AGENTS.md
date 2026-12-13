@@ -31,6 +31,17 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
   Account detail is fetched directly
   via `identityApi.getAdminUser` in `UserTable.openWithDetail`
   (view/edit prefill); there is no detail-query hook.
+- `useAdminResidence.js` — `useHouseholdsQuery`/`useResidentsQuery`/
+  `useTempResidencesQuery`/`useTempAbsencesQuery` + `useResidenceMutations()`
+  (`createHousehold`, `updateHousehold`, `moveOutHousehold`, `createResident`,
+  `updateResident`, `createChange`, `createTempResidence`, `createTempAbsence`)
+  via `services/residenceApi.js`; mutations invalidate the relevant
+  `adminKeys.households`/`residents`/`tempResidences`/`tempAbsences` roots
+  (household create/move-out and changes invalidate households+residents).
+  The residence backend endpoints are 🟡 planned (not yet implemented) — this
+  hook is contract/mock-verified only. Detail/changes are fetched directly via
+  `residenceApi.getHousehold`/`getResident`/`listResidenceChanges` in the
+  residence tables (view/edit prefill + change history).
 
 ## Rules
 

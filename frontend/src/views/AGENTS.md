@@ -7,7 +7,7 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 
 ## Areas
 
-- `admin/` — board management screens (`apartment`, `bill`, `user`, `utilities`);
+- `admin/` — board management screens (`apartment`, `bill`, `residence`, `user`, `utilities`);
   see [admin/AGENTS.md](admin/AGENTS.md).
 - `auth/signIn/index.jsx` — public sign-in page inside `layouts/auth/Default`
   (`auth.png` illustration, `AuthInput`, decorative "Keep me logged in").

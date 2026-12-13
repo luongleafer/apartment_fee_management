@@ -1,0 +1,347 @@
+import React from 'react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import Settings from './index';
+import { renderWithProviders } from 'test/renderWithProviders';
+import { getMe } from 'services/identityApi';
+import {
+  createHousehold,
+  createResidenceChange,
+  createResident,
+  createTempAbsence,
+  getHousehold,
+  getResident,
+  listHouseholds,
+  listResidenceChanges,
+  listResidents,
+  listTempAbsences,
+  listTempResidences,
+  moveOutHousehold,
+} from 'services/residenceApi';
+import { residence } from 'test/fixtures';
+import { axiosError } from 'test/fixtures/errors';
+
+// Stacked-modal screen flows exceed the default 5s timeout under full-suite load.
+jest.setTimeout(20000);
+
+jest.mock('services/identityApi', () => ({
+  __esModule: true,
+  getMe: jest.fn(),
+}));
+
+jest.mock('services/residenceApi', () => ({
+  __esModule: true,
+  listHouseholds: jest.fn(),
+  getHousehold: jest.fn(),
+  createHousehold: jest.fn(),
+  updateHousehold: jest.fn(),
+  moveOutHousehold: jest.fn(),
+  listResidents: jest.fn(),
+  getResident: jest.fn(),
+  createResident: jest.fn(),
+  updateResident: jest.fn(),
+  listResidenceChanges: jest.fn(),
+  createResidenceChange: jest.fn(),
+  listTempResidences: jest.fn(),
+  createTempResidence: jest.fn(),
+  listTempAbsences: jest.fn(),
+  createTempAbsence: jest.fn(),
+}));
+
+const adminMe = {
+  id: 99,
+  username: 'root',
+  fullName: 'Root',
+  email: 'root@example.com',
+  role: 'ADMIN',
+  mustChangePassword: false,
+};
+
+const accountantMe = { ...adminMe, id: 7, username: 'ketoan', role: 'ACCOUNTANT' };
+
+const secondHousehold = { ...residence.household, id: 13, apartmentId: 2 };
+
+function pageOf(content, overrides = {}) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: 1,
+    ...overrides,
+  };
+}
+
+function seedSession(user = adminMe) {
+  localStorage.clear();
+  localStorage.setItem('token', 'dummy-token');
+  localStorage.setItem(
+    'expiresAt',
+    new Date(Date.now() + 3600000).toISOString(),
+  );
+  localStorage.setItem('user', JSON.stringify(user));
+  getMe.mockResolvedValue(user);
+}
+
+describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    seedSession();
+    listHouseholds.mockImplementation((params = {}) =>
+      Promise.resolve(
+        params.page === 1
+          ? pageOf([secondHousehold], { page: 1, size: 1, totalElements: 2, totalPages: 2 })
+          : pageOf([residence.household], { page: 0, size: 1, totalElements: 2, totalPages: 2 }),
+      ),
+    );
+    listResidents.mockResolvedValue(pageOf([residence.resident]));
+    listTempResidences.mockResolvedValue(residence.tempResidencePage);
+    listTempAbsences.mockResolvedValue(residence.tempAbsencePage);
+    getHousehold.mockResolvedValue(residence.household);
+    getResident.mockResolvedValue(residence.resident);
+    listResidenceChanges.mockResolvedValue([residence.residenceChange]);
+    createHousehold.mockResolvedValue(residence.household);
+    moveOutHousehold.mockResolvedValue({});
+    createResident.mockResolvedValue(residence.resident);
+    createResidenceChange.mockResolvedValue(residence.residenceChange);
+    createTempAbsence.mockResolvedValue(residence.tempAbsence);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('renders the server household page and Next requests page 1 params', async () => {
+    renderWithProviders(<Settings />);
+    expect(await screen.findByText(/1–1 of 2/)).toBeInTheDocument();
+    expect(screen.getByText('01/02/2024')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    await waitFor(() =>
+      expect(listHouseholds).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1 }),
+      ),
+    );
+    expect(await screen.findByText(/2–2 of 2/)).toBeInTheDocument();
+  });
+
+  it('creates a household with the head resident in the same payload', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New Household' }));
+    fireEvent.change(screen.getByLabelText(/Apartment ID/), {
+      target: { value: '1' },
+    });
+    fireEvent.change(screen.getByLabelText(/Move In Date/), {
+      target: { value: '2024-02-01' },
+    });
+    fireEvent.change(screen.getByLabelText(/Head Full Name/), {
+      target: { value: 'Nguyễn Văn A' },
+    });
+    fireEvent.change(screen.getByLabelText(/Head Date of Birth/), {
+      target: { value: '1985-05-20' },
+    });
+    fireEvent.change(screen.getByLabelText(/Head Gender/), {
+      target: { value: 'Nam' },
+    });
+    fireEvent.change(screen.getByLabelText(/Head ID Number/), {
+      target: { value: '001085000001' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(createHousehold).toHaveBeenCalledTimes(1));
+    expect(createHousehold).toHaveBeenCalledWith({
+      apartmentId: '1',
+      moveInDate: '2024-02-01',
+      headResident: {
+        fullName: 'Nguyễn Văn A',
+        dateOfBirth: '1985-05-20',
+        gender: 'Nam',
+        idNumber: '001085000001',
+        relationToHead: 'HEAD',
+        residenceType: 'PERMANENT',
+      },
+    });
+  });
+
+  it('move-out posts {moveOutDate} from the confirm modal', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move out' }));
+    fireEvent.change(screen.getByLabelText(/Move Out Date/), {
+      target: { value: '2026-06-30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm move-out' }));
+
+    await waitFor(() => expect(moveOutHousehold).toHaveBeenCalledTimes(1));
+    expect(moveOutHousehold).toHaveBeenCalledWith(12, {
+      moveOutDate: '2026-06-30',
+    });
+  });
+
+  it('creates a resident under the selected household via POST /households/{id}/residents', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Resident' }));
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Nguyễn Văn B' },
+    });
+    fireEvent.change(screen.getByLabelText(/Date of Birth/), {
+      target: { value: '2015-05-20' },
+    });
+    fireEvent.change(screen.getByLabelText(/Gender/), {
+      target: { value: 'Nam' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(createResident).toHaveBeenCalledTimes(1));
+    expect(createResident).toHaveBeenCalledWith(12, {
+      fullName: 'Nguyễn Văn B',
+      dateOfBirth: '2015-05-20',
+      gender: 'Nam',
+      idNumber: '',
+      relationToHead: 'CHILD',
+      residenceType: 'PERMANENT',
+    });
+  });
+
+  async function openResidentDetail() {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Residents' }));
+    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+    // Resident detail shows the change history (MOVE_IN labelled).
+    expect(await screen.findByText(/Chuyển đến/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add change' }));
+  }
+
+  it('change modal validates TRANSFER fields and posts the change', async () => {
+    await openResidentDetail();
+    fireEvent.change(screen.getByLabelText(/Change Type/), {
+      target: { value: 'TRANSFER' },
+    });
+    fireEvent.change(screen.getByLabelText(/Change Date/), {
+      target: { value: '2026-03-01' },
+    });
+    // The resident-detail modal underneath also has a Relation select; the
+    // change modal is rendered last.
+    const relationSelects = screen.getAllByLabelText(/Relation to Head/);
+    fireEvent.change(relationSelects[relationSelects.length - 1], {
+      target: { value: 'CHILD_IN_LAW' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(/Source household is required/),
+    ).toBeInTheDocument();
+    expect(createResidenceChange).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Source Household ID/), {
+      target: { value: '13' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(createResidenceChange).toHaveBeenCalledTimes(1));
+    expect(createResidenceChange).toHaveBeenCalledWith(
+      101,
+      expect.objectContaining({
+        type: 'TRANSFER',
+        householdId: 12,
+        fromHouseholdId: 13,
+        relationToHead: 'CHILD_IN_LAW',
+        changeDate: '2026-03-01',
+      }),
+    );
+
+  });
+
+  it('change modal validates HEAD_CHANGE previousHeadId and posts the change', async () => {
+    await openResidentDetail();
+    fireEvent.change(screen.getByLabelText(/Change Type/), {
+      target: { value: 'HEAD_CHANGE' },
+    });
+    fireEvent.change(screen.getByLabelText(/Change Date/), {
+      target: { value: '2026-03-02' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(/Previous head is required/),
+    ).toBeInTheDocument();
+    expect(createResidenceChange).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Previous Head ID/), {
+      target: { value: '100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(createResidenceChange).toHaveBeenCalledTimes(1));
+    expect(createResidenceChange).toHaveBeenLastCalledWith(
+      101,
+      expect.objectContaining({
+        type: 'HEAD_CHANGE',
+        householdId: 12,
+        previousHeadId: 100,
+        changeDate: '2026-03-02',
+      }),
+    );
+  });
+
+  it('temp absence blocks toDate<fromDate client-side and surfaces 409 keeping the form', async () => {
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Temporary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Temp Absences' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Temp Absence' }));
+    fireEvent.change(screen.getByLabelText(/Resident ID/), {
+      target: { value: '101' },
+    });
+    fireEvent.change(screen.getByLabelText(/From Date/), {
+      target: { value: '2026-02-15' },
+    });
+    fireEvent.change(screen.getByLabelText(/To Date/), {
+      target: { value: '2026-02-01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/To date must be on or after from date/),
+    ).toBeInTheDocument();
+    expect(createTempAbsence).not.toHaveBeenCalled();
+
+    createTempAbsence.mockRejectedValueOnce(
+      axiosError(409, {
+        code: 'CONFLICT',
+        message: 'Temp absence overlaps an existing absence',
+        errors: [],
+      }),
+    );
+    fireEvent.change(screen.getByLabelText(/To Date/), {
+      target: { value: '2026-02-20' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/Temp absence overlaps/),
+    ).toBeInTheDocument();
+    // Form kept open with its values.
+    expect(screen.getByLabelText(/Resident ID/)).toHaveValue(101);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('ACCOUNTANT sees reads but no write actions', async () => {
+    seedSession(accountantMe);
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+
+    expect(screen.queryByRole('button', { name: 'New Household' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move out' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New Resident' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Temporary' }));
+    expect(screen.queryByRole('button', { name: /New Temp/ })).not.toBeInTheDocument();
+  });
+});

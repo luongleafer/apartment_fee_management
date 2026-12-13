@@ -110,6 +110,23 @@ Some legacy writes use `POST`; the method/path replacement for each old path is
 in the module *API* tables (its *Thay cho API cũ* column) — never change paths by
 guesswork.
 
+### `residenceApi.js`
+
+Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
+(M2-06..M2-12, all 🟡 planned — mock-verified only): `listHouseholds`/`getHousehold`/
+`createHousehold`/`updateHousehold`/`moveOutHousehold`, `listResidents`/`getResident`/
+`createResident` (POST `/households/{id}/residents`)/`updateResident`,
+`listResidenceChanges`/`createResidenceChange`, `listTempResidences`/`createTempResidence`,
+`listTempAbsences`/`createTempAbsence`. Lists use `buildPageQuery`/`normalizePageResponse`
+like `identityApi.listAdminUsers`; payloads are whitelisted by destructuring (update
+household sends exactly `{apartmentId,moveInDate,moveOutDate}`; resident update never
+sends `householdId` — transfers go via changes; empty `idNumber` is sent as `null`).
+**Assumption pending owner examples** (residence.md still TODO): create-household body
+`{apartmentId,moveInDate,headResident:{fullName,dateOfBirth,gender,idNumber,relationToHead:'HEAD',residenceType}}`
+(rule 5: head in the same transaction), move-out body `{moveOutDate}`, and the change body
+(required fields per type are documented in residence.md lines 185-192; undefined/null
+fields omitted). All shapes live only in this file so they are easy to correct.
+
 ### `adminKeys.js`
 
 Query-key factory for admin resources. List keys are nested under a resource
