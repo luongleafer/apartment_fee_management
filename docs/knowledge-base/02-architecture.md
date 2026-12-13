@@ -71,7 +71,7 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── entity/                   # UserAccount, Role, AccountStatus
 │   └── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
 ├── residence/
-│   └── api/                      # HouseholdQueryService + BillingHouseholdDTO (chỉ interface, chưa có code)
+│   └── api/                      # ApartmentQueryService + BillingApartmentDTO (chỉ interface, chưa có code)
 ├── fee/                          # (chưa có)
 ├── billing/                      # (chưa có)
 └── reporting/                    # (chưa có)
@@ -151,12 +151,17 @@ flowchart TD
 
 ### Điểm nối giữa residence và billing
 
-```java
-// residence/api/HouseholdQueryService.java
-List<BillingHouseholdDTO> getActiveHouseholdsForBilling();
+`getApartmentsForBilling()` trả về **mọi căn**, kể cả căn trống, vì phí bắt buộc phát hành theo căn
+([ADR 0009](decisions/0009-billing-by-apartment.md)). `billing` lưu `apartmentId` vào
+`fee_obligation.apartment_id` và `activeHouseholdId` vào snapshot `fee_obligation.household_id`.
+Số xe cho phí gửi xe thêm vào DTO khi làm v2.
 
-record BillingHouseholdDTO(Long householdId, String apartmentCode,
-                           BigDecimal areaM2, int motorbikeCount, int carCount) {}
+```java
+// residence/api/ApartmentQueryService.java
+List<BillingApartmentDTO> getApartmentsForBilling();
+
+record BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2,
+                           Long activeHouseholdId /* null nếu căn trống */) {}
 ```
 
 ## Luồng một request
@@ -265,9 +270,9 @@ sequenceDiagram
     U->>FE: Bấm "Phát hành" đợt thu
     FE->>B: POST /periods/{id}/publish
     B->>F: Lấy đợt thu + các loại phí bắt buộc
-    B->>R: getActiveHouseholdsForBilling()
-    loop mỗi hộ × mỗi phí
-        B->>F: calculator.calculate(hộ, phí)
+    B->>R: getApartmentsForBilling()
+    loop mỗi căn × mỗi phí
+        B->>F: calculator.calculate(căn, phí)
     end
     B->>DB: Lưu fee_obligation (snapshot số lượng, đơn giá) — 1 transaction
     B-->>FE: 200 + số công nợ đã sinh
