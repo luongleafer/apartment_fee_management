@@ -90,6 +90,27 @@ export const periodAlreadyPublishedError = {
   timestamp,
 };
 
+export const invalidPrimaryOwnerError = {
+  code: 'INVALID_PRIMARY_OWNER',
+  message: 'Căn hộ phải có đúng một người đại diện sở hữu',
+  errors: [],
+  timestamp,
+};
+
+export const ownerEndedError = {
+  code: 'OWNER_ENDED',
+  message: 'Chủ sở hữu này đã kết thúc sở hữu, không thể sửa',
+  errors: [],
+  timestamp,
+};
+
+export const invalidDateRangeError = {
+  code: 'INVALID_DATE_RANGE',
+  message: 'Ngày kết thúc sở hữu phải sau hoặc bằng ngày bắt đầu',
+  errors: [],
+  timestamp,
+};
+
 /** Build an axios-shaped rejection for parser tests and query mocks. */
 export function axiosError(status, data) {
   return {

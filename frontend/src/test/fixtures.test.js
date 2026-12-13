@@ -10,7 +10,6 @@ const FIXTURE_GROUPS = { identity, residence, fee, billing };
 const PAGES = {
   'identity.accountPage': identity.accountPage,
   'residence.apartmentPage': residence.apartmentPage,
-  'residence.apartmentOwnerPage': residence.apartmentOwnerPage,
   'residence.householdPage': residence.householdPage,
   'residence.residentPage': residence.residentPage,
   'fee.feeTypePage': fee.feeTypePage,
@@ -32,6 +31,9 @@ const ERROR_FIXTURES = {
   lastAdminError: errors.lastAdminError,
   overpaymentError: errors.overpaymentError,
   periodAlreadyPublishedError: errors.periodAlreadyPublishedError,
+  invalidPrimaryOwnerError: errors.invalidPrimaryOwnerError,
+  ownerEndedError: errors.ownerEndedError,
+  invalidDateRangeError: errors.invalidDateRangeError,
 };
 
 // Enum-valued fields: fixtures must use values `formatEnumLabel` can render.

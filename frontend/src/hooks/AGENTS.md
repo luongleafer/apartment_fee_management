@@ -28,8 +28,8 @@ wrapper around a caller-supplied blob-export request, not server state.
 
 - `useAdminApartments.js` — `useApartmentsQuery(params)` +
   `useApartmentFloorsQuery()` + `useApartmentMutations()` (`create`,
-  `update({ id, payload })`, `remove`) and `useApartmentOwnersQuery(apartmentId, params)`
-  (enabled only with an apartmentId) + `useApartmentOwnerMutations()`
+  `update({ id, payload })`, `remove`) and `useApartmentOwnersQuery(apartmentId, { current })`
+  (bare-array result, no page/size/sort; enabled only with an apartmentId) + `useApartmentOwnerMutations()`
   (`create({ apartmentId, payload })`, `update({ id, payload })`) via
   `services/residenceApi.js`. All mutations invalidate
   `adminKeys.apartments.root` (owners nested under it). The residence backend

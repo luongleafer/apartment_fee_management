@@ -271,27 +271,50 @@ describe('residenceApi apartments', () => {
     expect(api.get).toHaveBeenCalledWith('/apartments/1');
   });
 
-  it('createApartment posts exactly {code,floor,areaM2,type} with numeric floor/area and drops status/legacy fields', async () => {
+  it('createApartment posts owners whitelist with exactly-one-primary shape and drops status/legacy/extra owner fields', async () => {
     api.post.mockResolvedValue({ data: residence.apartment, status: 201 });
     await createApartment({
-      code: '1203',
+      code: ' 1203 ',
       floor: '12',
       areaM2: '85.5',
       type: 'STANDARD',
       status: 'VACANT',
       apartmentNumber: '1203',
-      roomNumber: '3',
-      area: 85.5,
+      owners: [
+        {
+          fullName: ' Nguyễn Văn A ',
+          idNumber: '001085000001',
+          phone: '0900000001',
+          isPrimary: true,
+          fromDate: '2024-02-01',
+          residentId: 101,
+          toDate: '2026-01-01',
+          stray: 'drop',
+        },
+      ],
     });
     expect(api.post).toHaveBeenCalledWith('/apartments', residence.createApartmentRequest);
     expect(api.post.mock.calls[0][1]).not.toHaveProperty('status');
+    expect(api.post.mock.calls[0][1].owners[0]).not.toHaveProperty('residentId');
+    expect(api.post.mock.calls[0][1].owners[0]).not.toHaveProperty('toDate');
   });
 
-  it('updateApartment PUTs exactly {code,floor,areaM2,type} to /apartments/{id} and never sends status', async () => {
+  it('updateApartment PUTs exactly {code,floor,areaM2,type} to /apartments/{id} and never sends status or owners', async () => {
     api.put.mockResolvedValue({ data: residence.apartment });
     await updateApartment(1, { ...residence.createApartmentRequest, floor: '12', status: 'OCCUPIED', area: 'x' });
-    expect(api.put).toHaveBeenCalledWith('/apartments/1', residence.createApartmentRequest);
+    expect(api.put).toHaveBeenCalledWith('/apartments/1', residence.updateApartmentRequest);
     expect(api.put.mock.calls[0][1]).not.toHaveProperty('status');
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('owners');
+  });
+
+  it('listApartments drops sort fields outside code|floor|areaM2 and ignorecase on non-code', async () => {
+    api.get.mockResolvedValue({ data: residence.apartmentPage });
+    await listApartments({ page: 0, size: 20, sort: 'status,asc' });
+    expect(api.get.mock.calls[0][1].params).not.toHaveProperty('sort');
+    await listApartments({ page: 0, size: 20, sort: 'floor,asc,ignorecase' });
+    expect(api.get.mock.calls[1][1].params).not.toHaveProperty('sort');
+    await listApartments({ page: 0, size: 20, sort: 'code,asc,ignorecase' });
+    expect(api.get.mock.calls[2][1].params.sort).toBe('code,asc,ignorecase');
   });
 
   it('deleteApartment calls DELETE /apartments/{id}', async () => {
@@ -300,19 +323,17 @@ describe('residenceApi apartments', () => {
     expect(api.delete).toHaveBeenCalledWith('/apartments/1');
   });
 
-  it('listApartmentFloors GETs /apartments/floors and normalizes number[]/{floor}/string variants to number[]', async () => {
+  it('listApartmentFloors GETs /apartments/floors and maps plain number[] to finite Numbers', async () => {
     api.get.mockResolvedValue({ data: [1, 12] });
     await expect(listApartmentFloors()).resolves.toEqual([1, 12]);
     expect(api.get).toHaveBeenCalledWith('/apartments/floors');
 
-    expect(normalizeApartmentFloors([{ floor: 1 }, { floor: '12' }, 3, '4', { floor: 'x' }])).toEqual([1, 12, 3, 4]);
-    expect(normalizeApartmentFloors({ floors: [{ floor: 2 }] })).toEqual([2]);
-    expect(normalizeApartmentFloors({ content: [5] })).toEqual([5]);
+    expect(normalizeApartmentFloors([1, '12', 3])).toEqual([1, 12, 3]);
+    expect(normalizeApartmentFloors([{ floor: 1 }])).toEqual([]);
+    expect(normalizeApartmentFloors({ floors: [2] })).toEqual([]);
+    expect(normalizeApartmentFloors({ content: [5] })).toEqual([]);
     expect(normalizeApartmentFloors(undefined)).toEqual([]);
-    // null/false/blank entries are skipped, never turned into floor 0
-    // (Number(null) === 0 and Number(false) === 0 would pass isFinite).
     expect(normalizeApartmentFloors([null, 1, false, '12'])).toEqual([1, 12]);
-    expect(normalizeApartmentFloors([{ floor: null }, { floor: false }, 2, '', '  '])).toEqual([2]);
     expect(normalizeApartmentFloors([null, false, undefined, ''])).toEqual([]);
   });
 });
@@ -320,65 +341,68 @@ describe('residenceApi apartments', () => {
 describe('residenceApi apartment owners', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('listApartmentOwners GETs /apartments/{id}/owners with current=true only when true', async () => {
-    api.get.mockResolvedValue({ data: residence.apartmentOwnerPage });
-    await expect(listApartmentOwners(1, { current: true, page: 0, size: 20 })).resolves.toEqual(
-      residence.apartmentOwnerPage,
+  it('listApartmentOwners GETs bare array with only current param when true', async () => {
+    api.get.mockResolvedValue({ data: residence.apartmentOwners });
+    await expect(listApartmentOwners(1, { current: true, page: 0, size: 20, sort: 'x' })).resolves.toEqual(
+      residence.apartmentOwners,
     );
     expect(api.get).toHaveBeenCalledWith('/apartments/1/owners', {
-      params: { page: 0, size: 20, current: true },
+      params: { current: true },
     });
 
-    api.get.mockResolvedValue({ data: residence.apartmentOwnerPage });
+    api.get.mockResolvedValue({ data: residence.apartmentOwners });
     await listApartmentOwners(1, { current: false, page: 0 });
-    expect(api.get).toHaveBeenCalledWith('/apartments/1/owners', {
-      params: { page: 0, size: 20 },
-    });
-    expect(api.get.mock.calls[1][1].params).not.toHaveProperty('current');
+    expect(api.get).toHaveBeenCalledWith('/apartments/1/owners', { params: {} });
+
+    api.get.mockResolvedValue({ data: { content: [] } });
+    await expect(listApartmentOwners(1, {})).resolves.toEqual([]);
   });
 
-  it('createApartmentOwner posts the whitelist to /apartments/{id}/owners (apartmentId path-only, empty optionals -> null)', async () => {
+  it('createApartmentOwner posts whitelist without residentId/toDate (apartmentId path-only, whitespace -> null, isPrimary passthrough)', async () => {
     api.post.mockResolvedValue({ data: residence.apartmentOwner, status: 201 });
     await createApartmentOwner(1, {
       ...residence.createApartmentOwnerRequest,
       apartmentId: 999,
-      idNumber: '001085000001',
       residentId: '101',
+      toDate: '2026-01-01',
       stray: 'drop',
     });
     expect(api.post).toHaveBeenCalledWith('/apartments/1/owners', residence.createApartmentOwnerRequest);
     expect(api.post.mock.calls[0][1]).not.toHaveProperty('apartmentId');
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('residentId');
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('toDate');
 
     api.post.mockResolvedValue({ data: residence.apartmentOwner, status: 201 });
     await createApartmentOwner(1, {
-      fullName: 'B',
-      idNumber: '',
-      phone: '',
-      residentId: '',
+      fullName: ' B ',
+      idNumber: '   ',
+      phone: '  ',
       isPrimary: false,
       fromDate: '2026-01-01',
-      toDate: '',
     });
     expect(api.post.mock.calls[1][1]).toEqual({
       fullName: 'B',
       idNumber: null,
       phone: null,
-      residentId: null,
       isPrimary: false,
       fromDate: '2026-01-01',
-      toDate: null,
     });
+
+    await createApartmentOwner(1, { fullName: 'C', fromDate: '2026-01-01' });
+    expect(api.post.mock.calls[2][1].isPrimary).toBeNull();
   });
 
-  it('updateApartmentOwner PUTs the whitelist to /apartment-owners/{id} and never sends apartmentId', async () => {
+  it('updateApartmentOwner PUTs whitelist with toDate and never sends apartmentId/residentId', async () => {
     api.put.mockResolvedValue({ data: residence.apartmentOwner });
     await updateApartmentOwner(501, {
       ...residence.updateApartmentOwnerRequest,
       apartmentId: 1,
+      residentId: 101,
       stray: 'drop',
     });
     expect(api.put).toHaveBeenCalledWith('/apartment-owners/501', residence.updateApartmentOwnerRequest);
     expect(api.put.mock.calls[0][1]).not.toHaveProperty('apartmentId');
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('residentId');
   });
 });
 

@@ -6,15 +6,12 @@ import { buildPageQuery, buildQueryParams, normalizePageResponse } from 'service
 // docs/knowledge-base/modules/residence.md (all planned backend endpoints,
 // built against the documented data tables and mock-verified).
 //
-// ASSUMPTION (pending owner examples, residence.md line 314 TODO): the
-// POST /households body shape documented in the comment on createHousehold
-// below, plus the {moveOutDate} move-out body and the residence-change body
-// (whose required fields per type ARE documented in residence.md lines
-// 185-192), the apartment list filter param names (keyword/type/status/
-// floor, kept only in listApartments), the GET /apartments/floors response
-// shape (normalized in listApartmentFloors), and the apartment-owner bodies
-// (whitelisted in apartmentOwnerBody). Keep every whitelisted shape in this
-// file only, so a contract correction lands in one place.
+// ASSUMPTION (still planned/TODO PR2): the POST /households body shape
+// documented in the comment on createHousehold below, plus the
+// {moveOutDate} move-out body and the residence-change body. Apartment /
+// owner shapes follow the frozen contract in frontend/new_residence.md.
+// Keep every whitelisted shape in this file only, so a contract correction
+// lands in one place.
 //
 // Payloads are whitelisted by destructuring (as in identityApi) so stray
 // fields (status, headResidentId, householdId on resident update, ...) are
@@ -26,8 +23,14 @@ const toIdValue = (value) => {
   return Number.isNaN(number) ? value : number;
 };
 
-const emptyToNull = (value) =>
-  value === '' || value === undefined ? null : value;
+const emptyToNull = (value) => {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  }
+  return value;
+};
 
 const toNumberValue = (value) => {
   if (value === '' || value === null || value === undefined) return value;
@@ -268,18 +271,69 @@ export function createTempAbsence({ residentId, fromDate, toDate, destination, r
 
 function apartmentBody({ code, floor, areaM2, type } = {}) {
   return {
-    code,
+    code: emptyToNull(code),
     floor: toNumberValue(floor),
     areaM2: toNumberValue(areaM2),
     type,
   };
 }
 
+function createApartmentOwnerBody(owner = {}) {
+  return {
+    fullName: emptyToNull(owner.fullName),
+    idNumber: emptyToNull(owner.idNumber),
+    phone: emptyToNull(owner.phone),
+    isPrimary: Boolean(owner.isPrimary),
+    fromDate: owner.fromDate,
+  };
+}
+
+function createApartmentBody(payload = {}) {
+  return {
+    ...apartmentBody(payload),
+    owners: Array.isArray(payload.owners)
+      ? payload.owners.map(createApartmentOwnerBody)
+      : payload.owners,
+  };
+}
+
+const APARTMENT_SORT_FIELDS = new Set(['code', 'floor', 'areaM2']);
+
+function guardedApartmentSort(sort) {
+  if (sort === undefined || sort === null || sort === '') return undefined;
+  if (Array.isArray(sort)) {
+    const kept = sort.map(guardedApartmentSort).filter(Boolean);
+    return kept.length > 0 ? kept : undefined;
+  }
+  if (typeof sort === 'object') {
+    if (!APARTMENT_SORT_FIELDS.has(sort.field)) return undefined;
+    const ignorecase = sort.ignorecase || sort.ignoreCase;
+    if (ignorecase && sort.field !== 'code') return undefined;
+    if (sort.direction !== 'asc' && sort.direction !== 'desc') return undefined;
+    const direction = sort.direction;
+    // normalizeSort cannot express ignorecase; build string form.
+    return ignorecase && sort.field === 'code'
+      ? `code,${direction},ignorecase`
+      : `${sort.field},${direction}`;
+  }
+  if (typeof sort === 'string') {
+    const trimmed = sort.trim();
+    if (!trimmed) return undefined;
+    const parts = trimmed.split(',').map((p) => p.trim().toLowerCase());
+    const field = parts[0];
+    if (!APARTMENT_SORT_FIELDS.has(field)) return undefined;
+    const hasIgnorecase = parts.includes('ignorecase');
+    if (hasIgnorecase && field !== 'code') return undefined;
+    return trimmed;
+  }
+  return undefined;
+}
+
 export function listApartments({ keyword, type, status, floor, page, size, sort } = {}) {
   const params = buildPageQuery({
     page,
     size,
-    sort,
+    sort: guardedApartmentSort(sort),
     filters: { keyword, type, status, floor },
   });
   return api
@@ -293,7 +347,7 @@ export function getApartment(id) {
 
 export function createApartment(payload = {}) {
   return api
-    .post('/apartments', apartmentBody(payload))
+    .post('/apartments', createApartmentBody(payload))
     .then((response) => response.data);
 }
 
@@ -307,29 +361,20 @@ export function deleteApartment(id) {
   return api.delete(`/apartments/${id}`).then((response) => response.data);
 }
 
-// ASSUMPTION: the GET /apartments/floors response shape is not exemplified
-// in residence.md. Normalize tolerantly to a plain number[]: accepts a bare
-// number[], string[], {floor} objects, or a {floors}|{content} wrapper.
+// GET /apartments/floors returns a plain number[] (ascending distinct).
 export function normalizeApartmentFloors(data) {
-  const list = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.floors)
-      ? data.floors
-      : Array.isArray(data?.content)
-        ? data.content
-        : [];
-  return list
+  if (!Array.isArray(data)) return [];
+  return data
     .map((item) => {
-      const raw = item && typeof item === 'object' ? item.floor : item;
       if (
-        raw === null ||
-        raw === undefined ||
-        raw === false ||
-        (typeof raw === 'string' && raw.trim() === '')
+        item === null ||
+        item === undefined ||
+        item === false ||
+        (typeof item === 'string' && item.trim() === '')
       ) {
         return null;
       }
-      const number = Number(raw);
+      const number = Number(item);
       return Number.isFinite(number) ? number : null;
     })
     .filter((value) => value !== null);
@@ -343,60 +388,66 @@ export function listApartmentFloors() {
 
 // --- Apartment owners (ADR 0008) --------------------------------------------
 //
-// ASSUMPTION: owner body shapes are not exemplified in residence.md (TODO
-// line 314); the whitelist below is ours and lives only here. apartmentId is
-// path-only on create and never sent on update. There is no DELETE: a
-// transfer closes toDate on the old row and adds a new row (rule 11 /
-// ADR 0008 decision 5). Empty idNumber/phone/residentId/toDate are sent as
-// null (residentId is nullable: an owner may live elsewhere).
+// Owner bodies per frozen contract (new_residence.md): create has no
+// residentId/toDate; update has no residentId/apartmentId and includes
+// toDate. apartmentId is path-only on create and never sent on update.
+// There is no DELETE: a transfer closes toDate on the old row and adds a
+// new row (ADR 0008). Empty idNumber/phone/toDate are sent as null.
 
-function apartmentOwnerBody({
+function createApartmentOwnerStandaloneBody({
   fullName,
   idNumber,
   phone,
-  residentId,
+  isPrimary,
+  fromDate,
+} = {}) {
+  return {
+    fullName: emptyToNull(fullName),
+    idNumber: emptyToNull(idNumber),
+    phone: emptyToNull(phone),
+    isPrimary: isPrimary === undefined ? null : isPrimary,
+    fromDate,
+  };
+}
+
+function updateApartmentOwnerBody({
+  fullName,
+  idNumber,
+  phone,
   isPrimary,
   fromDate,
   toDate,
 } = {}) {
   return {
-    fullName,
+    fullName: emptyToNull(fullName),
     idNumber: emptyToNull(idNumber),
     phone: emptyToNull(phone),
-    residentId:
-      residentId === '' || residentId === null || residentId === undefined
-        ? null
-        : toNumberValue(residentId),
-    isPrimary: Boolean(isPrimary),
+    isPrimary: isPrimary === undefined ? null : isPrimary,
     fromDate,
     toDate: emptyToNull(toDate),
   };
 }
 
-export function listApartmentOwners(
-  apartmentId,
-  { current, page, size, sort } = {},
-) {
-  const params = buildPageQuery({
-    page,
-    size,
-    sort,
-    filters: { current: current === true || current === 'true' ? true : undefined },
-  });
+export function listApartmentOwners(apartmentId, { current } = {}) {
+  const params =
+    current === true || current === 'true' ? { current: true } : {};
   return api
     .get(`/apartments/${apartmentId}/owners`, { params })
-    .then((response) => normalizePageResponse(response.data, params));
+    .then((response) => (Array.isArray(response.data) ? response.data : []));
 }
 
 export function createApartmentOwner(apartmentId, payload = {}) {
   return api
-    .post(`/apartments/${apartmentId}/owners`, apartmentOwnerBody(payload))
+    .post(
+      `/apartments/${apartmentId}/owners`,
+      createApartmentOwnerStandaloneBody(payload),
+    )
     .then((response) => response.data);
 }
 
 export function updateApartmentOwner(id, payload = {}) {
   return api
-    .put(`/apartment-owners/${id}`, apartmentOwnerBody(payload))
+    .put(`/apartment-owners/${id}`, updateApartmentOwnerBody(payload))
     .then((response) => response.data);
 }
 

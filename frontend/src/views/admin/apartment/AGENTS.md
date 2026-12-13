@@ -5,14 +5,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 `hooks/admin/useAdminApartments.js`.
 
 > Apartments and apartment owners (M2-01..M2-04, M2-14..M2-17) against the
-> residence.md data tables and ADR 0008. The backend endpoints are 🟡
-> planned, so this screen is verified against contract mocks, not a real
-> endpoint yet. Caveat: residence.md gives no request/response examples
-> (TODO line 314) — the apartment list filter param names
-> (`keyword`/`type`/`status`/`floor`), the `GET /apartments/floors` response
-> shape, and the apartment/owner body shapes are documented assumptions
-> kept only in `services/residenceApi.js`; re-verify when the owner examples
-> land. Excel export (M2-05, 🟡 mock-verified): "Export Excel" in the
+> frozen contract in `frontend/new_residence.md` and ADR 0008. The backend
+> endpoints are 🟡 pending real-endpoint verification, so this screen is
+> verified against contract mocks, not a real endpoint yet. Excel export (M2-05, 🟡 mock-verified): "Export Excel" in the
 > `ServerTable` header (`headerExtra`, `ApartmentTable.handleExport`) calls
 > `residenceApi.exportApartments` with the current list filters and saves the
 > blob via `utils/download.js:saveBlobAsFile`; gated by
@@ -36,20 +31,24 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   `residenceApi.getApartment`.
 - `ApartmentModal.js` — create/edit/view form with target fields
   `{code,floor,areaM2,type}` (`STANDARD`|`PENTHOUSE` only; no `PENHOUSE`/
-  `KIOT`/manual status). Floor is a `FormSelect` from
-  `useApartmentFloorsQuery` when options are non-empty, numeric `FormInput`
-  fallback otherwise. No status field in create/edit (derived, rule 2);
-  view shows the server status read-only. Client validation:
-  code/floor/areaM2/type required, floor positive int, areaM2 > 0; errors
-  via `parseApiError` field mapping, form kept on error.
+  `KIOT`/manual status). Floor is always a numeric `FormInput` here
+  (`FilterModal` keeps its floors select). Create adds a repeatable owners
+  editor (exactly one primary, add/remove rows, nested `owners[i].field`
+  errors mapped per row); edit never shows/sends owners. No status field in
+  create/edit (derived, rule 2); view shows the server status read-only.
+  Client validation: code pattern/floor/areaM2 (max 2 decimals)/type
+  required, floor positive int, areaM2 > 0; errors via `parseApiError`
+  field mapping, form kept on error.
 - `ApartmentOwnerModal.js` — owners list for the apartment
-  (`useApartmentOwnersQuery`, "Current owners only" toggle maps to
-  `?current=true`), create form (fullName*, phone, idNumber, residentId
-  optional, isPrimary checkbox "Primary representative (fee notices)",
-  fromDate*, toDate optional with >=fromDate validation), and edit form
-  (incl. closing toDate for a transfer, ADR 0008). No delete. 409 (e.g.
-  second primary) surfaces keeping the form. Writes gated by
-  `RESIDENCE_WRITE`; ACCOUNTANT sees the list read-only.
+  (`useApartmentOwnersQuery`, bare array in server order, no pager;
+  "Current owners only" toggle maps to `?current=true`), create form
+  (fullName*, phone, idNumber, isPrimary checkbox "Primary representative
+  (fee notices)", fromDate*), and edit form (incl. closing toDate for a
+  transfer, ADR 0008; toDate field only in edit). No delete, no residentId.
+  Ended owners (toDate set) have a disabled Edit button. Server errors
+  (incl. 409 optimistic-lock) surface keeping the form; a new primary
+  demotes the previous server-side. Writes gated by `RESIDENCE_WRITE`;
+  ACCOUNTANT sees the list read-only.
 - `FilterModal.js` — thin config over the shared `FilterModal`: type select,
   status select (`VACANT`|`OCCUPIED`), floor select from the floors query
   when available (input fallback), feeding server params with page reset

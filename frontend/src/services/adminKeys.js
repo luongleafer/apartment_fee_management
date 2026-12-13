@@ -52,17 +52,12 @@ export const adminKeys = {
       'apartments',
       'owners',
       apartmentId,
-      buildPageQuery({
-        page: params.page,
-        size: params.size,
-        sort: params.sort,
-        filters: {
-          current:
-            params.current === true || params.current === 'true'
-              ? true
-              : undefined,
-        },
-      }),
+      {
+        current:
+          params.current === true || params.current === 'true'
+            ? true
+            : undefined,
+      },
     ],
   },
   households: {

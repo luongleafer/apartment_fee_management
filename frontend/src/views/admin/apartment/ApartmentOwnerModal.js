@@ -1,5 +1,4 @@
 import {
-  Button,
   Checkbox,
   Flex,
   Table,
@@ -18,7 +17,6 @@ import FormInput from 'components/fields/FormInput';
 import BaseModal from 'components/modals/BaseModal';
 import { useApartmentOwnersQuery } from 'hooks/admin/useAdminApartments';
 import { parseApiError } from 'services/apiErrors';
-import { getPageRange } from 'services/pagination';
 import { formatDate } from 'utils/formatters';
 import { isFormError } from 'components/tables/ServerTable';
 
@@ -26,19 +24,21 @@ const emptyForm = {
   fullName: '',
   idNumber: '',
   phone: '',
-  residentId: '',
   isPrimary: false,
   fromDate: '',
   toDate: '',
 };
+
+const ID_NUMBER_PATTERN = /^\d{12}$/;
+const PHONE_PATTERN = /^0\d{9}$/;
 
 /**
  * Apartment owners for one apartment (ADR 0008, M2-16/M2-17): lists owners
  * (?current=true toggle), creates a new ownership row, and edits a row —
  * including closing toDate for a transfer. There is no delete (rule 11).
  * Writes are gated by the parent's canWrite (RESIDENCE_WRITE); ACCOUNTANT
- * sees the list read-only. Server errors (e.g. 409 for a second current
- * primary) keep the form open with its values.
+ * sees the list read-only. Server errors keep the form open with its values;
+ * marking a new primary demotes the previous primary server-side.
  */
 const ApartmentOwnerModal = ({
   isOpen,
@@ -50,7 +50,6 @@ const ApartmentOwnerModal = ({
 }) => {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [currentOnly, setCurrentOnly] = React.useState(false);
-  const [page, setPage] = React.useState(0);
   const [editing, setEditing] = React.useState(null);
   const [formData, setFormData] = React.useState(emptyForm);
   const [fieldErrors, setFieldErrors] = React.useState({});
@@ -59,23 +58,13 @@ const ApartmentOwnerModal = ({
 
   const ownersQuery = useApartmentOwnersQuery(isOpen ? apartment?.id : null, {
     current: currentOnly,
-    page,
-    size: 20,
   });
-  const owners = ownersQuery.data?.content || [];
-  const pageMeta = ownersQuery.data;
-  const totalPages = pageMeta?.totalPages ?? 0;
-  const totalElements = pageMeta?.totalElements ?? owners.length;
-  const { from, to } = getPageRange({
-    page: pageMeta?.page ?? page,
-    size: pageMeta?.size ?? 20,
-    totalElements,
-  });
+  // Bare array in server order (fromDate desc, id desc); preserve as-is.
+  const owners = Array.isArray(ownersQuery.data) ? ownersQuery.data : [];
 
   React.useEffect(() => {
     if (!isOpen) return;
     setCurrentOnly(false);
-    setPage(0);
     setEditing(null);
     setFormData(emptyForm);
     setFieldErrors({});
@@ -100,7 +89,6 @@ const ApartmentOwnerModal = ({
       fullName: owner.fullName || '',
       idNumber: owner.idNumber || '',
       phone: owner.phone || '',
-      residentId: owner.residentId ?? '',
       isPrimary: Boolean(owner.isPrimary),
       fromDate: owner.fromDate || '',
       toDate: owner.toDate || '',
@@ -118,6 +106,16 @@ const ApartmentOwnerModal = ({
     const errors = {};
     if (!String(formData.fullName).trim()) {
       errors.fullName = 'Full name is required.';
+    } else if (String(formData.fullName).trim().length > 100) {
+      errors.fullName = 'Full name must be at most 100 characters.';
+    }
+    const idNumber = String(formData.idNumber || '').trim();
+    if (idNumber && !ID_NUMBER_PATTERN.test(idNumber)) {
+      errors.idNumber = 'ID number must be exactly 12 digits.';
+    }
+    const phone = String(formData.phone || '').trim();
+    if (phone && !PHONE_PATTERN.test(phone)) {
+      errors.phone = 'Phone must be 10 digits and start with 0.';
     }
     if (!formData.fromDate) errors.fromDate = 'From date is required.';
     if (
@@ -130,15 +128,23 @@ const ApartmentOwnerModal = ({
     return errors;
   };
 
-  const buildPayload = () => ({
-    fullName: String(formData.fullName).trim(),
-    idNumber: String(formData.idNumber || '').trim(),
-    phone: String(formData.phone || '').trim(),
-    residentId: formData.residentId,
-    isPrimary: Boolean(formData.isPrimary),
-    fromDate: formData.fromDate,
-    toDate: formData.toDate || '',
-  });
+  const buildPayload = () =>
+    editing
+      ? {
+          fullName: String(formData.fullName).trim(),
+          idNumber: String(formData.idNumber || '').trim(),
+          phone: String(formData.phone || '').trim(),
+          isPrimary: Boolean(formData.isPrimary),
+          fromDate: formData.fromDate,
+          toDate: formData.toDate || '',
+        }
+      : {
+          fullName: String(formData.fullName).trim(),
+          idNumber: String(formData.idNumber || '').trim(),
+          phone: String(formData.phone || '').trim(),
+          isPrimary: Boolean(formData.isPrimary),
+          fromDate: formData.fromDate,
+        };
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -233,40 +239,24 @@ const ApartmentOwnerModal = ({
                         size="xs"
                         variant="whiteBrand"
                         onClick={() => startEdit(owner)}
+                        isDisabled={Boolean(owner.toDate)}
+                        title={
+                          owner.toDate
+                            ? 'Ended owners cannot be edited'
+                            : undefined
+                        }
                       >
                         Edit
                       </ActionButton>
+                      {owner.toDate && (
+                        <Text fontSize="xs">Ended</Text>
+                      )}
                     </Td>
                   )}
                 </Tr>
               ))}
             </Tbody>
           </Table>
-          <Flex justifyContent="center" align="center" gap="8px" mt={4} mb={4} flexWrap="wrap">
-            <Text fontSize="sm" color={textColor}>
-              {totalElements === 0 ? '0 of 0' : `${from}–${to} of ${totalElements}`}
-            </Text>
-            <Button
-              type="button"
-              onClick={() => setPage((p) => Math.max(p - 1, 0))}
-              isDisabled={page <= 0}
-              size="sm"
-              variant="outline"
-            >
-              Previous
-            </Button>
-            <Button
-              type="button"
-              onClick={() =>
-                setPage((p) => Math.min(p + 1, Math.max(totalPages - 1, 0)))
-              }
-              isDisabled={totalPages === 0 || page >= totalPages - 1}
-              size="sm"
-              variant="outline"
-            >
-              Next
-            </Button>
-          </Flex>
           </>
         )}
 
@@ -275,7 +265,6 @@ const ApartmentOwnerModal = ({
           isChecked={currentOnly}
           onChange={(e) => {
             setCurrentOnly(e.target.checked);
-            setPage(0);
           }}
           mb="8px"
         >
@@ -314,15 +303,6 @@ const ApartmentOwnerModal = ({
               onChange={handleChange}
               errorText={fieldErrors.idNumber}
             />
-            <FormInput
-              label="Resident ID"
-              labelColor={textColor}
-              type="number"
-              name="residentId"
-              value={formData.residentId}
-              onChange={handleChange}
-              errorText={fieldErrors.residentId}
-            />
             <Checkbox
               name="isPrimary"
               isChecked={Boolean(formData.isPrimary)}
@@ -343,15 +323,17 @@ const ApartmentOwnerModal = ({
               onChange={handleChange}
               errorText={fieldErrors.fromDate}
             />
-            <FormInput
-              label="To Date"
-              labelColor={textColor}
-              type="date"
-              name="toDate"
-              value={formData.toDate}
-              onChange={handleChange}
-              errorText={fieldErrors.toDate}
-            />
+            {editing && (
+              <FormInput
+                label="To Date"
+                labelColor={textColor}
+                type="date"
+                name="toDate"
+                value={formData.toDate}
+                onChange={handleChange}
+                errorText={fieldErrors.toDate}
+              />
+            )}
             {editing && (
               <ActionButton
                 type="button"

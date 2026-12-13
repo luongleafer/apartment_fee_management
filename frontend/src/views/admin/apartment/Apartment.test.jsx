@@ -127,7 +127,7 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     createApartment.mockResolvedValue(residence.apartment);
     updateApartment.mockResolvedValue(residence.apartment);
     deleteApartment.mockResolvedValue(undefined);
-    listApartmentOwners.mockResolvedValue(residence.apartmentOwnerPage);
+    listApartmentOwners.mockResolvedValue(residence.apartmentOwners);
     createApartmentOwner.mockResolvedValue(residence.apartmentOwner);
     updateApartmentOwner.mockResolvedValue(residence.apartmentOwner);
     exportApartments.mockResolvedValue({
@@ -166,7 +166,7 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     expect(await screen.findByText(/2–2 of 2/)).toBeInTheDocument();
   });
 
-  it('create posts exactly {code,floor,areaM2,type} with no status and STANDARD/PENTHOUSE only', async () => {
+  it('create posts {code,floor,areaM2,type,owners} with one primary, no status, numeric floor and STANDARD/PENTHOUSE only', async () => {
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 of 2/);
 
@@ -185,15 +185,20 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     fireEvent.change(screen.getByLabelText(/Code/), {
       target: { value: '1203' },
     });
-    // Floor select comes from the floors query (12 is an option).
-    const floorSelect = screen.getByLabelText(/Floor/);
-    expect(floorSelect.tagName).toBe('SELECT');
-    expect([...floorSelect.options].map((o) => o.value)).toContain('12');
-    fireEvent.change(floorSelect, { target: { value: '12' } });
+    // Floor is always a numeric input in this modal.
+    const floorInput = screen.getByLabelText(/Floor/);
+    expect(floorInput.tagName).toBe('INPUT');
+    fireEvent.change(floorInput, { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/Area/), {
       target: { value: '85.5' },
     });
     fireEvent.change(typeSelect, { target: { value: 'STANDARD' } });
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Nguyễn Văn A' },
+    });
+    fireEvent.change(screen.getByLabelText(/From Date/), {
+      target: { value: '2024-02-01' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(createApartment).toHaveBeenCalledTimes(1));
@@ -202,6 +207,15 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
       floor: 12,
       areaM2: 85.5,
       type: 'STANDARD',
+      owners: [
+        {
+          fullName: 'Nguyễn Văn A',
+          idNumber: '',
+          phone: '',
+          isPrimary: true,
+          fromDate: '2024-02-01',
+        },
+      ],
     });
     expect(createApartment.mock.calls[0][0]).not.toHaveProperty('status');
     expect(listApartmentFloors).toHaveBeenCalled();
@@ -224,6 +238,8 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(await screen.findByLabelText(/Code/)).toHaveValue('1203');
     expect(screen.queryByLabelText(/^Status/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add Owner/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Full Name/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Area/), {
       target: { value: '90' },
     });
@@ -408,6 +424,11 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
         isPrimary: false,
       }),
     );
+    expect(createApartmentOwner.mock.calls[0][1]).not.toHaveProperty('residentId');
+    expect(createApartmentOwner.mock.calls[0][1]).not.toHaveProperty('toDate');
+    expect(screen.queryByLabelText(/Resident ID/)).not.toBeInTheDocument();
+    // To Date field appears only in edit mode.
+    expect(screen.queryByLabelText(/To Date/)).not.toBeInTheDocument();
   });
 
   it('owner edit closing toDate posts via updateApartmentOwner', async () => {
@@ -429,7 +450,6 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
         fullName: 'Nguyễn Văn A',
         phone: '0900000001',
         idNumber: '001085000001',
-        residentId: 101,
         toDate: '2026-06-30',
         fromDate: '2024-02-01',
       }),
@@ -437,13 +457,17 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     expect(updateApartmentOwner.mock.calls[0][1]).not.toHaveProperty(
       'apartmentId',
     );
+    expect(updateApartmentOwner.mock.calls[0][1]).not.toHaveProperty(
+      'residentId',
+    );
+    expect(screen.queryByLabelText(/Resident ID/)).not.toBeInTheDocument();
   });
 
-  it('owner create surfaces a server 409 second-primary message keeping the form', async () => {
+  it('owner create surfaces a server 409 optimistic-lock message keeping the form', async () => {
     createApartmentOwner.mockRejectedValueOnce(
       axiosError(409, {
         code: 'CONFLICT',
-        message: 'Apartment already has a primary current owner',
+        message: 'Data was changed, please reload and retry',
         errors: [],
       }),
     );
@@ -462,7 +486,7 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
-      await screen.findByText(/already has a primary/),
+      await screen.findByText(/Data was changed/),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Full Name/)).toHaveValue('Trần Thị B');
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
@@ -495,6 +519,12 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     });
     fireEvent.change(screen.getByLabelText(/Type/), {
       target: { value: 'STANDARD' },
+    });
+    fireEvent.change(screen.getByLabelText(/Full Name/), {
+      target: { value: 'Nguyễn Văn A' },
+    });
+    fireEvent.change(screen.getByLabelText(/From Date/), {
+      target: { value: '2024-02-01' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(createApartment).toHaveBeenCalledTimes(1));
@@ -550,40 +580,66 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     );
   });
 
-  it('owners Next requests page 1 params for owners', async () => {
-    listApartmentOwners.mockImplementation((id, params = {}) =>
-      Promise.resolve({
-        ...residence.apartmentOwnerPage,
-        content: [residence.apartmentOwner],
-        page: params.page ?? 0,
-        size: 20,
-        totalElements: 21,
-        totalPages: 2,
+  it('owners list is a bare array with no pager; ended owner cannot be edited', async () => {
+    const endedOwner = {
+      ...residence.apartmentOwner,
+      id: 502,
+      fullName: 'Ended Person',
+      isPrimary: false,
+      toDate: '2025-01-01',
+    };
+    listApartmentOwners.mockResolvedValue([endedOwner, residence.apartmentOwner]);
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 of 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    expect(await screen.findByText('Ended Person')).toBeInTheDocument();
+    // Server order preserved (ended first as returned).
+    const rows = screen.getAllByRole('row');
+    expect(rows[1].textContent).toContain('Ended Person');
+    expect(listApartmentOwners).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ current: false }),
+    );
+    expect(listApartmentOwners.mock.calls[0][1]).not.toHaveProperty('page');
+    expect(listApartmentOwners.mock.calls[0][1]).not.toHaveProperty('size');
+    // Ended row Edit disabled with explanatory title.
+    const editButtons = screen.getAllByRole('button', { name: 'Edit' });
+    expect(editButtons[0]).toBeDisabled();
+    expect(editButtons[0]).toHaveAttribute('title', 'Ended owners cannot be edited');
+    expect(editButtons[1]).not.toBeDisabled();
+    // No owners pager (apartment table pager may exist elsewhere, but not Previous in modal)
+    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
+  });
+
+  it('create maps nested owners[0].fullName server errors onto the owner row', async () => {
+    createApartment.mockRejectedValueOnce(
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Validation failed',
+        errors: [{ field: 'owners[0].fullName', message: 'Full name is blank on server' }],
       }),
     );
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 of 2/);
-    fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-    const nextButtons = screen.getAllByRole('button', { name: 'Next' });
-    fireEvent.click(nextButtons[nextButtons.length - 1]);
-    await waitFor(() =>
-      expect(listApartmentOwners).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({ page: 1 }),
-      ),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'New Apartment' }));
+    fireEvent.change(screen.getByLabelText(/Code/), { target: { value: '1206' } });
+    fireEvent.change(screen.getByLabelText(/Floor/), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText(/Area/), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText(/Type/), { target: { value: 'STANDARD' } });
+    fireEvent.change(screen.getByLabelText(/Full Name/), { target: { value: 'Nguyễn Văn A' } });
+    fireEvent.change(screen.getByLabelText(/From Date/), { target: { value: '2024-02-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/blank on server/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Full Name/)).toHaveValue('Nguyễn Văn A');
   });
 
-  it('owner toDate<fromDate is blocked client-side', async () => {
+  it('owner toDate<fromDate is blocked client-side in edit mode', async () => {
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 of 2/);
     fireEvent.click(screen.getByRole('button', { name: 'Owners' }));
     await screen.findByText('Nguyễn Văn A');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
-    fireEvent.change(screen.getByLabelText(/Full Name/), {
-      target: { value: 'Trần Thị B' },
-    });
     fireEvent.change(screen.getByLabelText(/From Date/), {
       target: { value: '2026-02-01' },
     });
@@ -595,6 +651,6 @@ describe('Apartment management screen (contract-mocked, M2-01..M2-04, M2-16/M2-1
     expect(
       await screen.findByText(/To date must be on or after from date/),
     ).toBeInTheDocument();
-    expect(createApartmentOwner).not.toHaveBeenCalled();
+    expect(updateApartmentOwner).not.toHaveBeenCalled();
   });
 });

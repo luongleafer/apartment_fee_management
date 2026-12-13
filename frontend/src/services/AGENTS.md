@@ -130,17 +130,20 @@ response body, delegates to `parseApiError` otherwise, never throws). Lists use 
 like `identityApi.listAdminUsers`; payloads are whitelisted by destructuring (update
 household sends exactly `{apartmentId,moveInDate,moveOutDate}`; resident update never
 sends `householdId` — transfers go via changes; empty `idNumber` is sent as `null`).
-**Assumption pending owner examples** (residence.md still TODO): create-household body
+**Assumption (still planned PR2)**: create-household body
 `{apartmentId,moveInDate,headResident:{fullName,dateOfBirth,gender,idNumber,relationToHead:'HEAD',residenceType}}`
 (rule 5: head in the same transaction), move-out body `{moveOutDate}`, and the change body
-(required fields per type are documented in residence.md lines 185-192; undefined/null
-fields omitted). Apartment/owner assumptions pending the same examples: list filter
-params `keyword`/`type`/`status`/`floor` (only in `listApartments`), floors response
-normalized to `number[]` tolerantly in `listApartmentFloors`, apartment body exactly
-`{code,floor,areaM2,type}` (status derived, never sent; floor/areaM2 numeric), owner body
-exactly `{fullName,idNumber,phone,residentId,isPrimary,fromDate,toDate}` (empty
-optional -> `null`; `apartmentId` path-only on create, never in update). All shapes
-live only in this file so they are easy to correct.
+(required fields per type are documented; undefined/null fields omitted).
+Apartment/owner shapes follow the frozen contract in `frontend/new_residence.md`:
+list filter params `keyword`/`type`/`status`/`floor` (only in `listApartments`, with a
+sort whitelist `code|floor|areaM2`), floors is a plain `number[]`, apartment create body
+exactly `{code,floor,areaM2,type,owners:[{fullName,idNumber,phone,isPrimary,fromDate}]}`,
+update body exactly `{code,floor,areaM2,type}` (status derived, never sent; floor/areaM2
+numeric), owner create exactly `{fullName,idNumber,phone,isPrimary,fromDate}` (no
+`residentId`/`toDate`), owner update adds `toDate` (no `residentId`/`apartmentId`), and
+`listApartmentOwners` returns a bare array with only `?current=true` when set. All
+request strings are trimmed (whitespace-only -> `null`). All shapes live only in this
+file so they are easy to correct.
 
 ### `adminKeys.js`
 

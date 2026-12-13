@@ -119,14 +119,18 @@ describe('apartment owners hooks', () => {
   let queryClient;
   beforeEach(() => { jest.clearAllMocks(); queryClient = createTestQueryClient(); });
 
-  it('useApartmentOwnersQuery calls listApartmentOwners with apartmentId+params and caches under owners key', async () => {
-    const params = { current: true, page: 0, size: 20 };
-    const page = { content: [{ id: 501 }], page: 0, size: 20, totalElements: 1, totalPages: 1 };
-    listApartmentOwners.mockResolvedValue(page);
+  it('useApartmentOwnersQuery calls listApartmentOwners with apartmentId+params and caches bare array under owners key', async () => {
+    const params = { current: true };
+    const owners = [{ id: 501 }];
+    listApartmentOwners.mockResolvedValue(owners);
     const { result } = renderHookWithClient(() => useApartmentOwnersQuery(1, params), queryClient);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(listApartmentOwners).toHaveBeenCalledWith(1, params);
-    expect(queryClient.getQueryData(adminKeys.apartments.owners(1, params))).toEqual(page);
+    expect(queryClient.getQueryData(adminKeys.apartments.owners(1, params))).toEqual(owners);
+    // page/size/sort are dropped from the key
+    expect(adminKeys.apartments.owners(1, { current: true, page: 3, size: 5, sort: 'x' })).toEqual(
+      adminKeys.apartments.owners(1, { current: true }),
+    );
   });
 
   it('useApartmentOwnersQuery is disabled without an apartmentId', async () => {

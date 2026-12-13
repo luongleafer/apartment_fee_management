@@ -113,6 +113,7 @@ export default function ApartmentTable({
           floor: formData.floor,
           areaM2: formData.areaM2,
           type: formData.type,
+          owners: formData.owners,
         });
       } else if (mode === 'edit') {
         await mutations.update.mutateAsync({
