@@ -34,9 +34,9 @@ describe('paymentValidation', () => {
     expect(validatePaymentItems([{ obligationId: 501, amount: 100 }], byId)).toEqual([]);
   });
 
-  it('obligation item must not carry periodId/feeTypeId', () => {
-    const errs = validatePaymentItems([{ obligationId: 501, periodId: 7, amount: 100 }], byId);
-    expect(errs.some((e) => e.code === 'INVALID_ITEM_SHAPE')).toBe(true);
+  it('obligation item may carry periodId/feeTypeId (billing.md:247: 0 or matching)', () => {
+    expect(validatePaymentItems([{ obligationId: 501, periodId: 7, feeTypeId: 4, amount: 100 }], byId)).toEqual([]);
+    expect(validatePaymentItems([{ obligationId: 501, periodId: 0, feeTypeId: 0, amount: 100 }], byId)).toEqual([]);
   });
 
   it('voluntary item needs periodId+feeTypeId, no obligationId, uncapped', () => {

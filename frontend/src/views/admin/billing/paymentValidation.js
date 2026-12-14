@@ -35,8 +35,10 @@ export function normalizePaymentItems(items) {
 
 /**
  * Validate payment items. Returns [{index?, obligationId?, code?, message}].
- * Obligation items: obligationId only (no periodId/feeTypeId). Voluntary
- * items: periodId+feeTypeId, no obligationId, uncapped. Duplicate
+ * Obligation items: obligationId (periodId/feeTypeId may co-exist per
+ * billing.md:247 — values 0 or matching the obligation; the client cannot
+ * verify "matching" without obligation data, so co-presence alone is not
+ * invalid). Voluntary items: periodId+feeTypeId, no obligationId, uncapped. Duplicate
  * obligationIds are summed and checked against remaining -> OVERPAYMENT.
  * Unknown-obligation cap: only when obligationsById is non-empty (a map was
  * actually provided) does an obligationId absent from it yield
@@ -65,9 +67,6 @@ export function validatePaymentItems(items, obligationsById = {}) {
     if (hasObligation) {
       if (Object.keys(obligationsById).length > 0 && !(item.obligationId in obligationsById)) {
         errors.push({ index, obligationId: item.obligationId, code: 'UNKNOWN_OBLIGATION', message: `Mục ${index + 1}: khoản phải nộp ${item.obligationId} không tồn tại.` });
-      }
-      if (hasPeriod || hasFeeType) {
-        errors.push({ index, obligationId: item.obligationId, code: 'INVALID_ITEM_SHAPE', message: `Mục ${index + 1}: mục khoản phải nộp không được có thêm mã đợt thu/mã loại phí.` });
       }
       if (Number.isInteger(item.amount) && item.amount > 0) {
         sums.set(item.obligationId, (sums.get(item.obligationId) || 0) + item.amount);

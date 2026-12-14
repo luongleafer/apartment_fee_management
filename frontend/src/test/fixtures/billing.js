@@ -1,4 +1,5 @@
-// Apartment scope, household snapshot, and payerName follow ADR 0009.
+// Request fixtures follow the documented flat POST /payments body
+// (billing.md:235-245); payment/paymentDetail are response shapes.
 // Payment submission remains gated until its request DTO is confirmed.
 
 export const obligation = {
@@ -23,9 +24,7 @@ export const obligationPage = {
 };
 
 export const paymentRequest = {
-  apartmentId: 2,
   householdId: 12,
-  payerName: 'Nguyễn Văn A',
   method: 'CASH',
   note: 'Nộp tại văn phòng BQT',
   obligationId: 501,
@@ -80,9 +79,7 @@ export const paymentPage = {
 };
 
 export const partialPaymentRequest = {
-  apartmentId: 2,
   householdId: 12,
-  payerName: 'Nguyễn Văn A',
   method: 'TRANSFER',
   note: null,
   obligationId: 501,

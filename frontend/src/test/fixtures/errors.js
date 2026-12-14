@@ -132,6 +132,41 @@ export const alreadyPublishedPeriodError = {
   timestamp,
 };
 
+export const feeTypeExistsError = {
+  code: 'FEE_TYPE_EXISTS',
+  message: 'Tên loại phí đã tồn tại',
+  errors: [],
+  timestamp,
+};
+
+export const usedFeeTypeError = {
+  code: 'USED_FEE_TYPE',
+  message: 'Không thể thay đổi cách tính phí cho loại phí đã được sử dụng',
+  errors: [],
+  timestamp,
+};
+
+export const unmodifiableFieldError = {
+  code: 'UNMODIFIABLE_FIELD',
+  message: 'Không thể chỉnh sửa thuộc tính đợt thu',
+  errors: [],
+  timestamp,
+};
+
+export const inactiveFeeTypeError = {
+  code: 'INACTIVE_FEE_TYPE',
+  message: 'Không thể thêm loại phí với mã {id} do đã ngừng thu',
+  errors: [],
+  timestamp,
+};
+
+export const invalidDueDateError = {
+  code: 'INVALID_DUE_DATE',
+  message: 'Hạn nộp phí phải ở sau hoặc trùng với ngày kết thúc đợt thu',
+  errors: [],
+  timestamp,
+};
+
 export const invalidPrimaryOwnerError = {
   code: 'INVALID_PRIMARY_OWNER',
   message: 'Căn hộ phải có đúng một người đại diện sở hữu',

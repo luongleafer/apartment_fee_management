@@ -44,9 +44,10 @@ describe('print views', () => {
 
   it('period notice renders period and prints the server payload without assuming its shape', () => {
     renderWithProviders(
-      <PeriodNoticePrintView period={{ name: 'Tháng 12/2026', dueDate: '2026-12-31' }} notices={[billing.obligation]} />,
+      <PeriodNoticePrintView period={{ name: 'Tháng 12/2026', paymentDueDate: '2026-12-31' }} notices={[billing.obligation]} />,
     );
     expect(screen.getByText(/Tháng 12\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Hạn nộp: 31\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByText(/Dữ liệu thông báo từ máy chủ/)).toBeInTheDocument();
     expect(screen.getByText(/598500/)).toBeInTheDocument();
   });

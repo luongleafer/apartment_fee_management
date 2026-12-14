@@ -15,7 +15,7 @@ import { parseApiError } from 'services/apiErrors';
 import { usePaymentsQuery, useReceiptQuery } from 'hooks/admin/useAdminBilling';
 import ReceiptPrintView from './ReceiptPrintView';
 
-export default function PaymentsList() {
+export default function PaymentsList({ canPrintReceipt = false } = {}) {
   const [params, setParams] = useState({ page: 0, size: 20 });
   const [selectedReceiptId, setSelectedReceiptId] = useState(null);
   const query = usePaymentsQuery(params);
@@ -47,7 +47,7 @@ export default function PaymentsList() {
             >
               {JSON.stringify(row, null, 2)}
             </Code>
-            {row?.id !== null && row?.id !== undefined && (
+            {canPrintReceipt && row?.id !== null && row?.id !== undefined && (
               <Button size="sm" onClick={() => setSelectedReceiptId(row.id)}>
                 Xem/in phiếu thu
               </Button>

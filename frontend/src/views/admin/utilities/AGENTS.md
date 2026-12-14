@@ -6,7 +6,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
 > reachable from the sidebar. If you expose them, add route entries with icons
 > (route/icon rule: [`routes.js` bullet in src/AGENTS.md](../../../AGENTS.md)).
 >
-> Target: v2 utility import via `POST /periods/{id}/utility-bills/import` (v2),
+> Target: v2 utility import via `POST /periods/{id}/utility-bills` (v2),
 > owned by [billing.md](../../../../../docs/knowledge-base/modules/billing.md)
 > (task M4-15).
 

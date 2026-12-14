@@ -11,12 +11,17 @@ import {
   badCredentialsError,
   cannotPublishError,
   conflictObligationIdError,
+  feeTypeExistsError,
+  inactiveFeeTypeError,
   invalidAmountError,
+  invalidDueDateError,
   overpaymentError,
   passwordChangeRequiredError,
   periodClosedError,
   periodPublishedError,
   unpublishedPeriodError,
+  unmodifiableFieldError,
+  usedFeeTypeError,
   validationError,
   axiosError,
 } from '../test/fixtures/errors';
@@ -84,7 +89,12 @@ describe('parseApiError', () => {
     [422, invalidAmountError],
     [422, alreadyPublishedPeriodError],
     [422, overpaymentError],
-  ])('recognizes billing code %s', (status, fixture) => {
+    [409, feeTypeExistsError],
+    [422, usedFeeTypeError],
+    [422, unmodifiableFieldError],
+    [422, inactiveFeeTypeError],
+    [422, invalidDueDateError],
+  ])('recognizes billing/fee code %s', (status, fixture) => {
     const error = axiosError(status, fixture);
     const parsed = parseApiError(error);
 

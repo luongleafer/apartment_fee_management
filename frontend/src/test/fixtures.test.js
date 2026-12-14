@@ -37,6 +37,11 @@ const ERROR_FIXTURES = {
   periodClosedError: errors.periodClosedError,
   invalidAmountError: errors.invalidAmountError,
   alreadyPublishedPeriodError: errors.alreadyPublishedPeriodError,
+  feeTypeExistsError: errors.feeTypeExistsError,
+  usedFeeTypeError: errors.usedFeeTypeError,
+  unmodifiableFieldError: errors.unmodifiableFieldError,
+  inactiveFeeTypeError: errors.inactiveFeeTypeError,
+  invalidDueDateError: errors.invalidDueDateError,
   invalidPrimaryOwnerError: errors.invalidPrimaryOwnerError,
   ownerEndedError: errors.ownerEndedError,
   invalidDateRangeError: errors.invalidDateRangeError,
@@ -122,14 +127,29 @@ describe('fixture contract', () => {
     expect(billing.payment.apartmentId).toBe(2);
     expect(billing.payment.householdId).toBe(12);
     expect(billing.payment.payerName).toBe('Nguyễn Văn A');
-    expect(billing.paymentRequest).toMatchObject({
-      apartmentId: 2,
+    expect(billing.paymentRequest).toEqual({
       householdId: 12,
-      payerName: 'Nguyễn Văn A',
+      method: 'CASH',
+      note: 'Nộp tại văn phòng BQT',
       obligationId: 501,
+      periodId: 7,
+      feeTypeId: 4,
       amount: 525000,
     });
+    expect(billing.paymentRequest).not.toHaveProperty('apartmentId');
+    expect(billing.paymentRequest).not.toHaveProperty('payerName');
     expect(billing.paymentRequest).not.toHaveProperty('items');
+    expect(billing.partialPaymentRequest).toEqual({
+      householdId: 12,
+      method: 'TRANSFER',
+      note: null,
+      obligationId: 501,
+      periodId: 7,
+      feeTypeId: 4,
+      amount: 300000,
+    });
+    expect(billing.partialPaymentRequest).not.toHaveProperty('apartmentId');
+    expect(billing.partialPaymentRequest).not.toHaveProperty('payerName');
     expect(billing.partialPaymentRequest).not.toHaveProperty('items');
   });
 
