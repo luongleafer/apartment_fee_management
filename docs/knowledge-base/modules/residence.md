@@ -631,6 +631,7 @@ Kết quả: A `DECEASED`, W `HEAD`, C `CHILD`; log `DEATH` (A, giữ `note` c�
 | 404 | `NOT_FOUND` | `Không tìm thấy hộ` / `Không tìm thấy nhân khẩu` / `Không tìm thấy căn hộ` | id trên path, `apartmentId`, `toHouseholdId`, `residentId` không tồn tại |
 | 409 | `CONFLICT` | `Căn hộ đang có hộ ở` | `POST /households` vào căn đang có hộ ở |
 | 409 | `CONFLICT` | `CCCD đã tồn tại` | CCCD trùng nhân khẩu khác |
+| 409 | `CONFLICT` | `Thời gian tạm trú trùng với lần đăng ký khác` | `POST /households` hoặc `POST /households/{id}/residents` với nhân khẩu `TEMPORARY` (kể cả người `MOVED_OUT` được kích hoạt lại) có khoảng tạm trú chồng với lần đăng ký khác của người đó (xem [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu)) |
 | 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | vi phạm `UNIQUE` (một hộ đang ở mỗi căn, một chủ hộ mỗi hộ) do request đồng thời, hoặc nhân khẩu bị request khác thay đổi (rời hộ, chuyển hộ) giữa chừng |
 | 422 | `HOUSEHOLD_ENDED` | `Hộ đã chuyển đi, không thể thay đổi` | ghi trên hộ đã kết thúc (kể cả `TRANSFER` vào hộ đó) |
 | 422 | `RESIDENT_INACTIVE` | `Nhân khẩu không còn ở BlueMoon, không thể thay đổi` | ghi trên nhân khẩu không `ACTIVE` (trừ kích hoạt lại người `MOVED_OUT`) |
@@ -690,7 +691,7 @@ Chốt 2026-12-14 (PR 3). Lý do và phương án đã cân nhắc:
 | Ai được đăng ký tạm trú | Nhân khẩu `ACTIVE` **và** `residenceType = TEMPORARY` (gia hạn hoặc đăng ký lần mới). Không chỉ kiểm `TEMPORARY` vì người `MOVED_OUT`/`DECEASED` vẫn giữ `residenceType` cũ |
 | Ai được đăng ký tạm vắng | Mọi nhân khẩu `ACTIVE` (thường trú hoặc tạm trú). Khoảng tạm vắng độc lập với khoảng tạm trú (được phép chồng giữa hai loại). Người đang tạm vắng rồi `MOVED_OUT`/`DECEASED` không bị chặn và không tự cắt khoảng; lịch sử giữ nguyên |
 | Người chuyển căn (`TRANSFER`) | Vẫn `ACTIVE`, đăng ký tạm trú/tạm vắng bình thường; bản ghi gắn với nhân khẩu, không gắn với hộ |
-| Thứ tự ngày khi đăng ký | `fromDate ≤ toDate`, và `fromDate ≥` ngày vào BlueMoon lần gần nhất của người đó (`max(change_date)` trong các dòng `residence_change` của người đó có `type` là `BIRTH` hoặc `MOVE_IN`; bỏ qua `TRANSFER`, `HEAD_CHANGE`). Ngày tương lai được phép (đăng ký trước kỳ gia hạn / tạm vắng) |
+| Thứ tự ngày khi đăng ký | `fromDate ≤ toDate`, và `fromDate ≥` ngày vào BlueMoon lần gần nhất của người đó (`max(change_date)` trong các dòng `residence_change` của người đó có `type` là `BIRTH` hoặc `MOVE_IN`; bỏ qua `TRANSFER`, `HEAD_CHANGE`). Ngày tương lai được phép (đăng ký trước kỳ gia hạn / tạm vắng). Luật `fromDate ≥` ngày vào gần nhất chỉ kiểm **lúc đăng ký**: sửa `moveInDate` hộ (`PUT /households/{id}`) chỉ kiểm lại các dòng `temp_residence` có `from_date ≥ moveInDate` cũ của chủ hộ sáng lập (luật PR 2), còn sửa `moveInDate` hộ hay sửa `dateOfBirth` (`PUT /residents/{id}`) sau đó không kiểm lại các khoảng `temp_absence` đã có (để sau v1) |
 | Chồng khoảng | Hai khoảng cùng loại (tạm trú với tạm trú, tạm vắng với tạm vắng) của cùng một người không được chồng nhau, **kể cả ngày biên** (`other.from_date ≤ toDate` và `other.to_date ≥ fromDate`) → `409 CONFLICT`. Kiểm chồng khoảng tạm trú đặt ở `ResidenceEventWriter.addTemporaryResidence`, nên áp cả cho các đường ghi PR 2 (thêm người hoặc kích hoạt lại người `MOVED_OUT` với `residenceType = TEMPORARY`) |
 | Thứ tự kiểm tra khi `POST` | `404 NOT_FOUND` → khóa hộ và nhân khẩu → `409 CONFLICT` (đổi hộ giữa chừng) → `422 RESIDENT_INACTIVE` → (`422 BUSINESS_RULE_VIOLATION` với tạm trú nếu `PERMANENT`) → `422 INVALID_DATE_RANGE` → `409 CONFLICT` (chồng khoảng) → ghi |
 | `current=true` và "Tạm trú đến" / "Tạm vắng đến" | Tính theo ngày hôm nay từ bean `Clock` (`LocalDate.now(clock)`), **chỉ tính với nhân khẩu `ACTIVE`**. Nếu có nhiều khoảng chứa hôm nay (vd dữ liệu cũ/seed), cột xuất lấy `toDate` lớn nhất |
@@ -792,7 +793,10 @@ trong `TempRegistrationService` chạy với mức cô lập `READ_COMMITTED`. T
 entity `Resident` (chỉ đọc scalar `household_id`); khóa dòng hộ hiện tại (`SELECT … FOR UPDATE`) trước,
 rồi khóa dòng nhân khẩu (`SELECT … FOR UPDATE`), kiểm nhân khẩu vẫn thuộc hộ vừa khóa (đổi hộ giữa chừng
 → `409 CONFLICT`), sau đó mới kiểm chồng khoảng và ghi. Hai request đồng thời cho cùng một người vì vậy
-chạy tuần tự, không lọt hai khoảng chồng nhau.
+chạy tuần tự, không lọt hai khoảng chồng nhau. Kiểm chồng khoảng tạm trú đặt ở
+`ResidenceEventWriter.addTemporaryResidence` (mọi đường ghi `temp_residence` đều đi qua), còn kiểm chồng
+khoảng tạm vắng nằm trong `TempRegistrationService` (đường ghi duy nhất hiện nay); bất kỳ đường ghi
+`temp_absence` mới nào sau này phải đi qua cùng quy trình khóa và kiểm chồng khoảng này.
 
 ## Việc cần chốt
 
@@ -801,8 +805,11 @@ chạy tuần tự, không lọt hai khoảng chồng nhau.
   [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu)).
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.
-- Để sau v1: sửa/xóa một lần đăng ký tạm trú/tạm vắng (`PUT`/`DELETE`), log `RELATION_CHANGE` (lịch sử
-  quan hệ khi đổi chủ hộ), log `RESIDENCE_TYPE_CHANGE` (chuyển từ tạm trú sang thường trú) —
+- Để sau v1 (PR 3): sửa/xóa một lần đăng ký tạm trú/tạm vắng (`PUT`/`DELETE`) — xem
+  [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu) và
+  [design](../../superpowers/specs/2026-12-14-be-residence-pr3-contract-design.md).
+- Để sau v1: log `RELATION_CHANGE` (lịch sử quan hệ khi đổi chủ hộ), log `RESIDENCE_TYPE_CHANGE`
+  (chuyển từ tạm trú sang thường trú) —
   [ADR 0007](../decisions/0007-residence-state-and-history.md).
 - Đưa `version` vào contract `PUT /apartment-owners/{id}` (`OwnerResponse` trả `version`, request
   bắt buộc gửi lại, lệch → `409`) để chặn ghi đè từ form cũ: tạm hoãn, chốt sau (2026-12-13). Phía
