@@ -72,18 +72,21 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── entity/                   # UserAccount, Role, AccountStatus
 │   ├── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
 │   └── api/                      # AccountQueryService + AccountSummaryDTO (cho module khác tra tên tài khoản)
-├── residence/                    # căn hộ, chủ sở hữu, hộ, nhân khẩu, biến đổi nhân khẩu (tạm trú/tạm vắng riêng, export chưa có)
-│   ├── controller/               # ApartmentController, ApartmentOwnerController, HouseholdController, ResidentController
+├── residence/                    # căn hộ, chủ sở hữu, hộ, nhân khẩu, biến đổi nhân khẩu, tạm trú/tạm vắng, xuất Excel
+│   ├── controller/               # ApartmentController, ApartmentOwnerController, HouseholdController,
+│   │                             # ResidentController, TempRegistrationController, ExportResponses
 │   ├── service/                  # ApartmentService, ApartmentOwnerService, ApartmentQueryServiceImpl,
 │   │                             # HouseholdService, ResidentService, ResidenceChangeService,
-│   │                             # ResidenceEventWriter, ResidenceQuerySupport
+│   │                             # ResidenceEventWriter, ResidenceQuerySupport, TempRegistrationService,
+│   │                             # ResidenceExportService, ResidenceLabels
 │   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository,
 │   │                             # HouseholdMemberCount, ResidentRepository, ResidenceChangeRepository,
-│   │                             # TempResidenceRepository
+│   │                             # TempResidenceRepository, TempAbsenceRepository
 │   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household,
 │   │                             # Resident, Gender, RelationToHead, ResidenceType, ResidentStatus,
-│   │                             # ResidenceChange, ResidenceChangeType, TempResidence
-│   ├── dto/                      # request/response của /api/apartments, /api/households, /api/residents; RequestNormalizer
+│   │                             # ResidenceChange, ResidenceChangeType, TempResidence, TempAbsence
+│   ├── dto/                      # request/response của /api/apartments, /api/households, /api/residents,
+│   │                             # /api/temp-residences, /api/temp-absences; RequestNormalizer
 │   └── api/                      # ApartmentQueryService + BillingApartmentDTO
 ├── fee/                          # loại phí, đợt thu, bộ tính phí
 │   ├── controller/               # FeeTypeController (/api/fee-types), CollectionPeriodController (/api/periods)
@@ -145,6 +148,7 @@ flowchart LR
     residence --> common_ex
     residence --> common_sec
     residence --> common_web["common.web"]
+    residence --> common_exp["common.export"]
     residence --> id_api
     residence --> residence_api["residence.api"]
     fee --> common_ex
