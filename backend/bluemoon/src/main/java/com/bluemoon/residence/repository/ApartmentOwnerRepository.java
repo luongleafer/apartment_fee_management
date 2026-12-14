@@ -23,6 +23,18 @@ public interface ApartmentOwnerRepository extends JpaRepository<ApartmentOwner, 
     List<ApartmentOwner> findCurrentPrimaryOwnersByApartmentIds(@Param("apartmentIds") Collection<Long> apartmentIds);
 
     @Query("""
+            select new com.bluemoon.residence.repository.CurrentOwnerContactProjection(
+                o.apartment.id, o.fullName, o.phone, o.residentId, o.primary
+            )
+            from ApartmentOwner o
+            where o.apartment.id in :apartmentIds
+              and o.toDate is null
+            """)
+    List<CurrentOwnerContactProjection> findCurrentOwnerContactsByApartmentIds(
+            @Param("apartmentIds") Collection<Long> apartmentIds
+    );
+
+    @Query("""
             select o from ApartmentOwner o
             where o.apartment.id = :apartmentId
               and o.primary = true

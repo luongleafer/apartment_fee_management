@@ -295,12 +295,18 @@ query, [02-architecture.md](../02-architecture.md#quy-tắc-phụ-thuộc-giữa
 | Method | Trả về | Dùng bởi | Trạng thái | Ghi chú |
 |---|---|---|---|---|
 | `ApartmentQueryService.getApartmentsForBilling()` | `List<BillingApartmentDTO>` | `billing` (phát hành công nợ) | 🟢 implemented | Mọi căn, kể cả căn trống, sắp theo mã căn ([ADR 0009](../decisions/0009-billing-by-apartment.md)) |
+| `ApartmentQueryService.getApartmentSummaries(Collection<Long> apartmentIds)` | `Map<Long, ApartmentSummaryDTO>` | `billing` (mã căn hộ cho công nợ, khoản nộp) | 🟢 implemented | Một query cho cả danh sách; bỏ qua `null` và id trùng; id không tồn tại thì không có trong map; đầu vào rỗng/`null` trả map rỗng |
+| `ApartmentQueryService.getNoticeRecipients(Collection<Long> apartmentIds)` | `Map<Long, NoticeRecipientDTO>` | `billing` (người nhận thông báo thu tiền `GET /periods/{id}/notices`) | 🟢 implemented | Xác định tại thời điểm in ([ADR 0009](../decisions/0009-billing-by-apartment.md)): chủ hộ đang ở (`HOUSEHOLD_HEAD`, kèm `phone` nếu chủ hộ cũng là chủ sở hữu hiện tại của căn đó, ngược lại `null` vì `resident` không lưu SĐT) hoặc chủ sở hữu đại diện (`PRIMARY_OWNER`) nếu căn trống; bỏ qua `null`/trùng/không tồn tại |
 | `ApartmentQueryService.findActiveHouseholdId(Long apartmentId)` | `Optional<Long>` | `billing` và module khác | 🟢 implemented | ID hộ đang ở (`move_out_date IS NULL`) của căn; rỗng nếu căn trống; ném `NotFoundException` nếu căn hộ không tồn tại |
 | `ApartmentQueryService.getApartmentIdOfHousehold(Long householdId)` | `Long` | `billing` và module khác | 🟢 implemented | ID căn hộ của hộ gia đình; ném `NotFoundException` nếu hộ gia đình không tồn tại |
 
-`BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2, Long activeHouseholdId)`.
-`activeHouseholdId` là hộ đang ở (`household.move_out_date IS NULL`) lúc gọi, `null` nếu căn trống.
-Số xe cho phí gửi xe thêm khi làm v2. Thêm trường thì sửa ở residence và cập nhật bảng này.
+- `BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2, Long activeHouseholdId)`:
+  `activeHouseholdId` là hộ đang ở (`household.move_out_date IS NULL`) lúc gọi, `null` nếu căn trống.
+  Số xe cho phí gửi xe thêm khi làm v2.
+- `ApartmentSummaryDTO(Long id, String code)`.
+- `NoticeRecipientDTO(Long apartmentId, String apartmentCode, Long activeHouseholdId, String fullName, String phone, NoticeRecipientType type)` với `NoticeRecipientType = HOUSEHOLD_HEAD | PRIMARY_OWNER`.
+
+Thêm trường thì sửa ở residence và cập nhật bảng này.
 
 ## API (nháp)
 

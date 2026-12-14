@@ -78,5 +78,21 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     @Query("select h.apartment.id from Household h where h.id = :householdId")
     Optional<Long> findApartmentIdById(@Param("householdId") Long householdId);
 
+    @Query("""
+            select new com.bluemoon.residence.repository.ActiveHouseholdHeadProjection(
+                h.apartment.id, h.id, r.id, r.fullName
+            )
+            from Household h
+            left join Resident r
+                on r.household = h
+               and r.relationToHead = com.bluemoon.residence.entity.RelationToHead.HEAD
+               and r.status = com.bluemoon.residence.entity.ResidentStatus.ACTIVE
+            where h.apartment.id in :apartmentIds
+              and h.moveOutDate is null
+            """)
+    List<ActiveHouseholdHeadProjection> findActiveHouseholdHeadsByApartmentIds(
+            @Param("apartmentIds") Collection<Long> apartmentIds
+    );
+
     List<Household> findByApartmentIdInAndMoveOutDateIsNull(Collection<Long> apartmentIds);
 }

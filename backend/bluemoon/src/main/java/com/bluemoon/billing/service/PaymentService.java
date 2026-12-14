@@ -23,7 +23,7 @@ import com.bluemoon.fee.api.PeriodType;
 import com.bluemoon.identity.api.AccountQueryService;
 import com.bluemoon.identity.api.AccountSummaryDTO;
 import com.bluemoon.residence.api.ApartmentQueryService;
-import com.bluemoon.residence.api.BillingApartmentDTO;
+import com.bluemoon.residence.api.ApartmentSummaryDTO;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -238,6 +238,9 @@ public class PaymentService {
         Set<Long> collectorIds = content.stream()
                 .map(Payment::getCollectedBy)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Long> apartmentIds = content.stream()
+                .map(Payment::getApartmentId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         Map<Long, FeeObligation> obligationsById = obligationIds.isEmpty()
                 ? Map.of()
@@ -246,17 +249,20 @@ public class PaymentService {
         Map<Long, PeriodInfo> periodsById = feeQueryService.getPeriods(periodIds);
         Map<Long, FeeTypeInfo> feeTypesById = feeQueryService.getFeeTypes(feeTypeIds);
         Map<Long, AccountSummaryDTO> accountsById = accountQueryService.getAccountSummaries(collectorIds);
-        Map<Long, String> apartmentCodes = resolveApartmentCodes();
+        Map<Long, ApartmentSummaryDTO> apartmentsById = apartmentQueryService.getApartmentSummaries(apartmentIds);
 
         List<PaymentResponse> items = content.stream()
-                .map(payment -> toResponse(
-                        payment,
-                        payment.getObligationId() != null ? obligationsById.get(payment.getObligationId()) : null,
-                        periodsById.get(payment.getPeriodId()),
-                        feeTypesById.get(payment.getFeeTypeId()),
-                        apartmentCodes.get(payment.getApartmentId()),
-                        accountsById.get(payment.getCollectedBy())
-                ))
+                .map(payment -> {
+                    ApartmentSummaryDTO apartment = apartmentsById.get(payment.getApartmentId());
+                    return toResponse(
+                            payment,
+                            payment.getObligationId() != null ? obligationsById.get(payment.getObligationId()) : null,
+                            periodsById.get(payment.getPeriodId()),
+                            feeTypesById.get(payment.getFeeTypeId()),
+                            apartment != null ? apartment.code() : null,
+                            accountsById.get(payment.getCollectedBy())
+                    );
+                })
                 .toList();
 
         return new PageResponse<>(
@@ -318,7 +324,10 @@ public class PaymentService {
             PeriodInfo period,
             FeeTypeInfo feeType
     ) {
-        String apartmentCode = resolveApartmentCodes().get(payment.getApartmentId());
+        ApartmentSummaryDTO apartment = apartmentQueryService
+                .getApartmentSummaries(List.of(payment.getApartmentId()))
+                .get(payment.getApartmentId());
+        String apartmentCode = apartment != null ? apartment.code() : null;
         Map<Long, AccountSummaryDTO> accounts =
                 accountQueryService.getAccountSummaries(List.of(payment.getCollectedBy()));
         return toResponse(payment, obligation, period, feeType, apartmentCode, accounts.get(payment.getCollectedBy()));
@@ -372,16 +381,6 @@ public class PaymentService {
                 collectedBy,
                 payment.getCancelReason()
         );
-    }
-
-    private Map<Long, String> resolveApartmentCodes() {
-        // TODO: replace with a single/batch apartment lookup once residence/api/ exposes it
-        // (see docs/knowledge-base/modules/billing.md).
-        return apartmentQueryService.getApartmentsForBilling().stream()
-                .collect(Collectors.toMap(
-                        BillingApartmentDTO::apartmentId,
-                        BillingApartmentDTO::apartmentCode
-                ));
     }
 
     private static PageResponse<PaymentResponse> emptyPage(Pageable pageable) {
