@@ -33,7 +33,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   `action: ACTIONS.ACCOUNT_MANAGE`); `roles.js:isRole` is consumed by sign-in. Use policy to hide
   menus/buttons, never as a backend substitute. Note: the matrix header is *Đề xuất*
   ([identity.md:38](../../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền)) but its
-  read/write rows already agree with [fee.md:34](../../docs/knowledge-base/modules/fee.md) and
+  read/write rows already agree with [fee.md:74](../../docs/knowledge-base/modules/fee.md) and
   billing.md roles; this file granting `FEE_READ`/`BILLING_READ` to all roles is
   consistent — nothing to change; only the matrix's formal confirmation (owner
   Lượng, fee/billing part) is outstanding (PROGRESS open decision 1).

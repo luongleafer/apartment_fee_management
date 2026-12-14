@@ -32,9 +32,9 @@ wrapper around a caller-supplied blob-export request, not server state.
   (bare-array result, no page/size/sort; enabled only with an apartmentId) + `useApartmentOwnerMutations()`
   (`create({ apartmentId, payload })`, `update({ id, payload })`) via
   `services/residenceApi.js`. All mutations invalidate
-  `adminKeys.apartments.root` (owners nested under it). The residence backend
-  endpoints are 🟡 planned (not yet implemented) — this hook is
-  contract/mock-verified only. `update` takes `{ id, payload }` like
+  `adminKeys.apartments.root` (owners nested under it). The apartment/owner
+  backend endpoints are 🟢 implemented per [residence.md API table](../../../docs/knowledge-base/modules/residence.md#api-nháp)
+  — this hook is mock-verified, real-backend smoke outstanding. `update` takes `{ id, payload }` like
   `useAdminUsers` (the legacy payload-with-id shape and `batchUpdateStatus`
   are removed).
 - `useAdminBills.js` — `useBillsQuery(filters)` + `useBillMutations()` (`create`,

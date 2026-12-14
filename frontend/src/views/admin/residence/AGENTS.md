@@ -15,7 +15,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > (`ResidentTable.handleExport`, gated by `RESIDENCE_EXPORT` via `canExport`
 > from `index.jsx`) — mechanism in [hooks/AGENTS.md](../../../hooks/AGENTS.md)
 > (`useBlobExport`).
-> Caveat: residence.md gives no request/response examples (TODO) — the
+> Caveat: residence.md gives no request/response examples for households/
+> residents/temp (TODO, residence.md:330) — the
 > `POST /households` head-resident body shape, the `{moveOutDate}` move-out
 > body, and the change body are documented assumptions kept only in
 > `services/residenceApi.js`; re-verify when the owner examples land.

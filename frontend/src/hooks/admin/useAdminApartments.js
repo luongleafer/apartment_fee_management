@@ -11,8 +11,10 @@ import {
   updateApartmentOwner,
 } from 'services/residenceApi';
 
-// Apartment hooks (M2-01..M2-04, M2-16/M2-17). The residence backend
-// endpoints are planned (mock-verified only); transport lives in
+// Apartment hooks (M2-01..M2-04, M2-16/M2-17). The apartment/owner backend
+// endpoints are 🟢 implemented per residence.md (API table :301-306, :309-311,
+// Contract :332-431) — mock-verified here, real-backend smoke outstanding;
+// transport lives in
 // services/residenceApi.js. All mutations invalidate adminKeys.apartments.root
 // (owners are nested under it).
 

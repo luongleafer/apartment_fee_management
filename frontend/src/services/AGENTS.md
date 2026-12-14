@@ -115,7 +115,7 @@ guesswork.
 ### `residenceApi.js`
 
 Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
-(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17, all 🟡 planned — mock-verified only): apartments
+(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; apartments/owners 🟢 implemented per residence.md API table :301-306, :309-311 — mock-verified, real-backend smoke outstanding; households/residents/temp + exports 🟡 planned — mock-verified only): apartments
 `listApartments`/`getApartment`/`createApartment`/`updateApartment`/`deleteApartment`/
 `listApartmentFloors`, owners `listApartmentOwners`/`createApartmentOwner`/`updateApartmentOwner`
 (no delete — transfers close `toDate`, ADR 0008), then `listHouseholds`/`getHousehold`/
@@ -135,7 +135,7 @@ sends `householdId` — transfers go via changes; empty `idNumber` is sent as `n
 `{apartmentId,moveInDate,headResident:{fullName,dateOfBirth,gender,idNumber,relationToHead:'HEAD',residenceType}}`
 (rule 5: head in the same transaction), move-out body `{moveOutDate}`, and the change body
 (required fields per type are documented; undefined/null fields omitted).
-Apartment/owner shapes derive from residence.md §Dữ liệu (apartment_owner columns :98-109) + ADR 0008; request/response examples still TODO (residence.md:314), so the wrappers below are assumptions:
+Apartment/owner shapes are documented in the [residence.md Contract section :332-431](../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu) (apartment_owner columns :99-111, ADR 0008); the remaining TODO (residence.md:330) is scoped to households/residents/temp:
 list filter params `keyword`/`type`/`status`/`floor` (only in `listApartments`, with a
 sort whitelist `code|floor|areaM2`), floors is a plain `number[]`, apartment create body
 exactly `{code,floor,areaM2,type,owners:[{fullName,idNumber,phone,isPrimary,fromDate}]}`,

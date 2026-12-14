@@ -26,8 +26,10 @@ create/edit/delete/owner-write) are ADMIN/STAFF only via
   (`ACTIONS.ACCOUNT_MANAGE` on `/admin/resident` in `routes.js`); self/last-admin
   guards are by account id in [user/guards.js](user/guards.js) (see
   [user/AGENTS.md](user/AGENTS.md) for the orphaned `NotifModal.js` note — M5-02).
-- Use the legacy enum spellings only in the current screens (`OCCUPIED`, `RENT`,
-  `PENDING`, `THUONGTRU`, `TAMTRU`, …); target fields and enums are in
+- `OCCUPIED` is current (`VACANT`|`OCCUPIED` per residence.md:91), not legacy.
+  Legacy spellings (`RENT`, `PENDING`, `THUONGTRU`, `TAMTRU`, …) survive only
+  in not-yet-migrated screens (e.g. `PENDING` in bill) — do not add them to
+  migrated ones; target fields and enums are in
   [03-erd.md](../../../../docs/knowledge-base/03-erd.md) and each module's
   *Dữ liệu* section.
 - Batch/destructive operations confirm via

@@ -3,14 +3,14 @@ import { parseApiError } from 'services/apiErrors';
 import { buildPageQuery, buildQueryParams, normalizePageResponse } from 'services/pagination';
 
 // Transport for the residence endpoints in
-// docs/knowledge-base/modules/residence.md (all planned backend endpoints,
-// built against the documented data tables and mock-verified).
+// docs/knowledge-base/modules/residence.md. Apartment/owner endpoints are
+// 🟢 implemented per the residence.md API table (:301-306, :309-311) and Contract
+// (:332-431) — mock-verified here, real-backend smoke outstanding.
+// Households/residents/temp + exports remain 🟡 planned.
 //
-// ASSUMPTION (still planned/TODO PR2): the POST /households body shape
-// documented in the comment on createHousehold below, plus the
-// {moveOutDate} move-out body and the residence-change body. Apartment /
-// owner shapes derive from residence.md §Dữ liệu + ADR 0008 (assumptions
-// where examples are still TODO).
+// ASSUMPTION (still planned/TODO PR2, residence.md:330): the POST /households
+// body shape documented in the comment on createHousehold below, plus the
+// {moveOutDate} move-out body, the residence-change body, and export params.
 // Keep every whitelisted shape in this file only, so a contract correction
 // lands in one place.
 //
@@ -263,9 +263,8 @@ export function createTempAbsence({ residentId, fromDate, toDate, destination, r
 
 // --- Apartments -------------------------------------------------------------
 //
-// ASSUMPTION: residence.md gives no request/response example (line 314
-// TODO), so the list filter param names keyword/type/status/floor are ours;
-// they live only in listApartments below. Status is derived from the active
+// Apartment list filters/sort are documented (residence.md Contract,
+// GET /apartments); they live only in listApartments below. Status is derived from the active
 // household (residence.md rule 2, ADR 0008), never sent. Legacy stray fields
 // (apartmentNumber, roomNumber, area, status, ...) are dropped by the
 // whitelist in apartmentBody.
@@ -389,8 +388,7 @@ export function listApartmentFloors() {
 
 // --- Apartment owners (ADR 0008) --------------------------------------------
 //
-// Owner bodies per residence.md §Dữ liệu + ADR 0008 (assumption where
-// examples are TODO): create has no
+// Owner bodies per residence.md Contract :332-431 (documented): create has no
 // residentId/toDate; update has no residentId/apartmentId and includes
 // toDate. apartmentId is path-only on create and never sent on update.
 // There is no DELETE: a transfer closes toDate on the old row and adds a
@@ -455,11 +453,12 @@ export function updateApartmentOwner(id, payload = {}) {
 
 // --- Excel exports (M2-05 apartments, M2-13 residents) ----------------------
 //
-// ASSUMPTION: export uses the current list filters with no page/size/sort
-// (pagination params must NOT be sent). residence.md gives no example for
-// the export parameters or the generated filename, so this shapes only the
-// documented filter names (as in listApartments/listResidents), format=xlsx,
-// and the Content-Disposition filename.
+// ASSUMPTION (exports still 🟡 planned): export uses the current list
+// filters with no page/size/sort (pagination params must NOT be sent).
+// residence.md gives no example for the export parameters or the generated
+// filename, so this shapes only the documented filter names (as in
+// listApartments/listResidents), format=xlsx, and the Content-Disposition
+// filename.
 
 const cleanFilename = (value) => {
   if (value === null || value === undefined) return '';

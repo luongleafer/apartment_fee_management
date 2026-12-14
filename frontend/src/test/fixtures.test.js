@@ -79,6 +79,20 @@ describe('fixture contract', () => {
     expect(identity.meResponse.username).toBe('ketoan01');
   });
 
+  it('keeps the fee fixture on the documented fee.md shape', () => {
+    expect(fee.feeType).not.toHaveProperty('category');
+    expect(fee.feeType).toHaveProperty('isActive');
+    expect(fee.feeType).toHaveProperty('calcMethod');
+    expect(fee.voluntaryFeeType.calcMethod).toBe('VOLUNTARY');
+    expect(fee.period).toHaveProperty('paymentDueDate');
+    expect(fee.period).not.toHaveProperty('dueDate');
+    expect(fee.periodFee.fees[0]).toEqual({
+      feeTypeId: 4,
+      overrideUnitPrice: 7000,
+      action: 'update',
+    });
+  });
+
   it('keeps every fixture page inside the pagination contract', () => {
     Object.entries(PAGES).forEach(([name, page]) => {
       expect({ name, ...normalizePageResponse(page) }).toEqual({

@@ -29,8 +29,8 @@ export const apartmentPage = {
   totalPages: 1,
 };
 
-// Per residence.md §Dữ liệu + ADR 0008 (assumption where examples are
-// TODO): create apartment includes
+// Frozen from residence.md Contract :332-431 (apartment/owner bodies):
+// create apartment includes
 // owners; update apartment sends exactly {code,floor,areaM2,type}; owner
 // create has no residentId/toDate; owner update has no residentId and
 // includes toDate. Kept in services/residenceApi.js only.

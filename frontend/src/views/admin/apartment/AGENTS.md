@@ -5,10 +5,10 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 `hooks/admin/useAdminApartments.js`.
 
 > Apartments and apartment owners (M2-01..M2-04, M2-14..M2-17) against the
-> against residence.md §Dữ liệu + ADR 0008 (examples still TODO —
-> shapes are assumptions). The backend endpoints are 🟡 pending
-> real-endpoint verification, so this screen is verified against contract
-> mocks, not a real endpoint yet. Excel export (M2-05, 🟡 mock-verified):
+> [residence.md Contract section :332-431](../../../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu)
+> + ADR 0008. The backend apartment/owner endpoints are 🟢 implemented per
+> residence.md API table :301-306, :309-311, so this screen is mock-verified with
+> real-backend smoke outstanding (rule 4). Excel export (M2-05, 🟡 planned — mock-verified):
 > "Export Excel" in the `ServerTable` header (`ApartmentTable.handleExport`,
 > gated by `RESIDENCE_EXPORT` via `canExport` from `index.jsx`) — mechanism
 > in [hooks/AGENTS.md](../../../hooks/AGENTS.md) (`useBlobExport`).
@@ -45,7 +45,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   (fee notices)", fromDate*), and edit form (incl. closing toDate for a
   transfer, ADR 0008; toDate field only in edit). No delete, no residentId.
   Ended owners (toDate set) have a disabled Edit button. Server errors
-  (incl. 409 optimistic-lock) surface keeping the form; a new primary
+  (incl. generic `409 CONFLICT` surfacing on the UNIQUE/flush path, keeping
+  the form; no `version` is sent — see PROGRESS M2-17) surface keeping the form; a new primary
   demotes the previous server-side. Writes gated by `RESIDENCE_WRITE`;
   ACCOUNTANT sees the list read-only.
 - `FilterModal.js` — thin config over the shared `FilterModal`: type select,
