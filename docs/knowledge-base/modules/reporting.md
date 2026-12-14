@@ -22,6 +22,8 @@ Path tính từ `/api`. Role: tất cả.
 | GET    | `/reports/summary`            | 🟡 planned | — (dashboard)   |
 | GET    | `/reports/obligations/export` | 🟡 planned |                 |
 | GET    | `/reports/payments/export`    | 🟡 planned |                 |
+| GET    | `/reports/obligations`        | 🟡 planned |                 |
+| GET    | `/reports/payments`           | 🟡 planned |                 |
 
 
 
@@ -54,16 +56,38 @@ Response mẫu:
 ```
 
 
+### `GET /reports/obligations`
+
+Thống kê dữ liệu về công nợ theo đợt thu hoặc loại phí.
+Endpoint này chỉ trả về dữ liệu thống kê tổng hợp, nếu cần thông tin chi tiết gọi đến `GET /api/obligations`
+
+Query parameter giống `GET /api/obligations`
+
+Response: 
+```json
+{
+	"totalNumber": 0, // tổng số công nợ
+	"paidNumber": 0, // số công nợ đã đóng hết
+	"partialNumber": 0, // số công nợ chưa đóng hết
+	"unpaidNumber": 0, // số công nợ chưa đóng
+}
+```
+
 ### `GET /reports/obligations/export`
+Xuất dữ liệu (Excel) về công nợ theo đợt thu hoặc loại phí
 
-Xuất dữ liệu về công nợ theo đợt thu hoặc loại phí.
-Front-end gọi `GET /api/obligations` để hiển thị dữ liệu, rồi gọi endpoint này để xuất file Excel 
+### `GET /reports/payments`
+Thống kê dữ liệu về khoản nộp
+Endpoint này chỉ trả về dữ liệu thống kê tổng hợp, nếu cần thông tin chi tiết gọi đến `GET /api/payments`
+Query parameter giống `GET /api/payments`
 
-Query parameter (tùy chọn):
-- `periodId`: mã đợt thu
-- `feeTypeId`: mã loại phí
-
-Response: File Excel tổng hợp công nợ theo từng căn hộ
+Response:
+```json
+{
+	"numberOfPaidApartment": 0, // số căn hộ đã nộp
+	"totalAmount": 0, // tổng nộp
+}
+```
 
 ### `GET /reports/payments/export`
 
