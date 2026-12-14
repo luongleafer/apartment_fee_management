@@ -10,7 +10,7 @@
 - Dữ liệu in phiếu thu và thông báo thu tiền theo hộ.
 - (v2) Nhập hóa đơn điện, nước, internet.
 
-Phụ thuộc: `residence` (qua `ApartmentQueryService`), `fee` (loại phí, đợt thu, calculator), `identity` (lấy thông tin người nhập khoản nộp qua `AccountQueryService`)
+Phụ thuộc: `residence` (qua `ApartmentQueryService`), `fee` (loại phí, đợt thu, calculator), `identity` (tên người nhập khoản nộp, qua `AccountQueryService`).
 
 ## Dữ liệu
 
@@ -94,8 +94,10 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 4. Trạng thái công nợ: `UNPAID` → `PARTIAL` → `PAID`, tính từ tổng các payment `VALID`.
 5. Nộp vượt số còn nợ → `422 OVERPAYMENT`.
 6. Đóng góp tự nguyện: payment không có `obligation_id`, gắn trực tiếp hộ + đợt + loại phí.
-7. `payment.collected_by` lấy từ tài khoản đang đăng nhập, không nhận từ request.
-8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`), trạng thái công nợ tính lại.
+7. `payment.collected_by` lấy từ tài khoản đang đăng nhập (`SecurityUtils.currentUserId()`), không nhận từ request.
+   Hiển thị tên người thu thì gọi `identity.api.AccountQueryService.getAccountSummaries(ids)` một lần cho cả danh sách.
+8. Payment không xóa, không sửa; chỉ ADMIN hủy (`status = CANCELLED`, bắt buộc `cancel_reason`),
+   trạng thái công nợ tính lại.
 9. Payment không thể bị hủy sau khi đợt thu đã kết thúc (`status` của đợt thu là `CLOSED`).
 10. Các trường hợp sau sẽ bị bỏ qua, KHÔNG sinh công nợ và KHÔNG báo lỗi:
 	- Loại phí tương ứng (`fee_type`) thuộc loại tự nguyện, hay `calc_method = VOLUNTARY`
