@@ -107,6 +107,7 @@ Lưu ý: Tương tự với bảng `fee_obligation`, `period_id` và `fee_type_i
 	- Đợt thu phí chứa các loại phí đã ngừng hoạt động/ngừng thu
 	- Thời điểm phát hành đợt thu phí đã quá `payment_due_date` của đợt thu phí
 12. Các khoản phí bên ngoài `utility_bill` chỉ được nhập khi đợt thu phí chưa được phát hành.
+13. Thông tin id hộ dân/căn hộ lấy từ `residence.api.findActiveHouseholdId(Long apartmentId)` và `residence.api.getApartmentIdOfHousehold(Long householdId)`, không truy vấn trực tiếp từ `repository` của `residence`.
 
 ## API 
 
