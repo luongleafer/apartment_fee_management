@@ -90,27 +90,13 @@ and `DEFAULT_PAGE`/`DEFAULT_PAGE_SIZE`/`MAX_PAGE_SIZE`). Do not paginate
 client-side in migrated screens. Legacy exception: `normalizePageResponse` still accepts a bare
 array instead of the `{ content, page, size, totalElements, totalPages }` page.
 
-### `adminApi.js` (legacy endpoints — migrating in M1–M4)
+### Legacy admin transport
 
-Transport-only functions grouped by resource (no Chakra, toasts, state, or
-navigation; return `response.data`). Legacy exceptions vs the
-[04 target](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công) (direct
-body, no envelope) — do not copy into new services: the shared `unwrap` tolerates
-`response.data?.data ?? response.data` for wrapped lists.
-
-Account administration moved to `identityApi.js` (`/admin/users*` per
-[identity.md](../../../docs/knowledge-base/modules/identity.md)); `usersApi` was removed in M1.
-Apartment transport moved to `residenceApi.js` (`/apartments*`,
-`/apartment-owners/*` per [residence.md](../../../docs/knowledge-base/modules/residence.md));
-the legacy `apartmentsApi` was removed in M2-01 (Excel export M2-05 now lives in `residenceApi.js`, below).
-- `billsApi` — legacy `/admin/bills/*` + `/bills/filter`; target
-  [billing.md](../../../docs/knowledge-base/modules/billing.md) and
-  [fee.md](../../../docs/knowledge-base/modules/fee.md).
-
-
-Some legacy writes use `POST`; the method/path replacement for each old path is
-in the module *API* tables (its *Thay cho API cũ* column) — never change paths by
-guesswork.
+The former `adminApi.js`/`billsApi` manual-bill transport was removed in M4.
+Account administration lives in `identityApi.js`; apartment and residence
+transport lives in `residenceApi.js`; fee and billing transport lives in
+`feeApi.js` and `billingApi.js`. Do not reintroduce manual bill create/edit/
+delete or payment-verification endpoints.
 
 ### `residenceApi.js`
 

@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Box, Button, FormControl, FormLabel, HStack, Input, Select, Text, VStack } from '@chakra-ui/react';
+import { Alert, Box, Button, FormControl, FormLabel, HStack, Input, Select, Text, VStack } from '@chakra-ui/react';
 import FormErrors from 'components/errors/FormErrors';
 import { parseApiError } from 'services/apiErrors';
-import { buildCreatePaymentBody } from 'services/billingApi';
 import { formatEnumLabel, formatVnd } from 'utils/formatters';
 import { remainingForObligation, validatePaymentItems } from './paymentValidation';
 
-// M4-06/M4-07/M4-08 boilerplate. Full or partial both allowed.
-export default function PaymentForm({ apartmentId, householdId, obligations = [], onSubmit, isSaving = false, serverError }) {
+// TODO(billing decision 7): keep this form staged until the payment scope and
+// request DTO are reconciled. This component must not submit or build a request.
+export default function PaymentForm({ obligations = [], serverError }) {
   const obligationsById = useMemo(
     () => Object.fromEntries(obligations.map((o) => [o.id, o])),
     [obligations],
@@ -34,18 +34,12 @@ export default function PaymentForm({ apartmentId, householdId, obligations = []
     ));
   }
 
-  const hasScope = (apartmentId !== null && apartmentId !== undefined && apartmentId !== '')
-    || (householdId !== null && householdId !== undefined && householdId !== '');
-
   const validationItems = items.map((it) => (
     it.kind === 'voluntary'
       ? { periodId: it.periodId, feeTypeId: it.feeTypeId, amount: it.amount }
       : { obligationId: it.obligationId, amount: it.amount }
   ));
   const errors = validatePaymentItems(validationItems, obligationsById);
-  // No scope (neither apartmentId nor householdId) would yield a scopeless
-  // body (see billingApi.buildCreatePaymentBody) — block submit instead.
-  const isValid = errors.length === 0 && hasScope;
 
   const serverMessage = serverError
     ? (parseApiError(serverError).code === 'OVERPAYMENT'
@@ -55,25 +49,14 @@ export default function PaymentForm({ apartmentId, householdId, obligations = []
 
   const setItem = (idx, key) => (e) => setItems((rows) => rows.map((r, i) => (i === idx ? { ...r, [key]: e.target.value } : r)));
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!isValid) return;
-    const payload = buildCreatePaymentBody({
-      apartmentId,
-      householdId,
-      method,
-      note: note || null,
-      items: validationItems,
-    });
-    onSubmit?.(payload);
-  };
-
   return (
-    <form onSubmit={handleSubmit}>
+    <Box>
       <VStack align="stretch" spacing={4}>
+        <Alert status="info">
+          Chưa thể ghi nhận thanh toán cho đến khi phụ trách hợp đồng thanh toán thống nhất yêu cầu API.
+        </Alert>
         <FormErrors errors={serverMessage ? [serverMessage] : undefined} />
-        {!hasScope && <Text color="red.500" fontSize="sm">Chưa chọn căn hộ/hộ gia đình cho thanh toán này.</Text>}
-        {!isValid && errors.map((err, i) => <Text key={i} color="red.500" fontSize="sm">{err.message}</Text>)}
+        {errors.map((err, i) => <Text key={i} color="red.500" fontSize="sm">{err.message}</Text>)}
         <FormControl>
           <FormLabel htmlFor="payment-method">Phương thức</FormLabel>
           <Select id="payment-method" aria-label="Phương thức" value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -130,9 +113,9 @@ export default function PaymentForm({ apartmentId, householdId, obligations = []
 
         <HStack>
           <Button size="sm" type="button" onClick={() => setItems((r) => [...r, { kind: 'obligation', obligationId: '', periodId: '', feeTypeId: '', amount: '' }])}>Thêm mục</Button>
-          <Button type="submit" isLoading={isSaving} isDisabled={!isValid}>Ghi nhận thanh toán</Button>
+          <Button type="button" isDisabled>Ghi nhận thanh toán</Button>
         </HStack>
       </VStack>
-    </form>
+    </Box>
   );
 }

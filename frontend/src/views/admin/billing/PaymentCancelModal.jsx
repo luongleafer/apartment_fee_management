@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Textarea, VStack } from '@chakra-ui/react';
 import BaseModal from 'components/modals/BaseModal';
+import FormErrors from 'components/errors/FormErrors';
 
 // M4-12 boilerplate: ADMIN-only via canCancel prop (M4-16). Mandatory reason.
-export default function PaymentCancelModal({ isOpen, onClose, payment, onConfirm, isCancelling = false, canCancel = false }) {
+export default function PaymentCancelModal({
+  isOpen,
+  onClose,
+  payment,
+  onConfirm,
+  isCancelling = false,
+  canCancel = false,
+  serverError,
+}) {
   const [reason, setReason] = useState('');
   // Reset the mandatory reason whenever the dialog (re)opens or a different
   // payment is targeted, so a stale reason never enables Confirm.
@@ -14,7 +23,7 @@ export default function PaymentCancelModal({ isOpen, onClose, payment, onConfirm
   const trimmed = reason.trim();
   const handleConfirm = () => {
     if (!trimmed) return;
-    onConfirm?.({ cancelReason: trimmed });
+    onConfirm?.({ reason: trimmed });
   };
   return (
     <BaseModal
@@ -27,6 +36,7 @@ export default function PaymentCancelModal({ isOpen, onClose, payment, onConfirm
       }
     >
       <VStack align="stretch" spacing={3}>
+        {serverError && <FormErrors errors={serverError.errors || serverError.message || serverError} />}
         {payment && <div>Thanh toán {payment.id ?? payment.paymentId ?? ''}</div>}
         <Textarea aria-label="Lý do hủy" placeholder="Lý do hủy" value={reason} onChange={(e) => setReason(e.target.value)} />
       </VStack>

@@ -8,11 +8,13 @@ import {
   MdReceiptLong,
   MdPeople,
   MdLocationCity,
+  MdAttachMoney,
 } from 'react-icons/md';
 
 // Admin, user Imports
 import Profile from 'views/common/Profile';
-import Bill from "views/admin/bill";
+import Billing from 'views/admin/billing';
+import FeeManagement from 'views/admin/fee';
 import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
@@ -69,11 +71,20 @@ export const adminRoutes = [
     component: <Residence />,
   },
   {
-    name: 'Quản lý hóa đơn',
+    name: 'Quản lý loại phí và đợt thu',
+    layout: '/admin',
+    path: '/fee',
+    icon: <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />,
+    component: <FeeManagement />,
+    action: ACTIONS.FEE_READ,
+  },
+  {
+    name: 'Công nợ và thanh toán',
     layout: '/admin',
     path: '/bill',
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
-    component: <Bill />,
+    component: <Billing />,
+    action: ACTIONS.BILLING_READ,
   },
 ];
 

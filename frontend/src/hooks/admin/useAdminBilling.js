@@ -1,61 +1,68 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminKeys } from 'services/adminKeys';
 import {
-  cancelPayment,
   closePeriod,
-  createPayment,
   getObligation,
+  getPeriodNotices,
+  getReceipt,
   listObligations,
   listPayments,
   publishPeriod,
 } from 'services/billingApi';
-import { feeKeys } from 'hooks/admin/useAdminFee';
-
-// TODO(integration): move to services/adminKeys.js
-export const billingKeys = {
-  obligations: {
-    root: ['admin', 'obligations'],
-    list: (params) => ['admin', 'obligations', 'list', params],
-    detail: (id) => ['admin', 'obligations', 'detail', id],
-  },
-  payments: {
-    root: ['admin', 'payments'],
-    list: (params) => ['admin', 'payments', 'list', params],
-  },
-};
 
 export function useObligationsQuery(params) {
-  return useQuery({ queryKey: billingKeys.obligations.list(params), queryFn: () => listObligations(params) });
+  return useQuery({
+    queryKey: adminKeys.obligations.list(params),
+    queryFn: () => listObligations(params),
+  });
 }
 
 export function useObligationQuery(id) {
   return useQuery({
-    queryKey: billingKeys.obligations.detail(id),
+    queryKey: adminKeys.obligations.detail(id),
     queryFn: () => getObligation(id),
     enabled: id !== null && id !== undefined && id !== '',
   });
 }
 
 export function usePaymentsQuery(params) {
-  return useQuery({ queryKey: billingKeys.payments.list(params), queryFn: () => listPayments(params) });
+  return useQuery({
+    queryKey: adminKeys.payments.list(params),
+    queryFn: () => listPayments(params),
+  });
+}
+
+export function useReceiptQuery(id, enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.payments.receipt(id),
+    queryFn: () => getReceipt(id),
+    enabled: id !== null && id !== undefined && id !== '' && enabled,
+  });
+}
+
+export function usePeriodNoticesQuery(periodId, enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.periods.notices(periodId),
+    queryFn: () => getPeriodNotices(periodId),
+    enabled: periodId !== null && periodId !== undefined && periodId !== '' && enabled,
+  });
 }
 
 export function useBillingMutations() {
   const queryClient = useQueryClient();
-  // M4-13 boilerplate: payments change obligation balances, so refresh both roots.
-  const invalidatePayments = () => {
-    queryClient.invalidateQueries({ queryKey: billingKeys.obligations.root });
-    queryClient.invalidateQueries({ queryKey: billingKeys.payments.root });
-    // Publish/close also affect period lists (feeKeys from useAdminFee).
-    queryClient.invalidateQueries({ queryKey: feeKeys.periods.root });
+  const invalidateBilling = () => {
+    queryClient.invalidateQueries({ queryKey: adminKeys.obligations.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.payments.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.periods.root });
   };
   return {
-    publishPeriod: useMutation({ mutationFn: (id) => publishPeriod(id), onSuccess: invalidatePayments }),
-    closePeriod: useMutation({ mutationFn: (id) => closePeriod(id), onSuccess: invalidatePayments }),
-    createPayment: useMutation({ mutationFn: (payload) => createPayment(payload), onSuccess: invalidatePayments }),
-    cancelPayment: useMutation({
-      mutationFn: ({ id, cancelReason, payload }) =>
-        cancelPayment(id, payload ?? { cancelReason }),
-      onSuccess: invalidatePayments,
+    publishPeriod: useMutation({
+      mutationFn: (id) => publishPeriod(id),
+      onSuccess: invalidateBilling,
+    }),
+    closePeriod: useMutation({
+      mutationFn: (id) => closePeriod(id),
+      onSuccess: invalidateBilling,
     }),
   };
 }

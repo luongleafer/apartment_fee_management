@@ -1,3 +1,5 @@
+export { default } from './BillingPage';
+export { default as BillingPage } from './BillingPage';
 export { default as ObligationsList } from './ObligationsList';
 export { default as ObligationDetail } from './ObligationDetail';
 export { default as PaymentForm } from './PaymentForm';

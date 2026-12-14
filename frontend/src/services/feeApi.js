@@ -1,10 +1,3 @@
-// BOILERPLATE — M3 fee/period transport (Tier 1, new-files-only).
-// Endpoints are 🟡 planned per docs/knowledge-base/modules/fee.md (paths only,
-// zero documented DTO fields). Request/response shapes below are GUESSED from
-// docs/knowledge-base/03-erd.md and test/fixtures/fee.js. This is NOT done:
-// real-endpoint verification is pending until the backend contract lands.
-// Every guessed field is quarantined in this file (toFeeTypeBody/toPeriodBody).
-
 import api from 'services/apiConfig';
 import { buildPageQuery, normalizePageResponse } from 'services/pagination';
 
@@ -14,59 +7,99 @@ export function toIntegerOrNull(value) {
   return Number.isInteger(number) ? number : null;
 }
 
-/** Whitelist a fee-type body: {name,category,calcMethod,unitPrice,active}. */
-export function toFeeTypeBody({ name, category, calcMethod, unitPrice, active } = {}) {
+function definedFields(value, fields) {
+  return fields.reduce((body, field) => {
+    if (value[field] !== undefined) body[field] = value[field];
+    return body;
+  }, {});
+}
+
+/** POST/PATCH /fee-types fields from fee.md. */
+export function toFeeTypeBody(payload = {}) {
+  const body = definedFields(payload, ['name', 'calcMethod', 'unitPrice', 'isActive']);
+  if (typeof body.name === 'string') body.name = body.name.trim();
+  if (body.unitPrice !== undefined) body.unitPrice = toIntegerOrNull(body.unitPrice);
+  return body;
+}
+
+/** POST/PATCH /periods fields from fee.md; period fees have their own endpoint. */
+export function toPeriodBody(payload = {}) {
+  return definedFields(payload, [
+    'name',
+    'type',
+    'startDate',
+    'endDate',
+    'paymentDueDate',
+  ]);
+}
+
+export function toPeriodFeesBody(fees = []) {
   return {
-    name: typeof name === 'string' ? name.trim() : name,
-    category,
-    calcMethod,
-    unitPrice: toIntegerOrNull(unitPrice),
-    active: active === undefined ? undefined : Boolean(active),
+    fees: fees.map(({ feeTypeId, overrideUnitPrice, action }) => {
+      const fee = { feeTypeId: toIntegerOrNull(feeTypeId) };
+      if (action !== undefined) fee.action = action;
+      if (action !== 'delete' && overrideUnitPrice !== undefined && overrideUnitPrice !== null && overrideUnitPrice !== '') {
+        fee.overrideUnitPrice = toIntegerOrNull(overrideUnitPrice);
+      }
+      return fee;
+    }),
   };
 }
 
-/** Whitelist a period body; periodFees items exactly {feeTypeId,unitPriceOverride}. */
-export function toPeriodBody({ name, type, startDate, endDate, dueDate, periodFees } = {}) {
-  const fees = Array.isArray(periodFees)
-    ? periodFees.map(({ feeTypeId, unitPriceOverride }) => ({
-        feeTypeId: toIntegerOrNull(feeTypeId),
-        unitPriceOverride: toIntegerOrNull(unitPriceOverride), // empty -> null
-      }))
-    : [];
-  return { name, type, startDate, endDate, dueDate, periodFees: fees };
+export function listFeeTypes({ name, calcMethod, active, page, size, sort } = {}) {
+  const params = buildPageQuery({
+    page,
+    size,
+    sort,
+    filters: { name, calcMethod, active },
+  });
+  return api.get('/fee-types', { params }).then((response) =>
+    normalizePageResponse(response.data, params),
+  );
 }
 
-export function listFeeTypes({ keyword, category, active, page, size, sort } = {}) {
-  const params = buildPageQuery({ page, size, sort, filters: { keyword, category, active } });
-  return api.get('/fee-types', { params }).then((r) => normalizePageResponse(r.data, params));
+export function getFeeType(id) {
+  return api.get(`/fee-types/${id}`).then((response) => response.data);
 }
 
 export function createFeeType(payload = {}) {
-  return api.post('/fee-types', toFeeTypeBody(payload)).then((r) => r.data);
+  const body = toFeeTypeBody(payload);
+  delete body.isActive;
+  return api.post('/fee-types', body).then((response) => response.data);
 }
 
 export function updateFeeType(id, payload = {}) {
-  return api.put(`/fee-types/${id}`, toFeeTypeBody(payload)).then((r) => r.data);
+  return api.patch(`/fee-types/${id}`, toFeeTypeBody(payload)).then((response) => response.data);
 }
 
-/** No DELETE for fee types: deactivation is an update with active:false. */
-export function deactivateFeeType(id, current = {}) {
-  return updateFeeType(id, { ...current, active: false });
+/** Fee types are deactivated through PATCH; there is no delete endpoint. */
+export function deactivateFeeType(id) {
+  return updateFeeType(id, { isActive: false });
 }
 
-export function listPeriods({ keyword, type, status, page, size, sort } = {}) {
-  const params = buildPageQuery({ page, size, sort, filters: { keyword, type, status } });
-  return api.get('/periods', { params }).then((r) => normalizePageResponse(r.data, params));
+export function listPeriods({ type, status, page, size, sort } = {}) {
+  const params = buildPageQuery({ page, size, sort, filters: { type, status } });
+  return api.get('/periods', { params }).then((response) =>
+    normalizePageResponse(response.data, params),
+  );
 }
 
 export function getPeriod(id) {
-  return api.get(`/periods/${id}`).then((r) => r.data);
+  return api.get(`/periods/${id}`).then((response) => response.data);
+}
+
+export function getPeriodFees(id) {
+  return api.get(`/periods/${id}/fees`).then((response) => response.data);
 }
 
 export function createPeriod(payload = {}) {
-  return api.post('/periods', toPeriodBody(payload)).then((r) => r.data);
+  return api.post('/periods', toPeriodBody(payload)).then((response) => response.data);
 }
 
 export function updatePeriod(id, payload = {}) {
-  return api.put(`/periods/${id}`, toPeriodBody(payload)).then((r) => r.data);
+  return api.patch(`/periods/${id}`, toPeriodBody(payload)).then((response) => response.data);
+}
+
+export function updatePeriodFees(id, fees = []) {
+  return api.patch(`/periods/${id}/fees`, toPeriodFeesBody(fees)).then((response) => response.data);
 }

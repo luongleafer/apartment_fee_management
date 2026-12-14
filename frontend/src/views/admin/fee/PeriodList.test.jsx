@@ -1,8 +1,17 @@
 import React from 'react';
-import { screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from 'test/renderWithProviders';
 import { fee } from 'test/fixtures';
-import { getPeriod, listPeriods } from 'services/feeApi';
+import {
+  createPeriod,
+  getPeriod,
+  getPeriodFees,
+  listFeeTypes,
+  listPeriods,
+  updatePeriod,
+  updatePeriodFees,
+} from 'services/feeApi';
+import { getPeriodNotices } from 'services/billingApi';
 import PeriodList from './PeriodList';
 
 jest.mock('services/feeApi', () => {
@@ -15,37 +24,98 @@ jest.mock('services/feeApi', () => {
     deactivateFeeType: jest.fn(),
     listPeriods: jest.fn(),
     getPeriod: jest.fn(),
+    getPeriodFees: jest.fn(),
     createPeriod: jest.fn(),
     updatePeriod: jest.fn(),
+    updatePeriodFees: jest.fn(),
   };
 });
 
-const openPeriod = {
-  ...fee.period,
-  id: 8,
-  name: 'Tháng 1/2027',
-  status: 'OPEN',
-};
+jest.mock('services/billingApi', () => ({
+  ...jest.requireActual('services/billingApi'),
+  getPeriodNotices: jest.fn(),
+}));
 
-describe('PeriodList (boilerplate)', () => {
+const openPeriod = { ...fee.period, id: 8, name: 'Đợt đang mở', status: 'OPEN' };
+const closedPeriod = { ...fee.period, id: 9, name: 'Đợt đã đóng', status: 'CLOSED' };
+
+describe('PeriodList state rules', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    listFeeTypes.mockResolvedValue(fee.feeTypePage);
     listPeriods.mockResolvedValue({
-      content: [fee.period, openPeriod],
+      content: [fee.period, openPeriod, closedPeriod],
       page: 0,
       size: 20,
-      totalElements: 2,
+      totalElements: 3,
       totalPages: 1,
     });
-    getPeriod.mockResolvedValue(fee.period);
+    getPeriod.mockImplementation((id) => Promise.resolve(id === openPeriod.id ? openPeriod : fee.period));
+    getPeriodFees.mockResolvedValue([{ ...fee.feeType, unitPrice: 8000 }]);
+    getPeriodNotices.mockResolvedValue({ notices: [{ apartmentId: 2, amountDue: 8000 }] });
   });
 
-  it('with canWrite, DRAFT row shows Edit and OPEN row does not', async () => {
+  it('allows full edit only for DRAFT, limited edit for OPEN, and read-only CLOSED', async () => {
     renderWithProviders(<PeriodList canWrite />);
     expect(await screen.findByText(fee.period.name)).toBeInTheDocument();
-    expect(await screen.findByText(openPeriod.name)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^tạo mới$/i })).toBeInTheDocument();
-    // Exactly one Edit button: the DRAFT one only.
-    expect(screen.getAllByRole('button', { name: /^sửa$/i })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /chi tiết để sửa/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sửa tên\/hạn nộp/i })).toBeInTheDocument();
+    const closedRow = screen.getByText(closedPeriod.name).closest('tr');
+    expect(within(closedRow).queryByRole('button', { name: /sửa|chi tiết để sửa/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: fee.period.name }));
+    expect(await screen.findByText('Đơn giá áp dụng')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^sửa đợt thu$/i })).toBeInTheDocument();
+    expect(getPeriod).toHaveBeenCalledWith(fee.period.id);
+    expect(getPeriodFees).toHaveBeenCalledWith(fee.period.id);
+  });
+
+  it('hides all period writes when canWrite is false', async () => {
+    renderWithProviders(<PeriodList canWrite={false} />);
+    await screen.findByText(fee.period.name);
+    expect(screen.queryByRole('button', { name: /tạo đợt thu/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /chi tiết để sửa|sửa tên\/hạn nộp/i })).not.toBeInTheDocument();
+  });
+
+  it('retries fee assignment on the created period instead of creating a duplicate', async () => {
+    const createdPeriod = { ...fee.period, id: 11 };
+    createPeriod.mockResolvedValue(createdPeriod);
+    updatePeriod.mockResolvedValue(createdPeriod);
+    updatePeriodFees
+      .mockRejectedValueOnce(new Error('Temporary fee update failure'))
+      .mockResolvedValue(createdPeriod.periodFees);
+
+    renderWithProviders(<PeriodList canWrite />);
+    fireEvent.click(await screen.findByRole('button', { name: /tạo đợt thu/i }));
+    await screen.findByRole('option', { name: fee.feeType.name });
+    fireEvent.change(screen.getByLabelText('Tên đợt thu'), { target: { value: 'Đợt tháng 2' } });
+    fireEvent.change(screen.getByLabelText('Ngày bắt đầu'), { target: { value: '2027-02-01' } });
+    fireEvent.change(screen.getByLabelText('Ngày kết thúc'), { target: { value: '2027-02-28' } });
+    fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2027-03-05' } });
+    fireEvent.change(screen.getByLabelText('Loại phí 1'), { target: { value: String(fee.feeType.id) } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^lưu$/i }));
+      await waitFor(() => expect(updatePeriodFees).toHaveBeenCalledTimes(1));
+    });
+    expect(await screen.findByText(/đợt thu đã được tạo; chưa lưu được danh sách phí/i)).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^lưu$/i }));
+      await waitFor(() => {
+        expect(createPeriod).toHaveBeenCalledTimes(1);
+        expect(updatePeriod).toHaveBeenCalledWith(
+          createdPeriod.id,
+          expect.objectContaining({ name: 'Đợt tháng 2' }),
+        );
+        expect(updatePeriodFees).toHaveBeenCalledTimes(2);
+      });
+    });
+  });
+
+  it('loads period notices and opens the browser-print view for authorized roles', async () => {
+    renderWithProviders(<PeriodList canPrintNotices />);
+    fireEvent.click(await screen.findByRole('button', { name: openPeriod.name }));
+    fireEvent.click(await screen.findByRole('button', { name: /in thông báo thu tiền/i }));
+    expect(await screen.findByText('Thông báo thu tiền')).toBeInTheDocument();
+    expect(getPeriodNotices).toHaveBeenCalledWith(openPeriod.id);
   });
 });

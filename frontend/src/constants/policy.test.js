@@ -27,6 +27,7 @@ const PERMISSION_MATRIX = {
   'period:manage': ['ADMIN', 'ACCOUNTANT'],
   'billing:read': ['ADMIN', 'ACCOUNTANT', 'STAFF'],
   'billing:publish': ['ADMIN', 'ACCOUNTANT'],
+  'billing:print': ['ADMIN', 'ACCOUNTANT'],
   'payment:record': ['ADMIN', 'ACCOUNTANT'],
   'payment:cancel': ['ADMIN'],
   'report:view': ['ADMIN', 'ACCOUNTANT', 'STAFF'],
@@ -65,6 +66,15 @@ describe('action policy', () => {
     expect(can(ROLES.ADMIN, ACTIONS.FEE_WRITE)).toBe(true);
     expect(can(ROLES.ACCOUNTANT, ACTIONS.FEE_WRITE)).toBe(true);
     expect(can(ROLES.STAFF, ACTIONS.FEE_WRITE)).toBe(false);
+    expect(can(ROLES.ADMIN, ACTIONS.PERIOD_MANAGE)).toBe(true);
+    expect(can(ROLES.ACCOUNTANT, ACTIONS.PERIOD_MANAGE)).toBe(true);
+    expect(can(ROLES.STAFF, ACTIONS.PERIOD_MANAGE)).toBe(false);
+    for (const role of ROLE_VALUES) {
+      expect(can(role, ACTIONS.FEE_READ)).toBe(true);
+      expect(can(role, ACTIONS.BILLING_READ)).toBe(true);
+      expect(canAccessRoute(role, '/admin/fee')).toBe(true);
+      expect(canAccessRoute(role, '/admin/bill')).toBe(true);
+    }
   });
 
   it('keeps payment cancellation ADMIN-only and recording ADMIN/ACCOUNTANT', () => {
@@ -74,6 +84,9 @@ describe('action policy', () => {
 
     expect(can(ROLES.ACCOUNTANT, ACTIONS.PAYMENT_RECORD)).toBe(true);
     expect(can(ROLES.STAFF, ACTIONS.PAYMENT_RECORD)).toBe(false);
+    expect(can(ROLES.ADMIN, ACTIONS.BILLING_PRINT)).toBe(true);
+    expect(can(ROLES.ACCOUNTANT, ACTIONS.BILLING_PRINT)).toBe(true);
+    expect(can(ROLES.STAFF, ACTIONS.BILLING_PRINT)).toBe(false);
   });
 
   it('supports multiple actions and unknown actions deny by default', () => {
@@ -146,6 +159,7 @@ describe('route policy', () => {
           '/admin/profile',
           '/admin/apartment',
           '/admin/bill',
+          '/admin/fee',
         ]),
       );
     }
@@ -173,6 +187,7 @@ describe('route policy', () => {
   it('exposes the action behind each mapped route', () => {
     expect(getRouteAction('/admin/dashboard')).toBe(ACTIONS.REPORT_VIEW);
     expect(getRouteAction('/admin/bill')).toBe(ACTIONS.BILLING_READ);
+    expect(getRouteAction('/admin/fee')).toBe(ACTIONS.FEE_READ);
 
     const actions = Object.values(ACTIONS);
     const routeActions = Object.values(ROUTE_POLICIES);

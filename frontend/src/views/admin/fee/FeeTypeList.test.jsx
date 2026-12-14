@@ -21,7 +21,7 @@ jest.mock('services/feeApi', () => {
   };
 });
 
-describe('FeeTypeList (boilerplate)', () => {
+describe('FeeTypeList', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     listFeeTypes.mockResolvedValue(fee.feeTypePage);
@@ -35,12 +35,10 @@ describe('FeeTypeList (boilerplate)', () => {
     ).toBeInTheDocument();
   });
 
-  it('canWrite=false hides Create/Edit/Deactivate', async () => {
+  it('canWrite=false hides create/edit/deactivation actions', async () => {
     renderWithProviders(<FeeTypeList canWrite={false} />);
     await screen.findByText(fee.feeType.name);
-    expect(
-      screen.queryByRole('button', { name: /^tạo mới$/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^tạo loại phí$/i })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /^sửa$/i }),
     ).not.toBeInTheDocument();
@@ -49,12 +47,12 @@ describe('FeeTypeList (boilerplate)', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('canWrite=true shows Create/Edit/Deactivate', async () => {
+  it('canWrite=true shows create/edit/deactivation actions', async () => {
     renderWithProviders(<FeeTypeList canWrite />);
     await screen.findByText(fee.feeType.name);
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /^tạo mới$/i }),
+        screen.getByRole('button', { name: /^tạo loại phí$/i }),
       ).toBeInTheDocument();
     });
     await waitFor(() => {

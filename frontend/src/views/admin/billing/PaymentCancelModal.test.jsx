@@ -22,7 +22,7 @@ describe('PaymentCancelModal (boilerplate)', () => {
     fireEvent.change(screen.getByLabelText(/lý do hủy/i), { target: { value: '  sai số tiền  ' } });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
-    expect(onConfirm).toHaveBeenCalledWith({ cancelReason: 'sai số tiền' });
+    expect(onConfirm).toHaveBeenCalledWith({ reason: 'sai số tiền' });
   });
 
   it('resets reason on close/reopen and on payment change', () => {

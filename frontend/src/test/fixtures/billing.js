@@ -49,6 +49,23 @@ export const payment = {
   cancelReason: null,
 };
 
+export const paymentDetail = {
+  id: 1001,
+  status: 'VALID',
+  note: 'Nộp tại văn phòng BQT',
+  method: 'CASH',
+  amount: 525000,
+  paidAt: '2026-12-08T09:30:00',
+  payer: { name: 'Nguyễn Văn A' },
+  paidFor: {
+    obligation: { id: 501, unitPrice: 7000, quantity: 75, total: 525000 },
+    apartment: { id: 2, code: 'A-101', floor: 1 },
+    feeType: { id: 4, name: 'Phí quản lý' },
+    collectionPeriod: { id: 7, name: 'Đợt tháng 12/2026' },
+  },
+  collectedBy: { id: 3, fullName: 'Nhân viên thu phí' },
+};
+
 export const paymentPage = {
   content: [payment],
   page: 0,

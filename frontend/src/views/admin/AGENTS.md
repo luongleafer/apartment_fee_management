@@ -5,15 +5,15 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Milestones: [../../../TODO.md](../..
 | Folder       | Branch file                                | Route / purpose                                                                                  | Owning module doc |
 | ------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------ | ----------------- |
 | `apartment/` | [apartment/AGENTS.md](apartment/AGENTS.md) | `/admin/apartment` — server-paginated apartment CRUD + ADR 0008 owners (reads all roles, writes ADMIN/STAFF) | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
-| `bill/`      | [bill/AGENTS.md](bill/AGENTS.md)           | `/admin/bill` — legacy bill CRUD, batch status, payment verify (target M4: obligations/payments) | [billing.md](../../../../docs/knowledge-base/modules/billing.md), [fee.md](../../../../docs/knowledge-base/modules/fee.md) |
+| `bill/`      | [bill/AGENTS.md](bill/AGENTS.md)           | Legacy route location; `/admin/bill` renders obligations/payments from `billing/` (no manual bill CRUD) | [billing.md](../../../../docs/knowledge-base/modules/billing.md), [fee.md](../../../../docs/knowledge-base/modules/fee.md) |
 | `user/`      | [user/AGENTS.md](user/AGENTS.md)           | `/admin/resident` — account-administration screen (ADMIN-only via policy)                        | [identity.md](../../../../docs/knowledge-base/modules/identity.md) |
 | `residence/` | [residence/AGENTS.md](residence/AGENTS.md) | `/admin/residence` — households/residents/temporary stays (reads all roles, writes ADMIN/STAFF) | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
 | `utilities/` | [utilities/AGENTS.md](utilities/AGENTS.md) | Legacy batch bill creation screens (**not routed**)                                              | [billing.md](../../../../docs/knowledge-base/modules/billing.md) (v2) |
 
 Screens follow the list/table/modal/filter pattern in `views/AGENTS.md`. Server
-state comes from `hooks/admin/*`; transport comes from `services/adminApi.js`
-for bill (legacy until M4), `services/identityApi.js` for `user/` account
-administration, `services/residenceApi.js` for `apartment/` and `residence/`
+state comes from `hooks/admin/*`; transport comes from `services/billingApi.js`
+for billing, `services/feeApi.js` for fee/period, `services/identityApi.js`
+for `user/` account administration, `services/residenceApi.js` for `apartment/` and `residence/`
 (exception: the utilities screens call `api` directly — tracked as M5-05).
 Residence writes (create/edit/move-out/change/temp-create, apartment
 create/edit/delete/owner-write) are ADMIN/STAFF only via
@@ -29,7 +29,7 @@ create/edit/delete/owner-write) are ADMIN/STAFF only via
   removed; remaining notification removal is tracked as M5-02).
 - `OCCUPIED` is current (`VACANT`|`OCCUPIED` per residence.md:91), not legacy.
   Legacy spellings (`RENT`, `PENDING`, `THUONGTRU`, `TAMTRU`, …) survive only
-  in not-yet-migrated screens (e.g. `PENDING` in bill) — do not add them to
+  in not-yet-migrated screens — do not add them to
   migrated ones; target fields and enums are in
   [03-erd.md](../../../../docs/knowledge-base/03-erd.md) and each module's
   *Dữ liệu* section.

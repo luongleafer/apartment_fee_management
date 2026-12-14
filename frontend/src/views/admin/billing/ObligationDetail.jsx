@@ -12,8 +12,8 @@ export default function ObligationDetail({ obligation }) {
     <Box mt={6}>
       <Heading size="md">Chi tiết khoản phải nộp</Heading>
       <VStack align="stretch" spacing={2} mt={3}>
-        <Text>Mã đợt thu: {obligation.periodId ?? '—'}</Text>
-        <Text>Mã loại phí: {obligation.feeTypeId ?? '—'}</Text>
+        <Text>Đợt thu: {obligation.collectionPeriod?.name ?? obligation.periodId ?? '—'}</Text>
+        <Text>Loại phí: {obligation.feeType?.name ?? obligation.feeTypeId ?? '—'}</Text>
         {hasApartment ? (
           <Text>Mã căn hộ: {scopeId ?? '—'}</Text>
         ) : (
