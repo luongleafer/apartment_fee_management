@@ -13,6 +13,7 @@ describe('saveBlobAsFile', () => {
   });
 
   beforeEach(() => {
+    jest.useFakeTimers();
     createObjectURL = jest.fn(() => 'blob:mock-url');
     revokeObjectURL = jest.fn();
     URL.createObjectURL = createObjectURL;
@@ -23,6 +24,7 @@ describe('saveBlobAsFile', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
     // Plain assignments are not undone by restoreAllMocks: restore the
     // original URL helpers explicitly for test isolation.
@@ -40,6 +42,8 @@ describe('saveBlobAsFile', () => {
 
     expect(createObjectURL).toHaveBeenCalledWith(blob);
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    // saveBlobAsFile defers revokeObjectURL via setTimeout(0) after click().
+    jest.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
     // Anchor was removed from the document.
     expect(document.querySelector('a[download="apartments.xlsx"]')).toBeNull();
