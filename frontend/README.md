@@ -10,7 +10,8 @@ npm start
 ```
 
 The app runs at [http://localhost:3000](http://localhost:3000) and expects the
-backend API to be available at the URL configured in `src/services/apiConfig.js`.
+backend API at `REACT_APP_API_BASE_URL` (see `.env`; `src/services/apiConfig.js`
+appends `/api` and falls back to `http://localhost:9090/api`).
 
 ## Scripts
 

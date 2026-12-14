@@ -6,7 +6,9 @@ import HeaderLinks from './NavbarLinksAdmin';
 jest.mock('components/sidebar/Sidebar', () => ({
   SidebarResponsive: ({ routes }) => (
     <div data-testid="mobile-routes">
-      {(routes || []).map((route) => route.name).join('|')}
+      {(routes || [])
+        .map((route) => `${route.name}:${route.layout || ''}${route.path || ''}`)
+        .join('|')}
     </div>
   ),
 }));
@@ -30,9 +32,9 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
       renderWithProviders(<HeaderLinks />);
 
       const names = screen.getByTestId('mobile-routes').textContent;
-      expect(names).not.toContain('Account Management');
-      expect(names).not.toContain('/admin/resident');
-      expect(names).toContain('Admin Main Dashboard');
+      expect(names).not.toContain('Quản lý tài khoản');
+      expect(names).not.toContain('/admin/users');
+      expect(names).toContain('Bảng điều khiển');
     },
   );
 
@@ -40,9 +42,9 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
     seedStoredUser('ADMIN');
     renderWithProviders(<HeaderLinks />);
 
-    expect(screen.getByTestId('mobile-routes').textContent).toContain(
-      'Account Management',
-    );
+    const text = screen.getByTestId('mobile-routes').textContent;
+    expect(text).toContain('Quản lý tài khoản');
+    expect(text).toContain('/admin/users');
   });
 
   it('clears the session immediately on logout (no delayed clear)', async () => {
@@ -51,7 +53,7 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
     localStorage.setItem('unrelated', 'keep-me');
     renderWithProviders(<HeaderLinks />);
 
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Đăng xuất'));
 
     // Session keys are gone synchronously (no 2s token-valid window);
     // unrelated localStorage keys are preserved (no localStorage.clear()).
@@ -64,12 +66,12 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
   it('prefers the authorized routes prop when the layout supplies it', () => {
     seedStoredUser('ADMIN');
     const authorized = [
-      { name: 'Admin Main Dashboard', layout: '/admin', path: '/dashboard' },
+      { name: 'Bảng điều khiển', layout: '/admin', path: '/dashboard' },
     ];
     renderWithProviders(<HeaderLinks routes={authorized} />);
 
-    expect(screen.getByTestId('mobile-routes').textContent).toBe(
-      'Admin Main Dashboard',
+    expect(screen.getByTestId('mobile-routes').textContent).toContain(
+      'Bảng điều khiển:/admin/dashboard',
     );
   });
 });

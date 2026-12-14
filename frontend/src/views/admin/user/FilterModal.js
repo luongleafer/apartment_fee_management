@@ -3,35 +3,35 @@ import FilterModal from 'components/modals/FilterModal';
 const fields = [
   {
     name: 'keyword',
-    label: 'Keyword',
+    label: 'Từ khóa',
     column: 0,
-    placeholder: 'Search username or full name',
+    placeholder: 'Tìm kiếm tên đăng nhập hoặc họ và tên',
   },
   {
     name: 'role',
-    label: 'Role',
+    label: 'Vai trò',
     column: 1,
-    placeholder: 'Select role',
+    placeholder: 'Chọn vai trò',
     options: [
-      { value: 'None', label: 'None' },
-      { value: 'ADMIN', label: 'ADMIN' },
-      { value: 'ACCOUNTANT', label: 'ACCOUNTANT' },
-      { value: 'STAFF', label: 'STAFF' },
+      { value: 'None', label: 'Không chọn' },
+      { value: 'ADMIN', label: 'Quản trị viên' },
+      { value: 'ACCOUNTANT', label: 'Kế toán' },
+      { value: 'STAFF', label: 'Nhân viên' },
     ],
   },
   {
     name: 'status',
-    label: 'Status',
+    label: 'Trạng thái',
     column: 1,
-    placeholder: 'Select status',
+    placeholder: 'Chọn trạng thái',
     options: [
-      { value: 'None', label: 'None' },
-      { value: 'ACTIVE', label: 'ACTIVE' },
-      { value: 'LOCKED', label: 'LOCKED' },
+      { value: 'None', label: 'Không chọn' },
+      { value: 'ACTIVE', label: 'Đang hoạt động' },
+      { value: 'LOCKED', label: 'Đã khóa' },
     ],
   },
 ];
 
 export default function UserFilterModal(props) {
-  return <FilterModal {...props} title="Filter Accounts" fields={fields} />;
+  return <FilterModal {...props} title="Lọc tài khoản" fields={fields} />;
 }

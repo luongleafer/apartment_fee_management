@@ -1,51 +1,68 @@
 # src/views/admin/apartment/ — apartment management
 
 Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
-`services/adminApi.js` (`apartmentsApi`), `hooks/admin/useAdminApartments.js`.
+`services/residenceApi.js` (apartments + apartment owners),
+`hooks/admin/useAdminApartments.js`.
 
-> **Legacy baseline:** This folder still targets the legacy apartment
-> endpoints and editable status/kiosk fields until M2-01..M2-05 migrate it to
-> [residence.md](../../../../../docs/knowledge-base/modules/residence.md)
-> (`STANDARD`/`PENTHOUSE`, derived `VACANT`/`OCCUPIED`, server pagination,
-> `/apartments/export`). The target contract also covers apartment ownership
-> per ADR 0008 (`GET/POST /apartments/{id}/owners`, `PUT /apartment-owners/{id}`,
-> all 🟡 planned) — ledger rows M2-16/M2-17 in
-> [PROGRESS.md](../../../../PROGRESS.md); the backend endpoints do not exist yet.
+> Apartments and apartment owners (M2-01..M2-04, M2-14..M2-17) against the
+> [residence.md Contract section :332-431](../../../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu)
+> + ADR 0008. The backend apartment/owner endpoints are 🟢 implemented per
+> residence.md API table :301-306, :309-311, mock-verified and live-smoked
+> 2026-12-14 (recorded H2 smoke; see PROGRESS M2-01..M2-04/M2-16/M2-17
+> evidence). Excel export (M2-05, 🟢 per residence.md — mock-verified):
+> "Export Excel" in the `ServerTable` header (`ApartmentTable.handleExport`,
+> gated by `RESIDENCE_EXPORT` via `canExport` from `index.jsx`) — mechanism
+> in [hooks/AGENTS.md](../../../hooks/AGENTS.md) (`useBlobExport`).
+> `/admin/users` is account administration (`user/`), `/admin/residence`
+> is households/residents — this screen is the distinct `/admin/apartment`
+> prefix.
 
 ## Files
 
-- `index.jsx` — page. Holds `filters`, calls `useApartmentsQuery`, renders
-  `ApartmentTable` with columns from `ColumnsData`.
-- `ApartmentTable.js` — main screen:
-  - client-side search (300 ms debounce), TanStack sorting, 5 rows/page;
-  - checkbox selection, Select All / Deselect All;
-  - batch "Set Status" (`OCCUPIED`, `VACANT`, `RENT`) via `ConfirmModal`;
-  - create/edit/view through `ApartmentModal`;
-  - "view residents" opens `components/profile/UserListModal` after
-    `apartmentsApi.viewResidents(id)`;
-  - filters via the local `FilterModal`;
-  - mutations from `useApartmentMutations`.
-- `ApartmentModal.js` — create/edit/view form. `apartmentNumber` is read-only in
-  edit mode. Fields: apartment number, room number, type
-  (`PENHOUSE`/`STANDARD`/`KIOT`), floor, area, status
-  (`OCCUPIED`/`RENT`/`VACANT`). View mode is read-only.
-- `FilterModal.js` — config for the shared `FilterModal`: apartment number,
-  room number, floors, min/max area, status, type. `pipeFields` are floors,
-  status, type.
-- `ColumnsData.js` — re-exports all shared column configs from
-  `variables/columnsData` (`columnsAppartmentDataColumns` is the one used here).
-- `AppartmentIconButton.js` — action column: view residents + edit.
+- `index.jsx` — page. Holds server params `{keyword,type,status,floor,page,size,sort}`,
+  calls `useApartmentsQuery`, renders `ApartmentTable`; current user from
+  `useMeQuery` (fallback stored user) for `RESIDENCE_WRITE` gating.
+- `ApartmentTable.js` — server-page table on the shared
+  `components/tables/ServerTable` (no client slicing/search/sort, no
+  checkbox selection, no batch status, no local row copy). Columns:
+  code/floor/areaM2/type/status (`formatEnumLabel`; areaM2 as-is). Row
+  actions: View, Owners, Edit, Delete (ConfirmModal, writes only; server
+  409/message surfaces, table kept). Detail is fetched directly via
+  `residenceApi.getApartment`.
+- `ApartmentModal.js` — create/edit/view form with target fields
+  `{code,floor,areaM2,type}` (`STANDARD`|`PENTHOUSE` only; no `PENHOUSE`/
+  `KIOT`/manual status). Floor is always a numeric `FormInput` here
+  (`FilterModal` keeps its floors select). Create adds a repeatable owners
+  editor (exactly one primary, add/remove rows, nested `owners[i].field`
+  errors mapped per row); edit never shows/sends owners. No status field in
+  create/edit (derived, rule 2); view shows the server status read-only.
+  Client validation: code pattern/floor/areaM2 (max 2 decimals)/type
+  required, floor positive int, areaM2 > 0; errors via `parseApiError`
+  field mapping, form kept on error.
+- `ApartmentOwnerModal.js` — owners list for the apartment
+  (`useApartmentOwnersQuery`, bare array in server order, no pager;
+  "Current owners only" toggle maps to `?current=true`), create form
+  (fullName*, phone, idNumber, isPrimary checkbox "Primary representative
+  (fee notices)", fromDate*), and edit form (incl. closing toDate for a
+  transfer, ADR 0008; toDate field only in edit). No delete, no residentId.
+  Ended owners (toDate set) have a disabled Edit button. Server errors
+  (incl. generic `409 CONFLICT` surfacing on the UNIQUE/flush path, keeping
+  the form; no `version` is sent — see PROGRESS M2-17) surface keeping the form; a new primary
+  demotes the previous server-side. Writes gated by `RESIDENCE_WRITE`;
+  ACCOUNTANT sees the list read-only.
+- `FilterModal.js` — thin config over the shared `FilterModal`: type select,
+  status select (`VACANT`|`OCCUPIED`), floor select from the floors query
+  when available (input fallback), feeding server params with page reset
+  to 0. Keyword search lives in the table search box.
+- `ColumnsData.js` — target column configs (`code`, `floor`, `areaM2`,
+  `type`, `status`) + type/status value lists. (Owner columns are hardcoded
+  in `ApartmentOwnerModal.js`, not here.)
 
-## Gotchas
+## Protections
 
-- The filter placeholder (`FilterModal.js`) spells `PENTHOUSE` while the modal
-  (`ApartmentModal.js`) uses the legacy `PENHOUSE` — keep this mismatch in mind
-  until M2-03 aligns both to `PENTHOUSE`.
-- The `Appartment` spelling (double p) is existing public naming; renaming it
-  touches imports and is best done as a deliberate refactor.
-- `PENHOUSE` is the legacy spelling used by the current form/template; M2-03
-  replaces it with `PENTHOUSE` and removes `KIOT` and manual status per
-  [residence.md](../../../../../docs/knowledge-base/modules/residence.md#api-nháp) /
-  [03-erd.md](../../../../../docs/knowledge-base/03-erd.md).
-- The table keeps a local copy of rows for instant UI updates; the query
-  invalidation from mutations remains the source of truth.
+Writes are gated by `can(role, ACTIONS.RESIDENCE_WRITE)` (ADMIN/STAFF per
+residence.md); ACCOUNTANT sees reads only (including the owners list).
+Residents/households are managed in `views/admin/residence` — this folder
+no longer renders residents (M2-14). Errors never clear the form: field
+errors render per field, other server messages (incl. 409) render as the
+summary.

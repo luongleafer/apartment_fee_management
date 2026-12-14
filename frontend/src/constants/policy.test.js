@@ -27,6 +27,7 @@ const PERMISSION_MATRIX = {
   'period:manage': ['ADMIN', 'ACCOUNTANT'],
   'billing:read': ['ADMIN', 'ACCOUNTANT', 'STAFF'],
   'billing:publish': ['ADMIN', 'ACCOUNTANT'],
+  'billing:print': ['ADMIN', 'ACCOUNTANT'],
   'payment:record': ['ADMIN', 'ACCOUNTANT'],
   'payment:cancel': ['ADMIN'],
   'report:view': ['ADMIN', 'ACCOUNTANT', 'STAFF'],
@@ -65,6 +66,15 @@ describe('action policy', () => {
     expect(can(ROLES.ADMIN, ACTIONS.FEE_WRITE)).toBe(true);
     expect(can(ROLES.ACCOUNTANT, ACTIONS.FEE_WRITE)).toBe(true);
     expect(can(ROLES.STAFF, ACTIONS.FEE_WRITE)).toBe(false);
+    expect(can(ROLES.ADMIN, ACTIONS.PERIOD_MANAGE)).toBe(true);
+    expect(can(ROLES.ACCOUNTANT, ACTIONS.PERIOD_MANAGE)).toBe(true);
+    expect(can(ROLES.STAFF, ACTIONS.PERIOD_MANAGE)).toBe(false);
+    for (const role of ROLE_VALUES) {
+      expect(can(role, ACTIONS.FEE_READ)).toBe(true);
+      expect(can(role, ACTIONS.BILLING_READ)).toBe(true);
+      expect(canAccessRoute(role, '/admin/fee')).toBe(true);
+      expect(canAccessRoute(role, '/admin/bill')).toBe(true);
+    }
   });
 
   it('keeps payment cancellation ADMIN-only and recording ADMIN/ACCOUNTANT', () => {
@@ -74,6 +84,9 @@ describe('action policy', () => {
 
     expect(can(ROLES.ACCOUNTANT, ACTIONS.PAYMENT_RECORD)).toBe(true);
     expect(can(ROLES.STAFF, ACTIONS.PAYMENT_RECORD)).toBe(false);
+    expect(can(ROLES.ADMIN, ACTIONS.BILLING_PRINT)).toBe(true);
+    expect(can(ROLES.ACCOUNTANT, ACTIONS.BILLING_PRINT)).toBe(true);
+    expect(can(ROLES.STAFF, ACTIONS.BILLING_PRINT)).toBe(false);
   });
 
   it('supports multiple actions and unknown actions deny by default', () => {
@@ -107,19 +120,19 @@ describe('route policy', () => {
     expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/apartment')).toBe(true);
   });
 
-  it('keeps account administration (/admin/resident) ADMIN-only', () => {
-    expect(getRouteAction('/admin/resident')).toBe(ACTIONS.ACCOUNT_MANAGE);
-    expect(canAccessRoute(ROLES.ADMIN, '/admin/resident')).toBe(true);
-    expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/resident')).toBe(false);
-    expect(canAccessRoute(ROLES.STAFF, '/admin/resident')).toBe(false);
+  it('keeps account administration (/admin/users) ADMIN-only', () => {
+    expect(getRouteAction('/admin/users')).toBe(ACTIONS.ACCOUNT_MANAGE);
+    expect(canAccessRoute(ROLES.ADMIN, '/admin/users')).toBe(true);
+    expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/users')).toBe(false);
+    expect(canAccessRoute(ROLES.STAFF, '/admin/users')).toBe(false);
 
     const routes = [
-      { path: '/admin/resident' },
+      { path: '/admin/users' },
       { path: '/admin/dashboard' },
     ];
     expect(
       filterAuthorizedRoutes(ROLES.ADMIN, routes).map((route) => route.path),
-    ).toEqual(['/admin/resident', '/admin/dashboard']);
+    ).toEqual(['/admin/users', '/admin/dashboard']);
     expect(
       filterAuthorizedRoutes(ROLES.ACCOUNTANT, routes).map((route) => route.path),
     ).toEqual(['/admin/dashboard']);
@@ -134,10 +147,10 @@ describe('route policy', () => {
         (route) => `${route.layout}${route.path}`,
       );
 
-    expect(pathsFor(ROLES.ADMIN)).toContain('/admin/resident');
+    expect(pathsFor(ROLES.ADMIN)).toContain('/admin/users');
     expect(pathsFor(ROLES.ADMIN)).toContain('/admin/dashboard');
-    expect(pathsFor(ROLES.ACCOUNTANT)).not.toContain('/admin/resident');
-    expect(pathsFor(ROLES.STAFF)).not.toContain('/admin/resident');
+    expect(pathsFor(ROLES.ACCOUNTANT)).not.toContain('/admin/users');
+    expect(pathsFor(ROLES.STAFF)).not.toContain('/admin/users');
     // All-role routes stay available to every role.
     for (const role of [ROLES.ACCOUNTANT, ROLES.STAFF]) {
       expect(pathsFor(role)).toEqual(
@@ -146,6 +159,7 @@ describe('route policy', () => {
           '/admin/profile',
           '/admin/apartment',
           '/admin/bill',
+          '/admin/fee',
         ]),
       );
     }
@@ -157,12 +171,12 @@ describe('route policy', () => {
       filterAuthorizedRoutes(ROLES.STAFF, withoutAction).map(
         (route) => `${route.layout}${route.path}`,
       ),
-    ).not.toContain('/admin/resident');
+    ).not.toContain('/admin/users');
     expect(
       filterAuthorizedRoutes(ROLES.ADMIN, withoutAction).map(
         (route) => `${route.layout}${route.path}`,
       ),
-    ).toContain('/admin/resident');
+    ).toContain('/admin/users');
   });
 
   it('leaves unmapped routes untouched during migration', () => {
@@ -173,6 +187,7 @@ describe('route policy', () => {
   it('exposes the action behind each mapped route', () => {
     expect(getRouteAction('/admin/dashboard')).toBe(ACTIONS.REPORT_VIEW);
     expect(getRouteAction('/admin/bill')).toBe(ACTIONS.BILLING_READ);
+    expect(getRouteAction('/admin/fee')).toBe(ACTIONS.FEE_READ);
 
     const actions = Object.values(ACTIONS);
     const routeActions = Object.values(ROUTE_POLICIES);

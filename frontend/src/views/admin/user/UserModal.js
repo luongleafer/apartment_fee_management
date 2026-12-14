@@ -63,7 +63,7 @@ function TemporaryPasswordReveal({ temporaryPassword, missingNotice, onDone }) {
         <Text fontSize="sm">{missingNotice}</Text>
         <Flex gap="8px" flexWrap="wrap">
           <ActionButton type="button" onClick={onDone}>
-            Done
+            Xong
           </ActionButton>
         </Flex>
       </Flex>
@@ -72,8 +72,7 @@ function TemporaryPasswordReveal({ temporaryPassword, missingNotice, onDone }) {
   return (
     <Flex direction="column" gap="12px">
       <Text fontSize="sm">
-        Save this temporary password now — it is shown only once and cannot be
-        viewed again. If lost, reset the password again.
+        Hãy lưu mật khẩu tạm thời này ngay — mật khẩu chỉ hiển thị một lần và không thể xem lại. Nếu bị mất, hãy đặt lại mật khẩu.
       </Text>
       <Box
         borderWidth="1px"
@@ -88,10 +87,10 @@ function TemporaryPasswordReveal({ temporaryPassword, missingNotice, onDone }) {
       </Box>
       <Flex gap="8px" flexWrap="wrap">
         <ActionButton type="button" variant="whiteBrand" onClick={handleCopy}>
-          {copied || hasCopied ? 'Copied' : 'Copy'}
+          {copied || hasCopied ? 'Đã sao chép' : 'Sao chép'}
         </ActionButton>
         <ActionButton type="button" onClick={onDone}>
-          Done
+          Xong
         </ActionButton>
       </Flex>
     </Flex>
@@ -162,16 +161,16 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
   const validate = () => {
     const errors = {};
     if (mode === 'create') {
-      if (!formData.username.trim()) errors.username = 'Username is required.';
+      if (!formData.username.trim()) errors.username = 'Tên đăng nhập là bắt buộc.';
       if (!generateRandom) {
         const pwError = validateNewPassword(formData.temporaryPassword);
         if (pwError) errors.temporaryPassword = pwError;
       }
     }
-    if (!formData.fullName.trim()) errors.fullName = 'Full name is required.';
+    if (!formData.fullName.trim()) errors.fullName = 'Họ và tên là bắt buộc.';
     // Email is optional (nullable); only validate format when non-empty.
     if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      errors.email = 'Email format is invalid.';
+      errors.email = 'Định dạng email không hợp lệ.';
     }
     return errors;
   };
@@ -218,7 +217,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
   };
 
   const title =
-    mode === 'create' ? 'Create Account' : mode === 'edit' ? 'Edit Account' : 'Account Details';
+    mode === 'create' ? 'Tạo tài khoản' : mode === 'edit' ? 'Sửa tài khoản' : 'Chi tiết tài khoản';
   const readOnly = mode === 'view';
 
   const handleRevealDone = () => {
@@ -232,7 +231,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
       <BaseModal isOpen={isOpen} onClose={onClose} title={title} size="md">
         <TemporaryPasswordReveal
           temporaryPassword={revealedPassword}
-          missingNotice="The account was created, but the server did not return a temporary password. Reset the password for this account to get a new one."
+          missingNotice="Tài khoản đã được tạo, nhưng máy chủ không trả về mật khẩu tạm thời. Hãy đặt lại mật khẩu cho tài khoản này để nhận mật khẩu mới."
           onDone={handleRevealDone}
         />
       </BaseModal>
@@ -250,11 +249,11 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
         <>
           {!readOnly && (
             <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-              Save
+              Lưu
             </ActionButton>
           )}
           <ActionButton variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -264,7 +263,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
         {mode === 'create' && (
           <>
             <FormInput
-              label="Username"
+              label="Tên đăng nhập"
               labelColor={textColor}
               showRequired
               name="username"
@@ -287,10 +286,10 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
               }}
               mb="12px"
             >
-              Generate random password
+              Tạo mật khẩu ngẫu nhiên
             </Checkbox>
             <FormInput
-              label="Temporary Password"
+              label="Mật khẩu tạm thời"
               labelColor={textColor}
               showRequired={!generateRandom}
               type="password"
@@ -304,7 +303,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
         )}
         {(mode === 'edit' || mode === 'view') && (
           <FormInput
-            label="Username"
+            label="Tên đăng nhập"
             labelColor={textColor}
             name="username"
             value={formData.username}
@@ -312,7 +311,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
           />
         )}
         <FormInput
-          label="Full Name"
+          label="Họ và tên"
           labelColor={textColor}
           showRequired={!readOnly}
           name="fullName"
@@ -332,7 +331,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
           errorText={fieldErrors.email}
         />
         <FormInput
-          label="Phone"
+          label="Số điện thoại"
           labelColor={textColor}
           type="tel"
           name="phone"
@@ -343,7 +342,7 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
         />
         {mode === 'create' && (
           <FormSelect
-            label="Role"
+            label="Vai trò"
             labelColor={textColor}
             showRequired
             name="role"
@@ -353,20 +352,20 @@ const UserModal = ({ isOpen, onClose, mode, userData, onSubmit }) => {
           >
             {ROLE_VALUES.map((role) => (
               <option key={role} value={role}>
-                {role}
+                {formatEnumLabel(role)}
               </option>
             ))}
           </FormSelect>
         )}
         {readOnly && (
           <Box>
-            <Text fontSize="sm">Role: {formatEnumLabel(userData?.role)}</Text>
-            <Text fontSize="sm">Status: {formatEnumLabel(userData?.status)}</Text>
+            <Text fontSize="sm">Vai trò: {formatEnumLabel(userData?.role)}</Text>
+            <Text fontSize="sm">Trạng thái: {formatEnumLabel(userData?.status)}</Text>
             <Text fontSize="sm">
-              Last Login: {userData?.lastLoginAt ? formatDateTime(userData.lastLoginAt) : ''}
+              Đăng nhập cuối: {userData?.lastLoginAt ? formatDateTime(userData.lastLoginAt) : ''}
             </Text>
             <Text fontSize="sm">
-              Created At: {userData?.createdAt ? formatDateTime(userData.createdAt) : ''}
+              Ngày tạo: {userData?.createdAt ? formatDateTime(userData.createdAt) : ''}
             </Text>
           </Box>
         )}
@@ -409,23 +408,23 @@ export function ChangeRoleModal({ isOpen, onClose, userData, onSubmit }) {
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Change Role"
+      title="Đổi vai trò"
       size="md"
       formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
           <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-            Save
+            Lưu
           </ActionButton>
           <ActionButton variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
     >
       {summary && <FormErrors errors={summary} />}
       <FormSelect
-        label="Role"
+        label="Vai trò"
         labelColor={textColor}
         showRequired
         name="role"
@@ -435,7 +434,7 @@ export function ChangeRoleModal({ isOpen, onClose, userData, onSubmit }) {
       >
         {ROLE_VALUES.map((value) => (
           <option key={value} value={value}>
-            {value}
+            {formatEnumLabel(value)}
           </option>
         ))}
       </FormSelect>
@@ -514,10 +513,10 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
 
   if (revealedPassword || showMissingNotice) {
     return (
-      <BaseModal isOpen={isOpen} onClose={onClose} title="Reset Password" size="md">
+      <BaseModal isOpen={isOpen} onClose={onClose} title="Đặt lại mật khẩu" size="md">
         <TemporaryPasswordReveal
           temporaryPassword={revealedPassword}
-          missingNotice="The password was reset, but the server did not return a temporary password. Reset the password again to get a new one."
+          missingNotice="Mật khẩu đã được đặt lại, nhưng máy chủ không trả về mật khẩu tạm thời. Hãy đặt lại mật khẩu để nhận mật khẩu mới."
           onDone={handleRevealDone}
         />
       </BaseModal>
@@ -528,25 +527,22 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Reset Password"
+      title="Đặt lại mật khẩu"
       size="md"
       formProps={{ onSubmit: handleSubmit }}
       footer={
         <>
           <ActionButton type="submit" isLoading={isSubmitting} isDisabled={isSubmitting}>
-            Reset password
+            Đặt lại mật khẩu
           </ActionButton>
           <ActionButton variant="whiteBrand" onClick={onClose} ml={3}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
     >
       <Text fontSize="sm" mb="12px">
-        By default the server generates a one-time temporary password for
-        this account, or you can enter a password yourself. The account must
-        change it at next login (mustChangePassword), and existing sessions
-        and tokens are revoked.
+        Mặc định máy chủ sẽ tạo mật khẩu tạm thời dùng một lần cho tài khoản này, hoặc bạn có thể tự nhập mật khẩu. Tài khoản phải đổi mật khẩu ở lần đăng nhập tiếp theo (mustChangePassword), đồng thời các phiên đăng nhập và token hiện có sẽ bị thu hồi.
       </Text>
       {summary && <FormErrors errors={summary} />}
       <Checkbox
@@ -564,10 +560,10 @@ export function ResetPasswordModal({ isOpen, onClose, userData, onSubmit }) {
         }}
         mb="12px"
       >
-        Generate random password
+        Tạo mật khẩu ngẫu nhiên
       </Checkbox>
       <FormInput
-        label="Temporary Password"
+        label="Mật khẩu tạm thời"
         labelColor={textColor}
         showRequired={!generateRandom}
         type="password"

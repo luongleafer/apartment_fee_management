@@ -14,8 +14,7 @@ Shared shell.
   as provided (`footer !== undefined`) and renders an empty `ModalFooter`; omit the
   prop to render no footer. If `formProps` is
   provided, body + footer are wrapped in `<form {...formProps}>`.
-- Used by the form/detail modals; `PaginatedTableModal` builds its own Chakra
-  `Modal` instead.
+- Used by the form/detail modals.
 
 ## `ConfirmModal.js`
 
@@ -25,12 +24,12 @@ Generic confirmation dialog built on `BaseModal`.
   `children` (custom body such as a status `Select`), `confirmLabel`,
   `cancelLabel`, `onConfirm`, `isConfirming`, `confirmProps`, `cancelProps`,
   `size` (default `md`).
-- Used for batch status updates (apartment/bill), account lock/unlock, and
-  payment verification.
+- Used for account lock/unlock, apartment delete, fee deactivation,
+  period publish/close, and household move-out (among others).
 
 ## `FilterModal.js`
 
-Config-driven filter form shared by the user/apartment/bill screens.
+Config-driven filter form shared by the user/apartment/residence screens.
 
 - Field config: `{ name, label, column: 0|1, type?, placeholder?, options?,
   defaultValue? }`. With `options` it renders `FormSelect`, otherwise
@@ -40,19 +39,14 @@ Config-driven filter form shared by the user/apartment/bill screens.
 - `valueMap` — optional per-field transform before sending.
 - `initialValues` — optional currently-applied params used to seed the fields
   (reseeded each time the modal opens) so search/filter state stays in sync.
-- `filterLogicColumn`/`errorColumn` place the AND/OR control and error block.
-- On submit it drops empty/`None` values, shows a 300 ms fake progress state,
+- `filterLogicColumn` places the AND/OR control; `errorColumn` is accepted for
+  caller compatibility but ignored (there is no dead error state).
+- On submit it drops empty/`None` values, shows a 300 ms fake progress state
+  (timer cleared on unmount/re-submit),
   then calls `onFilterSuccess(filterParams)` and closes. **It does not call the
   API**; the parent page/query does. The `endpoint`/`noResults*`/`logLabel`
-  props passed by callers are currently ignored.
-
-## `PaginatedTableModal.js`
-
-Read-only paginated table modal used by profile list modals.
-
-- Column config: `{ key, label, sortable?, sortValue?, render? }`.
-- Client-side sort, 5 rows per page by default, Previous/Next/page buttons,
-  `emptyText` fallback. No data fetching.
+  props passed by callers are currently ignored. `filterLogic` (AND/OR) is
+  included in `filterParams` — it is not unused.
 
 ## Rules
 

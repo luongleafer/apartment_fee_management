@@ -35,19 +35,19 @@ function seedSession(user = mustChangeUser) {
 }
 
 async function fillForm({ current = 'oldpass1', next = 'newpass123', confirm } = {}) {
-  fireEvent.change(await screen.findByLabelText(/Current password/), {
+  fireEvent.change(await screen.findByLabelText(/Mật khẩu hiện tại/), {
     target: { value: current },
   });
-  fireEvent.change(screen.getByLabelText(/^New Password/), {
+  fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), {
     target: { value: next },
   });
-  fireEvent.change(screen.getByLabelText(/Confirm new password/), {
+  fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
     target: { value: confirm ?? next },
   });
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole('button', { name: 'Change Password' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
 }
 
 describe('ChangePassword screen', () => {
@@ -78,13 +78,26 @@ describe('ChangePassword screen', () => {
       .mockResolvedValue(mustChangeUser);
     renderScreen();
 
-    expect(await screen.findByText(/could not load your account/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Current password/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/không thể tải tài khoản/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Mật khẩu hiện tại/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Try again/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
-    expect(await screen.findByLabelText(/Current password/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Mật khẩu hiện tại/)).toBeInTheDocument();
     expect(getMe).toHaveBeenCalledTimes(2);
+  });
+
+  it('submits via form submission (Enter key path) and button is type=submit', async () => {
+    seedSession();
+    changePassword.mockResolvedValue(undefined);
+    renderScreen();
+    await fillForm();
+
+    expect(screen.getByRole('button', { name: 'Đổi mật khẩu' })).toHaveAttribute('type', 'submit');
+    fireEvent.submit(screen.getByLabelText(/Mật khẩu hiện tại/).closest('form'));
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(changePassword).toHaveBeenCalledTimes(1);
   });
 
   it('patches the me cache flag to false after success even if refetched /me still reports true', async () => {
@@ -116,9 +129,9 @@ describe('ChangePassword screen', () => {
   });
 
   it.each([
-    ['short new password', { next: 'ab1' }, /at least 8 characters/i],
-    ['new password without digit', { next: 'abcdefgh' }, /letter and one digit/i],
-    ['confirm mismatch', { confirm: 'different1' }, /do not match/i],
+    ['short new password', { next: 'ab1' }, /ít nhất 8 ký tự/i],
+    ['new password without digit', { next: 'abcdefgh' }, /một chữ cái và một chữ số/i],
+    ['confirm mismatch', { confirm: 'different1' }, /không khớp/i],
   ])('blocks submit without an API call for %s', async (_label, overrides, pattern) => {
     seedSession();
     renderScreen();
@@ -138,18 +151,18 @@ describe('ChangePassword screen', () => {
 
     submit();
 
-    expect(await screen.findByText(/72 bytes/i)).toBeInTheDocument();
+    expect(await screen.findByText(/72 byte/i)).toBeInTheDocument();
     expect(changePassword).not.toHaveBeenCalled();
   });
 
   it('shows required errors and does not call the API when fields are empty', async () => {
     seedSession();
     renderScreen();
-    await screen.findByLabelText(/Current password/);
+    await screen.findByLabelText(/Mật khẩu hiện tại/);
 
     submit();
 
-    expect((await screen.findAllByText(/is required/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/là bắt buộc/i)).length).toBeGreaterThan(0);
     expect(changePassword).not.toHaveBeenCalled();
   });
 
@@ -245,7 +258,7 @@ describe('ChangePassword screen', () => {
     // retain input, and do not patch the stored flag / navigate.
     expect(await screen.findByText('boom')).toBeInTheDocument();
     expect(screen.queryByText(DASHBOARD)).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Current password/)).toHaveValue('oldpass1');
+    expect(screen.getByLabelText(/Mật khẩu hiện tại/)).toHaveValue('oldpass1');
     expect(JSON.parse(localStorage.getItem('user')).mustChangePassword).toBe(
       true,
     );
@@ -290,8 +303,8 @@ describe('ChangePassword screen', () => {
       submit();
 
       expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.getByLabelText(/Current password/)).toHaveValue('oldpass1');
-      expect(screen.getByLabelText(/^New Password/)).toHaveValue('newpass123');
+      expect(screen.getByLabelText(/Mật khẩu hiện tại/)).toHaveValue('oldpass1');
+      expect(screen.getByLabelText(/^Mật khẩu mới/)).toHaveValue('newpass123');
       expect(screen.queryByText(DASHBOARD)).not.toBeInTheDocument();
     },
   );

@@ -1,9 +1,10 @@
 import { Button, Flex } from '@chakra-ui/react';
-import { canChangeRole, canToggleLock } from './guards';
+import { canChangeRole, canResetPassword, canToggleLock } from './guards';
 
 /**
  * Per-row account actions. No delete: locking replaces deletion (M1-18).
- * Lock/demote are disabled for the current user and the sole active ADMIN.
+ * Lock/demote/reset-password are disabled for the current user; lock/demote
+ * additionally for the sole active ADMIN.
  */
 export default function UserRowActions({
   account,
@@ -19,16 +20,17 @@ export default function UserRowActions({
   const isLocked = account.status === 'LOCKED';
   const lockDisabled = !canManage || !canToggleLock(account, currentUser, rows);
   const roleDisabled = !canManage || !canChangeRole(account, currentUser, rows);
+  const resetDisabled = !canManage || !canResetPassword(account, currentUser);
 
   return (
     <Flex gap="4px" flexWrap="wrap">
       <Button size="xs" variant="ghost" onClick={() => onView?.(account)}>
-        View
+        Xem
       </Button>
       {canManage && (
         <>
           <Button size="xs" variant="ghost" onClick={() => onEdit?.(account)}>
-            Edit
+            Sửa
           </Button>
           <Button
             size="xs"
@@ -36,7 +38,7 @@ export default function UserRowActions({
             isDisabled={roleDisabled}
             onClick={() => onChangeRole?.(account)}
           >
-            Change role
+            Đổi vai trò
           </Button>
           <Button
             size="xs"
@@ -44,14 +46,15 @@ export default function UserRowActions({
             isDisabled={lockDisabled}
             onClick={() => onToggleStatus?.(account)}
           >
-            {isLocked ? 'Unlock' : 'Lock'}
+            {isLocked ? 'Mở khóa' : 'Khóa'}
           </Button>
           <Button
             size="xs"
             variant="ghost"
+            isDisabled={resetDisabled}
             onClick={() => onResetPassword?.(account)}
           >
-            Reset password
+            Đặt lại mật khẩu
           </Button>
         </>
       )}

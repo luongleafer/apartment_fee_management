@@ -1,9 +1,48 @@
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro&display=swap');
 
 body {
-  font-family: "'Be Vietnam Pro', sans-serif"
+  font-family: 'Be Vietnam Pro', sans-serif;
 }
 
 option {
   color: black;
+}
+
+/* Print: show only the receipt / period-notice views (window.print() UX in
+   ReceiptPrintView / PeriodNoticePrintView is unchanged). The notice view
+   lives inside a Chakra BaseModal (role=dialog / .chakra-modal__content-
+   container ancestors), so those ancestors must NOT be display:none or the
+   notice prints blank; the visibility rules below hide everything else.
+   .chakra-modal__overlay is the backdrop sibling (not an ancestor of the
+   content), so hiding it is safe. */
+@media print {
+  aside,
+  nav,
+  header,
+  .chakra-modal__overlay {
+    display: none !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .receipt-print-view,
+  .receipt-print-view *,
+  .period-notice-print-view,
+  .period-notice-print-view * {
+    visibility: visible;
+  }
+
+  .receipt-print-view,
+  .period-notice-print-view {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  button {
+    display: none !important;
+  }
 }

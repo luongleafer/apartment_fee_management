@@ -1,13 +1,12 @@
 // Chakra imports
 import { Portal, Box, useDisclosure } from '@chakra-ui/react';
-import Footer from 'components/footer/Footer.js';
 // Layout components
 import Navbar from 'components/navbar/Navbar.js';
 import Sidebar from 'components/sidebar/Sidebar.js';
 import { SidebarContext } from 'contexts/SidebarContext';
 import React, { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import {adminRoutes} from 'routes.js';
+import { adminRoutes } from 'routes.js';
 import { filterAuthorizedRoutes } from 'constants/policy';
 import { useMeQuery } from 'hooks/useMe';
 import { getStoredUser } from 'services/session';
@@ -17,9 +16,17 @@ export default function Dashboard(props) {
   // states and functions
   const [fixed] = useState(false);
   const [toggleSidebar, setToggleSidebar] = useState(false);
+  // Segment-exact match: pathname equals layout+path or continues with
+  // '/', so '/admin/residence' never matches the '/admin/users' route (or
+  // any other route that is only a string prefix of the current path).
+  const isRouteActive = (route) => {
+    const fullPath = `${route.layout}${route.path}`;
+    const { pathname } = window.location;
+    return pathname === fullPath || pathname.startsWith(`${fullPath}/`);
+  };
   // functions for changing the states from components
   const getActiveRoute = (routes) => {
-    let activeRoute = 'Dashboard';
+    let activeRoute = 'Bảng điều khiển';
     for (let i = 0; i < routes.length; i++) {
       if (routes[i].collapse) {
         let collapseActiveRoute = getActiveRoute(routes[i].items);
@@ -32,9 +39,7 @@ export default function Dashboard(props) {
           return categoryActiveRoute;
         }
       } else {
-        if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1 && routes[i].layout === '/admin'
-        ) {
+        if (isRouteActive(routes[i]) && routes[i].layout === '/admin') {
           return routes[i].name;
         }
       }
@@ -55,9 +60,7 @@ export default function Dashboard(props) {
           return categoryActiveNavbar;
         }
       } else {
-        if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1
-        ) {
+        if (isRouteActive(routes[i])) {
           return routes[i].secondary;
         }
       }
@@ -78,9 +81,7 @@ export default function Dashboard(props) {
           return categoryActiveNavbar;
         }
       } else {
-        if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1
-        ) {
+        if (isRouteActive(routes[i])) {
           return routes[i].messageNavbar;
         }
       }
@@ -101,7 +102,10 @@ export default function Dashboard(props) {
   // registered <Route> for unauthorized roles (e.g. account admin).
   const { data: me } = useMeQuery();
   const currentUser = me || getStoredUser();
-  const authorizedRoutes = filterAuthorizedRoutes(currentUser?.role, adminRoutes);
+  const authorizedRoutes = filterAuthorizedRoutes(
+    currentUser?.role,
+    adminRoutes,
+  );
   return (
     <Box>
       <Box>
@@ -111,7 +115,7 @@ export default function Dashboard(props) {
             setToggleSidebar,
           }}
         >
-          <Sidebar routes={authorizedRoutes}  {...rest} />
+          <Sidebar routes={authorizedRoutes} {...rest} />
           <Box
             float="right"
             minHeight="100vh"
@@ -131,7 +135,7 @@ export default function Dashboard(props) {
                 <Navbar
                   onOpen={onOpen}
                   routes={authorizedRoutes}
-                  logoText={'BlueMoon Dashboard'}
+                  logoText={'Bảng điều khiển BlueMoon'}
                   brandText={getActiveRoute(adminRoutes)}
                   secondary={getActiveNavbar(adminRoutes)}
                   message={getActiveNavbarText(adminRoutes)}
@@ -154,11 +158,11 @@ export default function Dashboard(props) {
                   path="/"
                   element={<Navigate to="/admin/dashboard" replace />}
                 />
-                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route
+                  path="*"
+                  element={<Navigate to="/admin/dashboard" replace />}
+                />
               </Routes>
-            </Box>
-            <Box>
-              <Footer />
             </Box>
           </Box>
         </SidebarContext.Provider>

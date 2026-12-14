@@ -8,7 +8,30 @@ import {
 import {
   accountLockedError,
   badCredentialsError,
+  cannotPublishError,
+  conflictPaymentError,
+  conflictPeriodFeeError,
+  emptyPeriodError,
+  feeTypeExistsError,
+  householdEndedError,
+  householdMovedOutError,
+  inactiveFeeTypeError,
+  inactiveFeeTypePublishError,
+  invalidCalcMethodError,
+  invalidDueDateError,
+  invalidRelationsError,
+  newHeadRequiredError,
+  overpaymentError,
   passwordChangeRequiredError,
+  paymentCancelledError,
+  periodClosedCancelError,
+  periodClosedError,
+  periodNotOpenError,
+  periodPublishedError,
+  residentInactiveError,
+  unpublishedPeriodError,
+  unmodifiableFieldError,
+  usedFeeTypeError,
   validationError,
   axiosError,
 } from '../test/fixtures/errors';
@@ -64,6 +87,40 @@ describe('parseApiError', () => {
     expect(getApiErrorMessage(axiosError(401, badCredentialsError))).toBe(
       'Sai tên đăng nhập hoặc mật khẩu',
     );
+  });
+
+  it.each([
+    [409, periodPublishedError],
+    [422, cannotPublishError],
+    [409, unpublishedPeriodError],
+    [409, periodClosedError],
+    [409, periodClosedCancelError],
+    [422, emptyPeriodError],
+    [409, periodNotOpenError],
+    [409, conflictPaymentError],
+    [409, paymentCancelledError],
+    [409, conflictPeriodFeeError],
+    [422, invalidCalcMethodError],
+    [422, householdMovedOutError],
+    [422, householdEndedError],
+    [422, residentInactiveError],
+    [422, newHeadRequiredError],
+    [422, invalidRelationsError],
+    [422, overpaymentError],
+    [409, feeTypeExistsError],
+    [422, usedFeeTypeError],
+    [422, unmodifiableFieldError],
+    [422, inactiveFeeTypeError],
+    [422, inactiveFeeTypePublishError],
+    [422, invalidDueDateError],
+  ])('recognizes billing/fee/residence code %s', (status, fixture) => {
+    const error = axiosError(status, fixture);
+    const parsed = parseApiError(error);
+
+    expect(parsed.status).toBe(status);
+    expect(parsed.code).toBe(fixture.code);
+    expect(isApiErrorCode(error, fixture.code)).toBe(true);
+    expect(parsed.message).toBe(fixture.message);
   });
 
   it('accepts a plain string payload from the legacy backend', () => {
@@ -174,7 +231,7 @@ describe('parseApiError', () => {
     expect(parsed.status).toBeNull();
     expect(parsed.isNetworkError).toBe(true);
     expect(parsed.message).toBe(
-      'Cannot reach the server. Please try again later.',
+      'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.',
     );
   });
 
@@ -186,12 +243,12 @@ describe('parseApiError', () => {
     expect(parseApiError(undefined)).toEqual({
       status: null,
       code: null,
-      message: 'An unexpected error occurred.',
+      message: 'Đã xảy ra lỗi không mong muốn.',
       errors: [],
       fieldErrors: {},
       isNetworkError: false,
     });
-    expect(parseApiError({}).message).toBe('An unexpected error occurred.');
+    expect(parseApiError({}).message).toBe('Đã xảy ra lỗi không mong muốn.');
   });
 
   it('ignores a non-string code and a falsy code argument', () => {

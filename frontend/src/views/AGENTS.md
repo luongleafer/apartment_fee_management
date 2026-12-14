@@ -7,10 +7,10 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 
 ## Areas
 
-- `admin/` — board management screens (`apartment`, `bill`, `user`, `utilities`);
+- `admin/` — board management screens (`apartment`, `bill`, `billing`, `fee`, `residence`, `user`);
   see [admin/AGENTS.md](admin/AGENTS.md).
 - `auth/signIn/index.jsx` — public sign-in page inside `layouts/auth/Default`
-  (`auth.png` illustration, `AuthInput`, decorative "Keep me logged in").
+  (`auth.png` illustration, `AuthInput`; no remember-login checkbox — the session is always stored via `services/session.js`).
   - **Current behavior:** posts `{ username, password }` to `/auth/login`, requires
     the `{ token, expiresAt, user }` response shape (non-empty token, parseable
     `expiresAt`, role from `constants/roles.js:isRole`) before storing the session
@@ -40,25 +40,22 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
   are revoked with `401 UNAUTHORIZED`; an empty/malformed body falls back to
   refetching with the existing token), clears the stored flag and lands on
   the dashboard.
-- `common/` — shared across admin/user shells (`HomePage.jsx` static intro
-  mapped to `/admin/dashboard` and `/user/profile`; `Profile.jsx` reads the
-  current user via `hooks/useMe.js:useMeQuery` (`GET /me`) and passes it to
-  `components/profile/*`; `PUT /me` editing lives in `General.js` — `PUT /me`
-  is 🟡 planned in identity.md (backend not yet implemented; FE is
-  contract/mock-verified)). The legacy
-  resident payment screen still calls the old home endpoint until M5-01.
-- `user/` & `user/payment/` **(legacy — scheduled for removal in M5-01/M5-03)** —
-  resident shell (`/user/profile`, `/user/payment`). `ColumnsTable.js` maps
-  statuses and contains an unused `/payments/process` submit handler;
-  `PaymentModal.js` is a close-only placeholder. Do not add new features here.
+- `common/` — shared admin pages (`HomePage.jsx` static intro mapped to
+  `/admin/dashboard`; `Profile.jsx` reads the current user via
+  `hooks/useMe.js:useMeQuery` (`GET /me`) and passes it to
+  `components/profile/*` (`Banner` + `General`); `PUT /me` editing lives in
+  `General.js` — `PUT /me` is 🟢 implemented per
+  [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api)
+  (mock-verified and live-smoked 2026-12-14; see PROGRESS M1-08 evidence)).
+  The legacy resident shell (`views/user/`) was removed.
 
-## Admin list-screen pattern (`views/admin/{apartment,bill,user}`)
+## Admin list-screen pattern (`views/admin/{apartment,user}`)
 
 1. `index.jsx` — owns `filters` state, calls `useXQuery(filters)`, renders table.
 2. `XTable.js` — table state, sorting, 300 ms debounced search, pagination
    (user table: server-paginated since M1-11 with windowed page controls;
-   apartment/bill still client-side, 5 rows/page, until M2-02/M4-03 in
-   [PROGRESS.md](../../PROGRESS.md)),
+   apartment table: server-paginated on the shared `components/tables/ServerTable`
+   since M2-02),
    selection, modals, and `useXMutations()` (`mutateAsync` + local toasts).
 3. `XModal.js` — create/edit/view form driven by `mode` and `userData`.
 4. `FilterModal.js` — thin config wrapper around `components/modals/FilterModal`.
@@ -71,4 +68,5 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 - Destructive/batch actions use `ConfirmModal`.
 - New code must use `utils/formatters` for money and enum display (guardrail 5 in
   [../../AGENTS.md](../../AGENTS.md)); do not add new `Intl.NumberFormat('en-US')`
-  calls. (Current app-code adoption is the utilities screens only.)
+  calls. (Formatters are adopted across the migrated views; `Intl.NumberFormat`
+  itself appears only in `utils/formatters.js` in app code.)

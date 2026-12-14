@@ -15,7 +15,6 @@ const PAGES = {
   'fee.feeTypePage': fee.feeTypePage,
   'fee.periodPage': fee.periodPage,
   'billing.obligationPage': billing.obligationPage,
-  'billing.paymentPage': billing.paymentPage,
 };
 
 const ERROR_FIXTURES = {
@@ -30,7 +29,31 @@ const ERROR_FIXTURES = {
   selfModificationError: errors.selfModificationError,
   lastAdminError: errors.lastAdminError,
   overpaymentError: errors.overpaymentError,
-  periodAlreadyPublishedError: errors.periodAlreadyPublishedError,
+  periodPublishedError: errors.periodPublishedError,
+  cannotPublishError: errors.cannotPublishError,
+  unpublishedPeriodError: errors.unpublishedPeriodError,
+  periodClosedError: errors.periodClosedError,
+  periodClosedCancelError: errors.periodClosedCancelError,
+  emptyPeriodError: errors.emptyPeriodError,
+  periodNotOpenError: errors.periodNotOpenError,
+  conflictPaymentError: errors.conflictPaymentError,
+  paymentCancelledError: errors.paymentCancelledError,
+  conflictPeriodFeeError: errors.conflictPeriodFeeError,
+  invalidCalcMethodError: errors.invalidCalcMethodError,
+  householdMovedOutError: errors.householdMovedOutError,
+  householdEndedError: errors.householdEndedError,
+  residentInactiveError: errors.residentInactiveError,
+  newHeadRequiredError: errors.newHeadRequiredError,
+  invalidRelationsError: errors.invalidRelationsError,
+  feeTypeExistsError: errors.feeTypeExistsError,
+  usedFeeTypeError: errors.usedFeeTypeError,
+  unmodifiableFieldError: errors.unmodifiableFieldError,
+  inactiveFeeTypeError: errors.inactiveFeeTypeError,
+  inactiveFeeTypePublishError: errors.inactiveFeeTypePublishError,
+  invalidDueDateError: errors.invalidDueDateError,
+  invalidPrimaryOwnerError: errors.invalidPrimaryOwnerError,
+  ownerEndedError: errors.ownerEndedError,
+  invalidDateRangeError: errors.invalidDateRangeError,
 };
 
 // Enum-valued fields: fixtures must use values `formatEnumLabel` can render.
@@ -76,6 +99,20 @@ describe('fixture contract', () => {
     expect(identity.meResponse.username).toBe('ketoan01');
   });
 
+  it('keeps the fee fixture on the documented fee.md shape', () => {
+    expect(fee.feeType).not.toHaveProperty('category');
+    expect(fee.feeType).toHaveProperty('isActive');
+    expect(fee.feeType).toHaveProperty('calcMethod');
+    expect(fee.voluntaryFeeType.calcMethod).toBe('VOLUNTARY');
+    expect(fee.period).toHaveProperty('paymentDueDate');
+    expect(fee.period).not.toHaveProperty('dueDate');
+    expect(fee.periodFee.fees[0]).toEqual({
+      feeTypeId: 4,
+      overrideUnitPrice: 7000,
+      action: 'update',
+    });
+  });
+
   it('keeps every fixture page inside the pagination contract', () => {
     Object.entries(PAGES).forEach(([name, page]) => {
       expect({ name, ...normalizePageResponse(page) }).toEqual({
@@ -92,6 +129,36 @@ describe('fixture contract', () => {
         return Number.isInteger(value) ? null : path.join('.');
       }),
     ).toEqual([]);
+  });
+
+  it('uses apartment scope and flat single-payment fixtures', () => {
+    // POST /payments body carries apartmentId, never householdId/items.
+    expect(billing.paymentRequest).not.toHaveProperty('householdId');
+    expect(billing.paymentRequest).not.toHaveProperty('items');
+    expect(billing.paymentRequest.amount).toBe(525000);
+    expect(billing.partialPaymentRequest).not.toHaveProperty('householdId');
+    expect(billing.partialPaymentRequest).not.toHaveProperty('items');
+    expect(billing.voluntaryPaymentRequest).not.toHaveProperty('obligationId');
+    expect(billing.payment).toBeUndefined();
+    // GET /payments list page: elements match GET /payments/{id}.
+    expect(billing.paymentPage.content).toEqual([billing.paymentDetail]);
+    expect(billing.paymentPage).toMatchObject({ page: 0, size: 20, totalElements: 1, totalPages: 1 });
+    // NEW payment-detail shape.
+    expect(billing.paymentDetail.payerName).toBe('Nguyễn Văn A');
+    expect(billing.paymentDetail.cancelReason).toBeNull();
+    expect(billing.paymentDetail).not.toHaveProperty('apartmentId');
+    expect(billing.paymentDetail).not.toHaveProperty('householdId');
+    expect(billing.paymentDetail.paidFor.obligation.amountDue).toBe(525000);
+    expect(billing.paymentDetail.paidFor.obligation).not.toHaveProperty('total');
+    expect(billing.paymentDetail.paidFor.apartment).toEqual({ id: 2, code: 'A-101' });
+    expect(billing.paymentDetail.paidFor.householdId).toBe(12);
+    // NEW obligation detail shape.
+    expect(billing.obligation.apartment).toEqual({ id: 2, code: 'A-101' });
+    expect(billing.obligation.collectionPeriod).toEqual(expect.objectContaining({ id: 7, name: 'Đợt tháng 12/2026', type: 'MONTHLY', paymentDueDate: '2027-01-05' }));
+    expect(billing.obligation.feeType).toEqual({ id: 4, name: 'Phí quản lý' });
+    expect(billing.obligation).not.toHaveProperty('apartmentId');
+    expect(billing.obligation).not.toHaveProperty('periodId');
+    expect(billing.obligation).not.toHaveProperty('feeTypeId');
   });
 
   it('uses enum values that have Vietnamese labels', () => {

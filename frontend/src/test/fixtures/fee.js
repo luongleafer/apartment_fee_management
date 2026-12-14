@@ -1,14 +1,14 @@
 // Fee fixtures built from docs/knowledge-base/03-erd.md and modules/fee.md
-// (baseline 2026-12-09). The module still marks request/response examples as
-// TODO, so these are shape fixtures only.
+// (examples documented in fee.md API section; mandatory vs voluntary is
+// derived from calcMethod — VOLUNTARY is voluntary, fee.md:7 — there is no
+// separate category field).
 
 export const feeType = {
   id: 4,
   name: 'Phí quản lý',
-  category: 'MANDATORY',
   calcMethod: 'PER_M2',
   unitPrice: 7000,
-  active: true,
+  isActive: true,
 };
 
 export const feeTypePage = {
@@ -22,10 +22,9 @@ export const feeTypePage = {
 export const voluntaryFeeType = {
   id: 5,
   name: 'Quỹ vì người nghèo',
-  category: 'VOLUNTARY',
   calcMethod: 'VOLUNTARY',
   unitPrice: 0,
-  active: true,
+  isActive: true,
 };
 
 export const period = {
@@ -34,7 +33,7 @@ export const period = {
   type: 'MONTHLY',
   startDate: '2026-12-01',
   endDate: '2026-12-31',
-  dueDate: '2026-12-31',
+  paymentDueDate: '2026-12-31',
   status: 'DRAFT',
 };
 
@@ -46,8 +45,7 @@ export const periodPage = {
   totalPages: 1,
 };
 
+// PATCH /periods/{id}/fees request row (fee.md:320-329).
 export const periodFee = {
-  periodId: 7,
-  feeTypeId: 4,
-  unitPriceOverride: null,
+  fees: [{ feeTypeId: 4, overrideUnitPrice: 7000, action: 'update' }],
 };

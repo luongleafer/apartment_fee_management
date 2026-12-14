@@ -1,7 +1,6 @@
 import { Box, Grid } from "@chakra-ui/react";
 import Banner from "components/profile/Banner";
 import General from "components/profile/General";
-import ApartmentList from "components/profile/ApartmentList";
 import FormErrors from "components/errors/FormErrors";
 import banner from "assets/img/auth/banner.png";
 import avatar from "assets/img/avatars/avatar-default.png";
@@ -10,9 +9,9 @@ import { getStoredUser } from "services/session";
 import { parseApiError } from "services/apiErrors";
 
 const ROLE_SUBTITLES = {
-  ADMIN: "You are admin",
-  ACCOUNTANT: "You are accountant",
-  STAFF: "You are staff",
+  ADMIN: "Bạn là quản trị viên",
+  ACCOUNTANT: "Bạn là kế toán",
+  STAFF: "Bạn là nhân viên",
 };
 
 export default function Profile({ job }) {
@@ -42,7 +41,7 @@ export default function Profile({ job }) {
           gridArea="1 / 1 / 2 / 2"
           banner={banner}
           avatar={avatar}
-          name={user.fullName || user.username || "Resident of BlueMoon Apartment"}
+          name={user.fullName || user.username || "Cư dân chung cư BlueMoon"}
           job={subtitle}
         />
         <General
@@ -50,12 +49,6 @@ export default function Profile({ job }) {
           gridArea={{ base: "2 / 1 / 3 / 2", lg: "1 / 2 / 2 / 3" }}
           minH="365px"
           pe="20px"
-        />
-        {/* The /me DTO has no apartmentNumbers; the legacy panel stays until M5-01. */}
-        <ApartmentList
-          apartmentNumbers={[]}
-          gridArea={{ base: "3 / 1 / 4 / 2", lg: "1 / 2 / 2 / 3" }}
-          maxW="300px"
         />
       </Grid>
     </Box>

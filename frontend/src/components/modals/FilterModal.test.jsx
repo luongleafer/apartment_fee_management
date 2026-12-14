@@ -61,8 +61,8 @@ describe('FilterModal', () => {
     expect(
       screen.getByRole('option', { name: 'Inactive' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'And' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Or' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Và' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Hoặc' })).not.toBeChecked();
   });
 
   it('sends cleaned params and closes after the fake progress delay', async () => {
@@ -77,12 +77,12 @@ describe('FilterModal', () => {
     fireEvent.change(screen.getByRole('combobox'), {
       target: { name: 'status', value: 'INACTIVE' },
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'Or' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Hoặc' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
 
     // 300 ms fake progress state before the callback fires.
-    expect(screen.getByRole('button', { name: /Filtering/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Đang lọc/ })).toBeDisabled();
     expect(onFilterSuccess).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
 
@@ -106,7 +106,7 @@ describe('FilterModal', () => {
 
     expect(screen.getByPlaceholderText('Search name')).toHaveValue('abc');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
     await act(async () => {
       jest.advanceTimersByTime(300);
     });
@@ -119,7 +119,7 @@ describe('FilterModal', () => {
   it('drops empty and "None" values', async () => {
     const { onFilterSuccess } = renderFilterModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
 
     await act(async () => {
       jest.advanceTimersByTime(300);

@@ -27,19 +27,19 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error, fieldErrors = {}, i
       isOpen={isOpen}
       onClose={onClose}
       size="xl"
-      title="Change your password"
+      title="Đổi mật khẩu"
       footer={
         <>
-          <ActionButton isDisabled={isSubmitting} onClick={() => onSubmit(formData)}>Save</ActionButton>
+          <ActionButton isDisabled={isSubmitting} onClick={() => onSubmit(formData)}>Lưu</ActionButton>
           <ActionButton variant="whiteBrand" onClick={onClose}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
     >
       <Box flex="1">
         <FormInput
-          label="Current Password"
+          label="Mật khẩu hiện tại"
           labelColor={textColor}
           showRequired
           type="password"
@@ -49,7 +49,7 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error, fieldErrors = {}, i
           errorText={fieldErrors.currentPassword}
         />
         <FormInput
-          label="New Password"
+          label="Mật khẩu mới"
           labelColor={textColor}
           showRequired
           type="password"
@@ -59,7 +59,7 @@ const ChangePassModal = ({ isOpen, onClose, onSubmit, error, fieldErrors = {}, i
           errorText={fieldErrors.newPassword}
         />
         <FormInput
-          label="Confirm New Password"
+          label="Xác nhận mật khẩu mới"
           labelColor={textColor}
           showRequired
           type="password"

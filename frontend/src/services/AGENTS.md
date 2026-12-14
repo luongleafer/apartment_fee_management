@@ -48,8 +48,8 @@ The JWT is never decoded anywhere in app code.
 
 Self-service identity transport per
 [identity.md](../../../docs/knowledge-base/modules/identity.md):
-`getMe()` → `GET /me` (🟢), `updateMe({fullName,email,phone})` → `PUT /me`
-(only those three fields; 🟡 planned — backend not yet implemented),
+`getMe()` → `GET /me` (🟢 per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api)), `updateMe({fullName,email,phone})` → `PUT /me`
+(only those three fields; 🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) — mock-verified and live-smoked 2026-12-14, see [PROGRESS.md](../../PROGRESS.md) M1-08 evidence),
 `changePassword({currentPassword,newPassword})` → `PUT /me/password`
 (no `userId`; 🟢). **Fresh-token duty:** `PUT /me/password` returns 200 with a
 fresh `LoginResponse {token,expiresAt,user}` and revokes pre-change tokens, so
@@ -61,8 +61,10 @@ Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
 `parsePasswordError(error)` mapping
 `WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/`VALIDATION_ERROR` onto form
 fields — shared by the forced-change screen and the profile modal. Account
-administration below (`/admin/users*`) is 🟡 planned in identity.md: built
-against the documented contract and mock-verified, backend not yet implemented.
+administration below (`/admin/users*`) is 🟢 implemented per
+[identity.md#api](../../../docs/knowledge-base/modules/identity.md#api): built
+against the documented contract, mock-verified and live-smoked 2026-12-14
+(recorded H2 smoke; see [PROGRESS.md](../../PROGRESS.md) M1 evidence).
 **Temporary-password transport:** `createAdminUser` includes
 `temporaryPassword` in the POST body only for a non-empty string (omitted
 for undefined/null/`''`, so the server generates one);
@@ -89,26 +91,80 @@ and `DEFAULT_PAGE`/`DEFAULT_PAGE_SIZE`/`MAX_PAGE_SIZE`). Do not paginate
 client-side in migrated screens. Legacy exception: `normalizePageResponse` still accepts a bare
 array instead of the `{ content, page, size, totalElements, totalPages }` page.
 
-### `adminApi.js` (legacy endpoints — migrating in M1–M4)
+### Legacy admin transport
 
-Transport-only functions grouped by resource (no Chakra, toasts, state, or
-navigation; return `response.data`). Legacy exceptions vs the
-[04 target](../../../docs/knowledge-base/04-api-conventions.md#response-thành-công) (direct
-body, no envelope) — do not copy into new services: the shared `unwrap` tolerates
-`response.data?.data ?? response.data` for wrapped lists.
+The former `adminApi.js`/`billsApi` manual-bill transport was removed in M4.
+Account administration lives in `identityApi.js`; apartment and residence
+transport lives in `residenceApi.js`; fee and billing transport lives in
+`feeApi.js` and `billingApi.js`. Do not reintroduce manual bill create/edit/
+delete or payment-verification endpoints.
 
-Account administration moved to `identityApi.js` (`/admin/users*` per
-[identity.md](../../../docs/knowledge-base/modules/identity.md)); `usersApi` was removed in M1.
-- `billsApi` — legacy `/admin/bills/*` + `/bills/filter`; target
-  [billing.md](../../../docs/knowledge-base/modules/billing.md) and
-  [fee.md](../../../docs/knowledge-base/modules/fee.md).
-- `apartmentsApi` — legacy `/apartments/list`, `/apartments/filter`,
-  `/admin/apartment-list/*`; target
-  [residence.md](../../../docs/knowledge-base/modules/residence.md).
+### `feeApi.js` / `billingApi.js`
 
-Some legacy writes use `POST`; the method/path replacement for each old path is
-in the module *API* tables (its *Thay cho API cũ* column) — never change paths by
-guesswork.
+Fee transport per [fee.md](../../../docs/knowledge-base/modules/fee.md)
+(🟢 fee-types/periods): `listFeeTypes`/`getFeeType`/`createFeeType`/
+`updateFeeType`/`deactivateFeeType` (PATCH `isActive:false`; no delete),
+`listPeriods`/`getPeriod`/`getPeriodFees`/`createPeriod`/`updatePeriod`/
+`updatePeriodFees` (PATCH `/periods/{id}/fees` with
+`{ feeTypeId, overrideUnitPrice, action }`). Billing transport per
+[billing.md](../../../docs/knowledge-base/modules/billing.md) (🟢 except notices/
+utility-bills 🟡): `listObligations` (filters
+`periodId`/`apartmentId`/`feeTypeId`/`status`)/`getObligation`,
+`listHouseholdObligations(householdId, params)` (no apartmentId),
+`publishPeriod` (200 `{periodId,publishedObligations}`)/`closePeriod`,
+`createPayment` (flat whitelist `{apartmentId,method,note?,obligationId?,
+periodId,feeTypeId,payerName?,amount}` — never `householdId`, optionals
+omitted), `cancelPayment(id,{reason})` → `POST /payments/{id}/cancel`,
+`getReceipt` (`GET /payments/{id}`, role=all — no BILLING_PRINT gate),
+`getPeriodNotices(periodId,{apartmentId,onlyUnpaid,page,size,sort})`
+(BILLING_PRINT ADMIN/ACCOUNTANT; 🟡 planned — returns doc-shaped mock data, no HTTP call),
+`createUtilityBill` (transport-only, v2 🟡), `listPayments` (filters
+`periodId,periodType,feeTypeId,feeTypeCalcMethod,paidFrom,paidTo,apartmentId`; backend-implemented
+per billing.md GET /payments — billing.md still labels it 🟡, owner delta pending in docs/).
+Payments are also looked up by id (`GET /payments/{id}`).
+Lists use `buildPageQuery`/`normalizePageResponse`; query keys live in
+`adminKeys.js`.
+
+### `residenceApi.js`
+
+Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
+(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; all 🟢 per its API table —
+apartments/owners also live-smoked 2026-12-14; households/residents/temp +
+exports mock-verified against the 🟢 contracts): apartments
+`listApartments`/`getApartment`/`createApartment`/`updateApartment`/`deleteApartment`/
+`listApartmentFloors`, owners `listApartmentOwners`/`createApartmentOwner`/`updateApartmentOwner`
+(no delete — transfers close `toDate`, ADR 0008), then `listHouseholds`/`getHousehold`/
+`createHousehold`/`updateHousehold`/`moveOutHousehold`, `listResidents`/`getResident`/
+`createResident` (POST `/households/{id}/residents`)/`updateResident`,
+`listResidenceChanges`/`createResidenceChange`, `listTempResidences`/`createTempResidence`,
+`listTempAbsences`/`createTempAbsence`, Excel exports `exportApartments`/`exportResidents`
+(`GET /<resource>/export?format=xlsx` with `responseType:'blob'`; current list filters only,
+via `buildQueryParams` — no `page`/`size`; returns `{blob, filename}`). Helpers:
+`parseContentDispositionFilename(header, fallback)` (UTF-8''/quoted/bare `filename`, strips
+paths/quotes) and `parseExportError(error)` (async; reads the JSON error out of a blob
+response body, delegates to `parseApiError` otherwise, never throws). Lists use `buildPageQuery`/`normalizePageResponse`
+like `identityApi.listAdminUsers`; payloads are whitelisted by destructuring (update
+household sends `{moveInDate}` ONLY; resident update sends exactly
+`{fullName,dateOfBirth,gender,idNumber,relationToHead}` — never `residenceType`/
+`householdId`; empty `idNumber` is sent as `null`; sort fields are guarded per
+endpoint and dropped client-side when outside the residence.md allow-list).
+**Request bodies**: create-household `{apartmentId,moveInDate,note?,head}`
+(head = new person or existing `{residentId,...,newHead?}`), move-out
+`{moveOutDate,note?}`, resident create BIRTH (no `changeDate`)/MOVE_IN/
+reactivation shapes, change bodies ONLY DEATH/MOVE_OUT/TRANSFER
+(`toHouseholdId`)/HEAD_CHANGE (`relations`) with `newHead={residentId,relations}`;
+`listResidenceChanges` is a bare array; temp lists take
+`householdId`/`current` with sort `fromDate|toDate` (default `fromDate,desc`).
+Apartment/owner shapes are documented in the [residence.md Contract section :332-431](../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu) (apartment_owner columns :99-111, ADR 0008); households/residents/temp shapes come from residence.md:
+list filter params `keyword`/`type`/`status`/`floor` (only in `listApartments`, with a
+sort whitelist `code|floor|areaM2`), floors is a plain `number[]`, apartment create body
+exactly `{code,floor,areaM2,type,owners:[{fullName,idNumber,phone,isPrimary,fromDate}]}`,
+update body exactly `{code,floor,areaM2,type}` (status derived, never sent; floor/areaM2
+numeric), owner create exactly `{fullName,idNumber,phone,isPrimary,fromDate}` (no
+`residentId`/`toDate`), owner update adds `toDate` (no `residentId`/`apartmentId`), and
+`listApartmentOwners` returns a bare array with only `?current=true` when set. All
+request strings are trimmed (whitespace-only -> `null`). All shapes live only in this
+file so they are easy to correct.
 
 ### `adminKeys.js`
 

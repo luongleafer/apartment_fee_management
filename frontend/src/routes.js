@@ -4,27 +4,28 @@ import {
   MdPerson,
   MdLock,
   MdHome,
-  MdPayment,
   MdReceiptLong,
   MdPeople,
   MdLocationCity,
+  MdAttachMoney,
 } from 'react-icons/md';
 
 // Admin, user Imports
 import Profile from 'views/common/Profile';
-import Bill from "views/admin/bill";
-import UserPay from 'views/user/payment';
+import Billing from 'views/admin/billing';
+import FeeManagement from 'views/admin/fee';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
 import ChangePassword from 'views/auth/changePassword';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
+import Residence from 'views/admin/residence';
 import HomePage from 'views/common/HomePage';
 import { ACTIONS } from 'constants/policy';
 // Admin routes
 export const adminRoutes = [
   {
-    name: 'Admin Main Dashboard',
+    name: 'Bảng điều khiển',
     layout: '/admin',
     path: '/dashboard',
     icon: (
@@ -39,72 +40,63 @@ export const adminRoutes = [
     secondary: true,
   },
   {
-    name: 'Profile',
+    name: 'Hồ sơ',
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
     component: <Profile />,
   },
   {
-    name: 'Apartment Management',
+    name: 'Quản lý căn hộ',
     layout: '/admin',
     path: '/apartment',
     icon: <Icon as={MdHome} width="20px" height="20px" color="inherit" />,
     component: <AdminApartment />,
   },
   {
-    name: 'Account Management',
+    name: 'Quản lý tài khoản',
     layout: '/admin',
-    path: '/resident',
+    path: '/users',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
     component: <UserTable />,
     action: ACTIONS.ACCOUNT_MANAGE,
   },
   {
-    name: 'Bill Management',
+    name: 'Quản lý cư dân',
+    layout: '/admin',
+    path: '/residence',
+    icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
+    component: <Residence />,
+  },
+  {
+    name: 'Quản lý loại phí và đợt thu',
+    layout: '/admin',
+    path: '/fee',
+    icon: <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />,
+    component: <FeeManagement />,
+    action: ACTIONS.FEE_READ,
+  },
+  {
+    name: 'Công nợ và thanh toán',
     layout: '/admin',
     path: '/bill',
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
-    component: <Bill />,
-  },
-];
-
-// User routes
-export const userRoutes = [
-    {
-    name: 'User Profile',
-    layout: '/user',
-    path: '/profile-user',
-    icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile />,
-  },
-  {
-    name: 'User Homepage',
-    layout: '/user',
-    path: '/profile',
-    icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <HomePage />,
-  },
-  {
-    name: 'Bill Payment Service',
-    layout: '/user',
-    path: '/payment',
-    icon: <Icon as={MdPayment} width="20px" height="20px" color="inherit" />,
-    component: <UserPay />,
+    component: <Billing />,
+    action: ACTIONS.BILLING_READ,
   },
 ];
 
 // Auth routes
 export const authRoutes = [
   {
-    name: 'Sign In',
+    name: 'Đăng nhập',
     layout: '/auth',
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,
     component: <SignInCentered />,
   },
   {
-    name: 'Change Password',
+    name: 'Đổi mật khẩu',
     layout: '/auth',
     path: '/change-password',
     component: <ChangePassword />,
@@ -112,6 +104,6 @@ export const authRoutes = [
 ];
 
 // Combine all routes
-const routes = [...adminRoutes, ...userRoutes, ...authRoutes];
+const routes = [...adminRoutes, ...authRoutes];
 
 export default routes;

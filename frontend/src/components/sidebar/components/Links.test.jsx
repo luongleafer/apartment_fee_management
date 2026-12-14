@@ -1,13 +1,13 @@
 import React from 'react';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from 'test/renderWithProviders';
-import Links from './Links';
+import Links, { isActivePath } from './Links';
 
 const icon = <span aria-hidden="true">icon</span>;
 
 const routes = [
   { name: 'Dashboard', layout: '/admin', path: '/dashboard', icon },
-  { name: 'Profile', layout: '/user', path: '/profile', icon },
+  { name: 'Users', layout: '/admin', path: '/users', icon },
   { name: 'Sign In', layout: '/auth', path: '/sign-in', icon },
   { name: 'Hidden Admin', layout: '/admin', path: '/hidden' },
   { name: 'Other Layout', layout: '/public', path: '/about', icon },
@@ -30,17 +30,31 @@ function renderLinks() {
   );
 }
 
+describe('isActivePath (segment-exact matching)', () => {
+  it('matches the exact path and nested paths only', () => {
+    expect(isActivePath('/admin/users', '/admin/users')).toBe(true);
+    expect(isActivePath('/admin/users/42', '/admin/users')).toBe(true);
+    // Prefix collisions must not match: '/admin/residence' is not under
+    // '/admin/users'.
+    expect(isActivePath('/admin/residence', '/admin/users')).toBe(false);
+    expect(isActivePath('/admin/residence-extra', '/admin/residence')).toBe(
+      false,
+    );
+    expect(isActivePath('/admin/dashboard', '/admin/users')).toBe(false);
+  });
+});
+
 describe('Links (SidebarLinks)', () => {
-  it('renders icon-bearing entries for /admin, /user and /auth layouts with layout+path hrefs', () => {
+  it('renders icon-bearing entries for /admin and /auth layouts with layout+path hrefs', () => {
     renderLinks();
 
     expect(screen.getByRole('link', { name: /Dashboard/ })).toHaveAttribute(
       'href',
       '/admin/dashboard',
     );
-    expect(screen.getByRole('link', { name: /Profile/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Users/ })).toHaveAttribute(
       'href',
-      '/user/profile',
+      '/admin/users',
     );
     expect(screen.getByRole('link', { name: /Sign In/ })).toHaveAttribute(
       'href',

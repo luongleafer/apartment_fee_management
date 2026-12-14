@@ -1,5 +1,11 @@
 // Chakra imports
-import { Box, SimpleGrid, Text, useColorModeValue, useDisclosure } from '@chakra-ui/react';
+import {
+  Box,
+  SimpleGrid,
+  Text,
+  useColorModeValue,
+  useDisclosure,
+} from '@chakra-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 // Custom components
 import Card from 'components/card/Card.js';
@@ -33,7 +39,11 @@ export default function GeneralInformation({ user = {}, ...rest }) {
   const [profileSubmitting, setProfileSubmitting] = React.useState(false);
   const [passwordSubmitting, setPasswordSubmitting] = React.useState(false);
   const [isEditing, setIsEditing] = React.useState(false);
-  const [editForm, setEditForm] = React.useState({ fullName: '', email: '', phone: '' });
+  const [editForm, setEditForm] = React.useState({
+    fullName: '',
+    email: '',
+    phone: '',
+  });
   const { isOpen, onOpen, onClose } = useDisclosure();
 
   React.useEffect(() => {
@@ -55,7 +65,7 @@ export default function GeneralInformation({ user = {}, ...rest }) {
     if (profileSubmitting) return;
     const fullName = editForm.fullName.trim();
     if (!fullName) {
-      setProfileFieldErrors({ fullName: 'Full name is required.' });
+      setProfileFieldErrors({ fullName: 'Họ tên là bắt buộc.' });
       setProfileErrors([]);
       return;
     }
@@ -68,7 +78,9 @@ export default function GeneralInformation({ user = {}, ...rest }) {
     try {
       const updated = await updateMe(payload);
       const nextUser =
-        updated && typeof updated === 'object' && Object.keys(updated).length > 0
+        updated &&
+        typeof updated === 'object' &&
+        Object.keys(updated).length > 0
           ? { ...user, ...updated }
           : { ...user, ...payload };
       queryClient.setQueryData(ME_QUERY_KEY, nextUser);
@@ -77,7 +89,7 @@ export default function GeneralInformation({ user = {}, ...rest }) {
       setProfileErrors([]);
       setIsEditing(false);
       toast({
-        title: 'Profile updated successfully!',
+        title: 'Cập nhật hồ sơ thành công!',
         status: 'success',
         duration: 4000,
         isClosable: true,
@@ -104,19 +116,24 @@ export default function GeneralInformation({ user = {}, ...rest }) {
 
   const handleSubmit = async (formData = {}) => {
     if (passwordSubmitting) return;
-    const { currentPassword = '', newPassword = '', confirmNewPassword } = formData;
+    const {
+      currentPassword = '',
+      newPassword = '',
+      confirmNewPassword,
+    } = formData;
     const clientErrors = {};
-    if (!currentPassword) clientErrors.currentPassword = 'Current password is required.';
+    if (!currentPassword)
+      clientErrors.currentPassword = 'Mật khẩu hiện tại là bắt buộc.';
     if (!newPassword) {
-      clientErrors.newPassword = 'New password is required.';
+      clientErrors.newPassword = 'Mật khẩu mới là bắt buộc.';
     } else {
       const pwError = validateNewPassword(newPassword);
       if (pwError) clientErrors.newPassword = pwError;
     }
     if (confirmNewPassword === undefined || confirmNewPassword === '') {
-      clientErrors.confirmNewPassword = 'Please confirm your new password.';
+      clientErrors.confirmNewPassword = 'Vui lòng xác nhận mật khẩu mới.';
     } else if (confirmNewPassword !== newPassword) {
-      clientErrors.confirmNewPassword = 'Passwords do not match.';
+      clientErrors.confirmNewPassword = 'Mật khẩu không khớp.';
     }
     if (Object.keys(clientErrors).length > 0) {
       setPasswordFieldErrors(clientErrors);
@@ -156,7 +173,7 @@ export default function GeneralInformation({ user = {}, ...rest }) {
       setError('');
 
       toast({
-        title: 'Changing Password Successful!',
+        title: 'Đổi mật khẩu thành công!',
         status: 'success',
         duration: 4000,
         isClosable: true,
@@ -172,7 +189,10 @@ export default function GeneralInformation({ user = {}, ...rest }) {
   };
 
   const textColorPrimary = useColorModeValue('secondaryGray.900', 'white');
-  const cardShadow = useColorModeValue('0px 18px 40px rgba(112, 144, 176, 0.12)', 'unset');
+  const cardShadow = useColorModeValue(
+    '0px 18px 40px rgba(112, 144, 176, 0.12)',
+    'unset',
+  );
   return (
     <Card mb={{ base: '0px', '2xl': '20px' }} {...rest}>
       <Text
@@ -182,12 +202,12 @@ export default function GeneralInformation({ user = {}, ...rest }) {
         mt="10px"
         mb="4px"
       >
-        Your Information
+        Thông tin của bạn
       </Text>
       {isEditing ? (
         <Box>
           <FormInput
-            label="Full Name"
+            label="Họ tên"
             name="fullName"
             value={editForm.fullName}
             onChange={handleEditChange}
@@ -202,7 +222,7 @@ export default function GeneralInformation({ user = {}, ...rest }) {
             errorText={profileFieldErrors.email}
           />
           <FormInput
-            label="Phone"
+            label="Số điện thoại"
             name="phone"
             value={editForm.phone}
             onChange={handleEditChange}
@@ -210,21 +230,49 @@ export default function GeneralInformation({ user = {}, ...rest }) {
           />
           <FormErrors errors={profileErrors} />
           <SimpleGrid columns="2" gap="20px">
-            <ActionButton isDisabled={profileSubmitting} onClick={handleSaveProfile}>Save</ActionButton>
+            <ActionButton
+              isDisabled={profileSubmitting}
+              onClick={handleSaveProfile}
+            >
+              Lưu
+            </ActionButton>
             <ActionButton variant="whiteBrand" onClick={handleCancelEdit}>
-              Cancel
+              Hủy
             </ActionButton>
           </SimpleGrid>
         </Box>
       ) : (
         <SimpleGrid columns="2" gap="20px">
-          <Information boxShadow={cardShadow} title="Full Name" value={user.fullName} />
-          <Information boxShadow={cardShadow} title="Email" value={user.email} />
-          <Information boxShadow={cardShadow} title="Phone" value={user.phone} />
-          <Information boxShadow={cardShadow} title="Username" value={user.username} />
-          <Information boxShadow={cardShadow} title="Role" value={ROLE_LABELS[user.role] ?? user.role} />
-          <ActionButton onClick={() => setIsEditing(true)}>Edit profile</ActionButton>
-          <ActionButton onClick={onOpen}>Change password</ActionButton>
+          <Information
+            boxShadow={cardShadow}
+            title="Họ tên"
+            value={user.fullName}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Email"
+            value={user.email}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Số điện thoại"
+            value={user.phone}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Tên đăng nhập"
+            value={user.username}
+          />
+          <Information
+            boxShadow={cardShadow}
+            title="Vai trò"
+            value={ROLE_LABELS[user.role] ?? user.role}
+          />
+          <Box></Box>
+          <ActionButton onClick={() => setIsEditing(true)}>
+            Sửa hồ sơ
+          </ActionButton>
+          <ActionButton onClick={onOpen}>Đổi mật khẩu</ActionButton>
         </SimpleGrid>
       )}
       <ChangePassModal
