@@ -290,21 +290,27 @@ Nếu `payerName` không có, ghi lại trong database giá trị `NULL` mà kh�
 
 Khi ghi khoản thu, `household_id` sẽ ghi lại snapshot từ hộ gia đình đang sông ở căn hộ (nếu có) qua `ApartmentQueryService`.
 
-Nếu công nợ không ghi rõ nhưng `feeTypeId`, `periodId` và `apartmentId` có gắn với công nợ, tự động thêm công nợ đó vào bảng.
-
+Nếu công nợ không ghi rõ nhưng `feeTypeId`, `periodId` và `apartmentId` có gắn với công nợ, giá trị `obligationId` được thay thế bằng việc tra cứu bảng `obligation_fee`. Sau khi kiểm tra tính hợp lệ của dữ liệu, các giá trị sẽ được lưu lại vào bảng `payment`.
 
 Thành công: `201`, `Location` là URI chỉ đến khoản nộp vừa tạo.
 
-Trường hợp lỗi:
+Trường hợp lỗi chung:
 
-| Lỗi                                                                                 | HTTP Status | `code`                | `message`                                                               |
-| ----------------------------------------------------------------------------------- | ----------- | --------------------- | ----------------------------------------------------------------------- |
-| Căn hộ/công nợ/đợt thu/loại phí không tồn tại                                       | `404`       | `NOT_FOUND`           | `Không tìm thấy căn hộ/công nợ/đợt thu/loại phí với mã {id}`            |
-| Giá trị `obligationId`, `periodId` hoặc `feeTypeId` không hợp lệ với `apartmentId`. | `409`       | `CONFLICT_PAYMENT`    | `Không tìm thấy công nợ, đợt thu phí hoặc loại phí phù hợp với căn hộ.` |
-| Giá trị `periodId`, `feeTypeId` mâu thuẫn                                           | `409`       | `CONFLICT_PERIOD_FEE` | `Không tìm thấy loại phí tương ứng với đợt thu.`                        |
-| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ                            | `422`       | `OVERPAYMENT`         | `Không được nộp quá số tiền cần nộp của công nợ`                        |
-| Nộp tiền cho đợt thu chưa phát hành hoặc đã đóng                                    | `422`       | `PERIOD_NOT_OPEN`     | `Không thể nộp khoản tiền cho đợt thu chưa phát hành hoặc đã đóng.`     |
+| Lỗi                                                                                 | HTTP Status | `code`             | `message`                                                               |
+| ----------------------------------------------------------------------------------- | ----------- | ------------------ | ----------------------------------------------------------------------- |
+| Căn hộ/công nợ/đợt thu/loại phí không tồn tại                                       | `404`       | `NOT_FOUND`        | `Không tìm thấy căn hộ/công nợ/đợt thu/loại phí với mã {id}`            |
+| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ                            | `422`       | `OVERPAYMENT`      | `Không được nộp quá số tiền cần nộp của công nợ`                        |
+| Nộp tiền cho đợt thu chưa phát hành hoặc đã đóng                                    | `422`       | `PERIOD_NOT_OPEN`  | `Không thể nộp khoản tiền cho đợt thu chưa phát hành hoặc đã đóng.`     |
 
+Trường hợp lỗi xung đột dữ liệu, dùng chung HTTP status là `409`, `code` là `CONFLICT_PAYMENT`:
+
+
+| Lỗi                                                                                                                                                             | `message`                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Loại phí không nằm trong đợt thu, hay không có bản ghi với `feeTypeId` và `periodId` trong bảng `period_fee`                                                    | `Không tìm thấy loại phí ứng với đợt thu.` |
+| `calc_method` tương ứng với `feeTypeId` không phải `VOLUNTARY` nhưng không tìm thấy `obligationId` cho căn hộ (áp dụng cho các loại phí ở v2, v1 có thể bỏ qua) | `Căn hộ không có công nợ phù hợp.`         |
+| Căn hộ không phải chịu công nợ, hay không có bản ghi với `apartmentId` và `obligationId` trong bảng `obligation_fee`                                            | `Căn hộ không có công nợ này`.             |
+| Các lỗi xung đột khác                                                                                                                                           | `Xung đột dữ liệu khoản nộp`               |
 
 ### `GET /payments/{id}`
 
