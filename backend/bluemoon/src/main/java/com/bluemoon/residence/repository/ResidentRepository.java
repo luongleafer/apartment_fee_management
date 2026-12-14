@@ -4,9 +4,11 @@ import com.bluemoon.residence.entity.RelationToHead;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.Resident;
 import com.bluemoon.residence.entity.ResidentStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,6 +20,13 @@ import java.util.Optional;
  * Spring Data repository for {@link Resident}. Only the residence module may use it.
  */
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
+
+    @Query("select r.household.id from Resident r where r.id = :id")
+    Optional<Long> findHouseholdIdById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Resident r where r.id = :id")
+    Optional<Resident> findWithLockById(@Param("id") Long id);
 
     boolean existsByIdNumber(String idNumber);
 

@@ -247,13 +247,32 @@ public class ResidenceEventWriter {
             RelationToHead targetRelation,
             NewHeadRequest newHead
     ) {
+        Household source = requireActiveHousehold(leaver.getHousehold().getId());
+        return leaveLocked(source, leaver, type, date, note, target, targetRelation, newHead);
+    }
+
+    List<ResidenceChange> leaveLocked(
+            Household source,
+            Resident leaver,
+            ResidenceChangeType type,
+            LocalDate date,
+            String note,
+            Household target,
+            RelationToHead targetRelation,
+            NewHeadRequest newHead
+    ) {
         if (type != ResidenceChangeType.DEATH
                 && type != ResidenceChangeType.MOVE_OUT
                 && type != ResidenceChangeType.TRANSFER) {
             throw new IllegalArgumentException("Unsupported departure type: " + type);
         }
+        if (source.getMoveOutDate() != null) {
+            throw new BusinessRuleException(
+                    "HOUSEHOLD_ENDED",
+                    "Hộ đã chuyển đi, không thể thay đổi"
+            );
+        }
 
-        Household source = requireActiveHousehold(leaver.getHousehold().getId());
         boolean isHead = leaver.getRelationToHead() == RelationToHead.HEAD;
         long activeCount = residentRepository.countByHouseholdIdAndStatus(source.getId(), ResidentStatus.ACTIVE);
 

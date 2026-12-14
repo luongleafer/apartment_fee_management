@@ -1,6 +1,7 @@
 package com.bluemoon.residence.service;
 
 import com.bluemoon.common.exception.BusinessRuleException;
+import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.FieldErrorItem;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.exception.RequestValidationException;
@@ -17,12 +18,14 @@ import com.bluemoon.residence.entity.ResidentStatus;
 import com.bluemoon.residence.repository.HouseholdRepository;
 import com.bluemoon.residence.repository.ResidentRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -49,14 +52,21 @@ public class ResidenceChangeService {
         this.eventWriter = eventWriter;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<ResidenceChangeResponse> record(Long residentId, ResidenceChangeRequest request) {
         if (request.type() == ResidenceChangeType.HEAD_CHANGE) {
             throw new UnsupportedOperationException("HEAD_CHANGE is not implemented yet");
         }
         validateRequest(request);
 
-        Resident resident = residentRepository.findById(residentId)
+        // Fetch only household_id first so Resident is not cached in the persistence context before locking;
+        // findWithLockById below then loads the latest committed Resident row after acquiring household locks.
+        Long sourceHouseholdId = residentRepository.findHouseholdIdById(residentId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân khẩu"));
+
+        LockedHouseholds locked = lockHouseholds(sourceHouseholdId, request);
+
+        Resident resident = residentRepository.findWithLockById(residentId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân khẩu"));
         if (resident.getStatus() != ResidentStatus.ACTIVE) {
             throw new BusinessRuleException(
@@ -64,13 +74,26 @@ public class ResidenceChangeService {
                     "Nhân khẩu không còn ở BlueMoon, không thể thay đổi"
             );
         }
+        if (!Objects.equals(resident.getHousehold().getId(), sourceHouseholdId)) {
+            throw new ConflictException(ResidenceEventWriter.CONCURRENT_MODIFICATION_MESSAGE);
+        }
+
+        Household source = locked.source()
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hộ"));
+        if (source.getMoveOutDate() != null) {
+            throw new BusinessRuleException(
+                    "HOUSEHOLD_ENDED",
+                    "Hộ đã chuyển đi, không thể thay đổi"
+            );
+        }
 
         Household target = null;
         if (request.type() == ResidenceChangeType.TRANSFER) {
-            target = resolveTransferTarget(resident, request);
+            target = validateTransferTarget(sourceHouseholdId, locked.target(), request);
         }
 
-        List<ResidenceChange> recorded = eventWriter.leave(
+        List<ResidenceChange> recorded = eventWriter.leaveLocked(
+                source,
                 resident,
                 request.type(),
                 request.changeDate(),
@@ -80,6 +103,28 @@ public class ResidenceChangeService {
                 request.newHead()
         );
         return toResponses(recorded);
+    }
+
+    private record LockedHouseholds(Optional<Household> source, Optional<Household> target) {
+    }
+
+    private LockedHouseholds lockHouseholds(Long sourceId, ResidenceChangeRequest request) {
+        if (request.type() != ResidenceChangeType.TRANSFER) {
+            return new LockedHouseholds(householdRepository.findWithLockById(sourceId), Optional.empty());
+        }
+        Long targetId = request.toHouseholdId();
+        if (sourceId.equals(targetId)) {
+            Optional<Household> source = householdRepository.findWithLockById(sourceId);
+            return new LockedHouseholds(source, source);
+        }
+        // Lock both households in ascending ID order to avoid deadlocks on concurrent opposite transfers.
+        Long firstId = Math.min(sourceId, targetId);
+        Long secondId = Math.max(sourceId, targetId);
+        Optional<Household> first = householdRepository.findWithLockById(firstId);
+        Optional<Household> second = householdRepository.findWithLockById(secondId);
+        Optional<Household> source = sourceId.equals(firstId) ? first : second;
+        Optional<Household> target = targetId.equals(firstId) ? first : second;
+        return new LockedHouseholds(source, target);
     }
 
     private void validateRequest(ResidenceChangeRequest request) {
@@ -116,27 +161,17 @@ public class ResidenceChangeService {
         }
     }
 
-    private Household resolveTransferTarget(Resident resident, ResidenceChangeRequest request) {
-        Long sourceId = resident.getHousehold().getId();
-        Long targetId = request.toHouseholdId();
-
-        if (sourceId.equals(targetId)) {
-            eventWriter.requireActiveHousehold(sourceId);
+    private Household validateTransferTarget(
+            Long sourceId,
+            Optional<Household> targetOpt,
+            ResidenceChangeRequest request
+    ) {
+        if (sourceId.equals(request.toHouseholdId())) {
             throw new BusinessRuleException("BUSINESS_RULE_VIOLATION", "Nhân khẩu đang ở hộ này");
         }
-
-        // Lock both households in ascending ID order to avoid deadlocks on concurrent opposite transfers.
-        Long firstId = Math.min(sourceId, targetId);
-        Long secondId = Math.max(sourceId, targetId);
-        Optional<Household> first = householdRepository.findWithLockById(firstId);
-        Optional<Household> second = householdRepository.findWithLockById(secondId);
-
-        Household source = (sourceId.equals(firstId) ? first : second)
+        Household target = targetOpt
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy hộ"));
-        Household target = (targetId.equals(firstId) ? first : second)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy hộ"));
-
-        if (source.getMoveOutDate() != null || target.getMoveOutDate() != null) {
+        if (target.getMoveOutDate() != null) {
             throw new BusinessRuleException(
                     "HOUSEHOLD_ENDED",
                     "Hộ đã chuyển đi, không thể thay đổi"

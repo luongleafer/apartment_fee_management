@@ -24,6 +24,7 @@ import com.bluemoon.residence.repository.ResidentRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -122,7 +123,7 @@ public class HouseholdService {
         return HouseholdDetailResponse.of(household, activeMembers);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public HouseholdDetailResponse create(CreateHouseholdRequest request) {
         HeadRequest head = request.head();
         if (head.residentId() != null) {
@@ -177,7 +178,7 @@ public class HouseholdService {
         return HouseholdDetailResponse.of(household, List.of(headResident));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public HouseholdDetailResponse moveOut(Long householdId, MoveOutRequest request) {
         eventWriter.requireNotFuture(request.moveOutDate(), "moveOutDate");
         Household household = eventWriter.requireActiveHousehold(householdId);

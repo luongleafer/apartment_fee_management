@@ -904,4 +904,133 @@ class ResidenceChangeControllerTest {
         ));
         assertEquals(changesBefore, changeCount());
     }
+
+    @Test
+    void lastHeadTransferEndsSourceHousehold() throws Exception {
+        HouseholdFixture source = createOccupiedHousehold("726", LocalDate.of(2026, 1, 1), true);
+        HouseholdFixture target = createOccupiedHousehold("727", LocalDate.of(2026, 2, 1), true);
+
+        String body = """
+                {
+                  "type": "TRANSFER",
+                  "changeDate": "2026-12-10",
+                  "note": "Chuyển sang ở cùng người thân",
+                  "toHouseholdId": %d,
+                  "relationToHead": "OTHER"
+                }
+                """.formatted(target.householdId());
+
+        mockMvc.perform(post("/api/residents/{id}/changes", source.headId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].type").value("TRANSFER"))
+                .andExpect(jsonPath("$[0].residentId").value(source.headId()))
+                .andExpect(jsonPath("$[0].householdId").value(target.householdId()))
+                .andExpect(jsonPath("$[0].fromHouseholdId").value(source.householdId()))
+                .andExpect(jsonPath("$[0].previousHeadId").value(nullValue()))
+                .andExpect(jsonPath("$[0].relationToHead").value("OTHER"))
+                .andExpect(jsonPath("$[0].changeDate").value("2026-12-10"))
+                .andExpect(jsonPath("$[0].note").value("Chuyển sang ở cùng người thân"))
+                .andExpect(jsonPath("$[0].recordedBy.id").value(staff.getId()));
+
+        assertEquals(Date.valueOf(LocalDate.of(2026, 12, 10)), jdbcTemplate.queryForObject(
+                "SELECT move_out_date FROM household WHERE id = ?", Date.class, source.householdId()
+        ));
+        assertEquals("VACANT", jdbcTemplate.queryForObject(
+                "SELECT status FROM apartment WHERE id = ?", String.class, source.apartmentId()
+        ));
+        assertNull(jdbcTemplate.queryForObject(
+                "SELECT move_out_date FROM household WHERE id = ?", Date.class, target.householdId()
+        ));
+        assertEquals("OCCUPIED", jdbcTemplate.queryForObject(
+                "SELECT status FROM apartment WHERE id = ?", String.class, target.apartmentId()
+        ));
+
+        Map<String, Object> residentRow = jdbcTemplate.queryForMap(
+                "SELECT household_id, relation_to_head, residence_type, status FROM resident WHERE id = ?",
+                source.headId()
+        );
+        assertEquals(target.householdId(), ((Number) residentRow.get("household_id")).longValue());
+        assertEquals("OTHER", residentRow.get("relation_to_head"));
+        assertEquals("PERMANENT", residentRow.get("residence_type"));
+        assertEquals("ACTIVE", residentRow.get("status"));
+
+        Map<String, Object> changeRow = jdbcTemplate.queryForMap(
+                """
+                        SELECT household_id, from_household_id, previous_head_id, relation_to_head,
+                               change_date, note, recorded_by, created_at
+                        FROM residence_change
+                        WHERE resident_id = ? AND type = 'TRANSFER'
+                        """,
+                source.headId()
+        );
+        assertEquals(target.householdId(), ((Number) changeRow.get("household_id")).longValue());
+        assertEquals(source.householdId(), ((Number) changeRow.get("from_household_id")).longValue());
+        assertNull(changeRow.get("previous_head_id"));
+        assertEquals("OTHER", changeRow.get("relation_to_head"));
+        assertEquals(Date.valueOf(LocalDate.of(2026, 12, 10)), changeRow.get("change_date"));
+        assertEquals("Chuyển sang ở cùng người thân", changeRow.get("note"));
+        assertEquals(staff.getId(), ((Number) changeRow.get("recorded_by")).longValue());
+        assertNotNull(changeRow.get("created_at"));
+    }
+
+    @Test
+    void lastHeadDeathBeforeMemberTransferOutRejected() throws Exception {
+        HouseholdFixture source = createOccupiedHousehold("728", LocalDate.of(2026, 1, 1), true);
+        long memberB = addActiveMember(
+                source.householdId(), "Thành Viên B", RelationToHead.CHILD,
+                ResidenceType.PERMANENT, LocalDate.of(2026, 1, 1)
+        );
+        HouseholdFixture target = createOccupiedHousehold("729", LocalDate.of(2026, 1, 1), true);
+
+        String transferBody = """
+                {
+                  "type": "TRANSFER",
+                  "changeDate": "2026-12-12",
+                  "toHouseholdId": %d,
+                  "relationToHead": "SPOUSE"
+                }
+                """.formatted(target.householdId());
+
+        mockMvc.perform(post("/api/residents/{id}/changes", memberB)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(transferBody))
+                .andExpect(status().isCreated());
+
+        int changesBefore = changeCount();
+
+        String deathBody = """
+                {
+                  "type": "DEATH",
+                  "changeDate": "2026-12-11"
+                }
+                """;
+
+        mockMvc.perform(post("/api/residents/{id}/changes", source.headId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(deathBody))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
+                .andExpect(jsonPath("$.message").value("Ngày không hợp lệ so với các biến đổi trước đó"));
+
+        Map<String, Object> headRow = jdbcTemplate.queryForMap(
+                "SELECT household_id, relation_to_head, status FROM resident WHERE id = ?",
+                source.headId()
+        );
+        assertEquals(source.householdId(), ((Number) headRow.get("household_id")).longValue());
+        assertEquals("HEAD", headRow.get("relation_to_head"));
+        assertEquals("ACTIVE", headRow.get("status"));
+        assertNull(jdbcTemplate.queryForObject(
+                "SELECT move_out_date FROM household WHERE id = ?", Date.class, source.householdId()
+        ));
+        assertEquals("OCCUPIED", jdbcTemplate.queryForObject(
+                "SELECT status FROM apartment WHERE id = ?", String.class, source.apartmentId()
+        ));
+        assertEquals(changesBefore, changeCount());
+    }
 }
