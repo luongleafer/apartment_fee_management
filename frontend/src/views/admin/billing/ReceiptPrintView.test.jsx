@@ -15,14 +15,20 @@ describe('print views', () => {
     expect(screen.getByText(/A-101/)).toBeInTheDocument();
   });
 
-  it('renders apartment scope and payer name from ADR 0009 fields', () => {
+  it('renders documented payerName/paidFor fields (billing.md:413-433)', () => {
+    renderWithProviders(<ReceiptPrintView receipt={billing.paymentDetail} />);
+    expect(screen.getByText('Người nộp tiền: Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.getByText(/Thành tiền:/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Thành tiền: ${formatVnd(billing.paymentDetail.paidFor.obligation.amountDue).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))).toBeInTheDocument();
+  });
+
+  it('renders apartment scope and payer name from flat fallback fields', () => {
     renderWithProviders(
       <ReceiptPrintView
         receipt={{
           id: 1002,
           apartmentId: 3,
-          householdId: null,
-          payerName: 'Nguyễn Văn B',
+          payer: { name: 'Nguyễn Văn B' },
           amount: 100000,
         }}
       />,

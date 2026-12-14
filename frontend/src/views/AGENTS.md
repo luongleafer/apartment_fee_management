@@ -7,7 +7,7 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 
 ## Areas
 
-- `admin/` — board management screens (`apartment`, `bill`, `residence`, `user`, `utilities`);
+- `admin/` — board management screens (`apartment`, `bill`, `billing`, `fee`, `residence`, `user`, `utilities`);
   see [admin/AGENTS.md](admin/AGENTS.md).
 - `auth/signIn/index.jsx` — public sign-in page inside `layouts/auth/Default`
   (`auth.png` illustration, `AuthInput`, decorative "Ghi nhớ đăng nhập" (UI text is Vietnamese — see [frontend AGENTS.md rule 11](../AGENTS.md))).
@@ -45,11 +45,12 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
   current user via `hooks/useMe.js:useMeQuery` (`GET /me`) and passes it to
   `components/profile/*`; `PUT /me` editing lives in `General.js` — `PUT /me`
   is 🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api)
-  (mock-verified, real-backend smoke outstanding)). The legacy
+  (mock-verified and live-smoked 2026-12-14; see PROGRESS M1-08 evidence)). The legacy
   resident payment screen still calls the old home endpoint until M5-01.
 - `user/` & `user/payment/` **(legacy — scheduled for removal in M5-01/M5-03)** —
   resident shell (`/user/profile`, `/user/payment`). `ColumnsTable.js` maps
-  statuses and contains an unused `/payments/process` submit handler;
+  statuses and has no `/payments/process` call (no such string exists under
+  `src`; line 63 is `setData` in the effect) and no direct `api.*` call;
   `PaymentModal.js` is a close-only placeholder. Do not add new features here.
 
 ## Admin list-screen pattern (`views/admin/{apartment,user}`)
@@ -71,4 +72,5 @@ Pages are registered in `src/routes.js` and rendered inside a layout.
 - Destructive/batch actions use `ConfirmModal`.
 - New code must use `utils/formatters` for money and enum display (guardrail 5 in
   [../../AGENTS.md](../../AGENTS.md)); do not add new `Intl.NumberFormat('en-US')`
-  calls. (Current app-code adoption is the utilities screens only.)
+  calls. (Formatters are adopted across the migrated views; `Intl.NumberFormat`
+  itself appears only in `utils/formatters.js` in app code.)

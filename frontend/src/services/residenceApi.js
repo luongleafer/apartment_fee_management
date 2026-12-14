@@ -5,7 +5,7 @@ import { buildPageQuery, buildQueryParams, normalizePageResponse } from 'service
 // Transport for the residence endpoints in
 // docs/knowledge-base/modules/residence.md. Apartment/owner endpoints are
 // 🟢 implemented per the residence.md API table (:301-306, :309-311) and Contract
-// (:332-431) — mock-verified here, real-backend smoke outstanding.
+// (:332-431) — mock-verified here and live-smoked 2026-12-14 (see PROGRESS M2 evidence).
 // Households/residents/temp + exports remain 🟡 planned.
 //
 // ASSUMPTION (still planned/TODO PR2, residence.md:330): the POST /households

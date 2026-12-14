@@ -127,8 +127,9 @@ describe('fixture contract', () => {
     expect(billing.payment.apartmentId).toBe(2);
     expect(billing.payment.householdId).toBe(12);
     expect(billing.payment.payerName).toBe('Nguyễn Văn A');
+    // POST /payments body carries apartmentId (billing.md:342), never householdId.
     expect(billing.paymentRequest).toEqual({
-      householdId: 12,
+      apartmentId: 2,
       method: 'CASH',
       note: 'Nộp tại văn phòng BQT',
       obligationId: 501,
@@ -136,11 +137,11 @@ describe('fixture contract', () => {
       feeTypeId: 4,
       amount: 525000,
     });
-    expect(billing.paymentRequest).not.toHaveProperty('apartmentId');
+    expect(billing.paymentRequest).not.toHaveProperty('householdId');
     expect(billing.paymentRequest).not.toHaveProperty('payerName');
     expect(billing.paymentRequest).not.toHaveProperty('items');
     expect(billing.partialPaymentRequest).toEqual({
-      householdId: 12,
+      apartmentId: 2,
       method: 'TRANSFER',
       note: null,
       obligationId: 501,
@@ -148,9 +149,16 @@ describe('fixture contract', () => {
       feeTypeId: 4,
       amount: 300000,
     });
-    expect(billing.partialPaymentRequest).not.toHaveProperty('apartmentId');
+    expect(billing.partialPaymentRequest).not.toHaveProperty('householdId');
     expect(billing.partialPaymentRequest).not.toHaveProperty('payerName');
     expect(billing.partialPaymentRequest).not.toHaveProperty('items');
+    // Documented payment-detail shape (billing.md:413-433).
+    expect(billing.paymentDetail.payerName).toBe('Nguyễn Văn A');
+    expect(billing.paymentDetail.paidFor.obligation.amountDue).toBe(525000);
+    expect(billing.paymentDetail.paidFor.obligation).not.toHaveProperty('total');
+    expect(billing.paymentDetail.paidFor.apartment).toEqual(expect.objectContaining({ id: 2, code: 'A-101' }));
+    expect(billing.paymentDetail.paidFor.householdId).toBe(12);
+    expect(billing.obligation.apartment).toEqual({ id: 2, code: 'A-101' });
   });
 
   it('uses enum values that have Vietnamese labels', () => {

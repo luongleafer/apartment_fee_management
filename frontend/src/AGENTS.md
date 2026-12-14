@@ -13,7 +13,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   (`AuthGuard` + `AdminLayout`), `/user/*` (`AuthGuard` + `UserLayout`, legacy
   per M5-01), and `/` → `/auth/sign-in`.
 - `routes.js` — single route/navigation registry (`adminRoutes`, `userRoutes`,
-  `authRoutes`). Entries use `{ name, layout, path, icon, component, secondary? }`
+  `authRoutes`). Entries use `{ name, layout, path, icon, component, secondary?, action? }`
   with `path` relative to `layout`. Layouts build `<Route>`s and the sidebar
   renders links only for entries that have an `icon` (iconless routes remain
   routable but hidden).
@@ -26,11 +26,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   proposed [permission matrix](../../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền)
   (marked *Đề xuất* in identity.md and item 1 of
   [00-overview.md#các-điểm-cần-chốt](../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt)).
-  `isRole` from this file is consumed by sign-in and by `services/identityApi.js:readFreshSession` (fresh-token validation after a password change); do not harden fee/billing gating yet.
+  `isRole` from this file is consumed by sign-in and by `services/identityApi.js:readFreshSession` (fresh-token validation after a password change). Fee/billing gating IS wired (see `policy.js` below).
 - `constants/policy.js` — `ACTIONS`, `ACTION_POLICIES`, `ROUTE_POLICIES`, `can`, `canAccessRoute`,
   `filterAuthorizedRoutes`, derived from the same proposed matrix. Since M1-20 the admin
-  layout consumes `filterAuthorizedRoutes` (and `routes.js` tags the account route with
-  `action: ACTIONS.ACCOUNT_MANAGE`); `roles.js:isRole` is consumed by sign-in. Use policy to hide
+  layout consumes `filterAuthorizedRoutes` (and `routes.js` tags routes with optional
+  `action`, e.g. the account route `action: ACTIONS.ACCOUNT_MANAGE`); fee/billing gating is
+  wired the same way (`routes.js` action tags, fee/billing pages call `can()` for
+  write/print actions); `roles.js:isRole` is consumed by sign-in. Use policy to hide
   menus/buttons, never as a backend substitute. Note: the matrix header is *Đề xuất*
   ([identity.md:38](../../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền)) but its
   read/write rows already agree with [fee.md:74](../../docs/knowledge-base/modules/fee.md) and

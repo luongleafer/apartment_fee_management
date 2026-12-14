@@ -31,7 +31,7 @@ export default function BillingPage() {
           </TabPanel>
           <TabPanel px={0}>
             <Alert status="info" mb={4}>
-              Chức năng ghi nhận thanh toán đang chờ phụ trách hợp đồng thống nhất mã căn hộ trong API.
+              Chức năng ghi nhận thanh toán chưa được triển khai gửi yêu cầu.
             </Alert>
             <PaymentsList canPrintReceipt={canPrintReceipt} />
           </TabPanel>

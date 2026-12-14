@@ -72,7 +72,7 @@ export const adminKeys = {
         sort: filters.sort,
         filters: {
           periodId: filters.periodId,
-          householdId: filters.householdId,
+          apartmentId: filters.apartmentId,
           feeTypeId: filters.feeTypeId,
           status: filters.status,
         },

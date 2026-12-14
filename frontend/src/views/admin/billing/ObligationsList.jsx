@@ -21,10 +21,11 @@ import { formatEnumLabel, formatVnd } from 'utils/formatters';
 import { useObligationQuery, useObligationsQuery } from 'hooks/admin/useAdminBilling';
 import ObligationDetail from './ObligationDetail';
 
-// ADR 0009: display apartmentId ?? householdId (snapshot).
+// Contract (billing.md:259-262,285-295): nested apartment {id,code} is
+// primary; flat apartmentCode/apartmentId are defensive fallbacks only.
 export default function ObligationsList({ onSelect }) {
   const [params, setParams] = useState({ page: 0, size: 20 });
-  const [householdInput, setHouseholdInput] = useState('');
+  const [apartmentInput, setApartmentInput] = useState('');
   const [periodInput, setPeriodInput] = useState('');
   const [feeTypeInput, setFeeTypeInput] = useState('');
   const [selected, setSelected] = useState(null);
@@ -45,12 +46,12 @@ export default function ObligationsList({ onSelect }) {
     <Box>
       <HStack mb={3} wrap="wrap">
         <Input
-          aria-label="Mã hộ cần lọc"
-          placeholder="Mã hộ"
+          aria-label="Mã căn hộ cần lọc"
+          placeholder="Mã căn hộ"
           type="number"
-          value={householdInput}
+          value={apartmentInput}
           maxW="180px"
-          onChange={(event) => setHouseholdInput(event.target.value)}
+          onChange={(event) => setApartmentInput(event.target.value)}
         />
         <Input
           aria-label="Mã đợt thu cần lọc"
@@ -76,14 +77,14 @@ export default function ObligationsList({ onSelect }) {
         >
           <option value="">Tất cả trạng thái</option>
           {['UNPAID', 'PARTIAL', 'PAID'].map((status) => (
-            <option key={status} value={status.toLowerCase()}>{formatEnumLabel(status)}</option>
+            <option key={status} value={status}>{formatEnumLabel(status)}</option>
           ))}
         </Select>
         <Button
           onClick={() => setParams((p) => ({
             ...p,
             page: 0,
-            householdId: householdInput.trim() || undefined,
+            apartmentId: apartmentInput.trim() || undefined,
             periodId: periodInput.trim() || undefined,
             feeTypeId: feeTypeInput.trim() || undefined,
           }))}
@@ -103,7 +104,7 @@ export default function ObligationsList({ onSelect }) {
             <Tr key={row.id}>
               <Td>
                 <Button variant="link" onClick={() => choose(row)}>
-                  {row.apartmentCode ?? row.apartmentId ?? row.householdId ?? '—'}
+                  {row.apartment?.code ?? row.apartment?.id ?? row.apartmentCode ?? row.apartmentId ?? '—'}
                 </Button>
               </Td>
               <Td>{row.feeType?.name ?? row.feeTypeId ?? '—'}</Td>

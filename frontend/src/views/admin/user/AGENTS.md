@@ -9,12 +9,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > `GET /admin/users`, detail/create/edit/role/status/reset-password against
 > the frozen identity contract. The backend `/admin/users*` endpoints are
 > 🟢 implemented per [identity.md#api](../../../../../docs/knowledge-base/modules/identity.md#api),
-> so this screen is mock-verified with real-backend smoke outstanding.
+> mock-verified and live-smoked 2026-12-14 (recorded H2 smoke; see
+> [PROGRESS.md](../../../PROGRESS.md) M1 evidence).
 > Contract shapes: [identity.md#api](../../../../../docs/knowledge-base/modules/identity.md#api)
 > (identity.md:260-330) — this screen keeps the edit body of exactly
 > `{fullName,email,phone}` per that contract. Resident fields and delete/batch/notify flows were removed
 > (locking replaces deletion); the legacy notification composer file has
-> been removed (remaining notification removal is tracked as M5-02).
+> been removed (M5-02 done).
 
 ## Files
 

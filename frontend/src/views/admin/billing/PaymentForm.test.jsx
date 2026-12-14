@@ -5,7 +5,7 @@ import { billing, errors } from 'test/fixtures';
 import PaymentForm from './PaymentForm';
 
 describe('PaymentForm staged state', () => {
-  it('keeps validation visible but does not submit while billing decision 7 is unresolved', () => {
+  it('keeps validation visible but does not submit while the submit path is not yet implemented', () => {
     renderWithProviders(
       <PaymentForm obligations={[billing.obligation]} />,
     );

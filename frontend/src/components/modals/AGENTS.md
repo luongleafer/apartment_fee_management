@@ -25,12 +25,12 @@ Generic confirmation dialog built on `BaseModal`.
   `children` (custom body such as a status `Select`), `confirmLabel`,
   `cancelLabel`, `onConfirm`, `isConfirming`, `confirmProps`, `cancelProps`,
   `size` (default `md`).
-- Used for batch status updates (apartment/bill), account lock/unlock, and
-  payment verification.
+- Used for account lock/unlock, apartment delete, fee deactivation,
+  period publish/close, and household move-out (among others).
 
 ## `FilterModal.js`
 
-Config-driven filter form shared by the user/apartment/bill screens.
+Config-driven filter form shared by the user/apartment/residence screens.
 
 - Field config: `{ name, label, column: 0|1, type?, placeholder?, options?,
   defaultValue? }`. With `options` it renders `FormSelect`, otherwise

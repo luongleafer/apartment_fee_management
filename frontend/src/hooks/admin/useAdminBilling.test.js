@@ -44,10 +44,17 @@ describe('useAdminBilling', () => {
   it('uses shared keys and requests the server obligations page', async () => {
     const page = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
     listObligations.mockResolvedValue(page);
-    const params = { householdId: 2, page: 0, size: 20 };
+    const params = { apartmentId: 2, page: 0, size: 20 };
     const { result } = hookWithClient(() => useObligationsQuery(params), queryClient);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(listObligations).toHaveBeenCalledWith(params);
+    // Pin the key shape: reverting adminKeys obligations.list to householdId must fail here.
+    expect(adminKeys.obligations.list(params)).toEqual([
+      'admin',
+      'obligations',
+      'list',
+      { page: 0, size: 20, apartmentId: 2 },
+    ]);
     expect(queryClient.getQueryData(adminKeys.obligations.list(params))).toEqual(page);
   });
 

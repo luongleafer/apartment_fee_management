@@ -30,11 +30,11 @@ describe('BillingPage', () => {
     expect(billingRoute.component.type).toBe(BillingPage);
   });
 
-  it('keeps unresolved payment operations explicit and renders both billing sections', () => {
+  it('keeps the not-yet-implemented payment submission explicit and renders both billing sections', () => {
     renderWithProviders(<BillingPage />);
     expect(screen.getByText('Danh sách công nợ')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Thanh toán' }));
-    expect(screen.getByText(/chờ phụ trách hợp đồng thống nhất/i)).toBeInTheDocument();
+    expect(screen.getByText(/chưa được triển khai gửi yêu cầu/i)).toBeInTheDocument();
   });
 
   it.each([

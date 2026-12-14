@@ -34,7 +34,7 @@ describe('paymentValidation', () => {
     expect(validatePaymentItems([{ obligationId: 501, amount: 100 }], byId)).toEqual([]);
   });
 
-  it('obligation item may carry periodId/feeTypeId (billing.md:247: 0 or matching)', () => {
+  it('obligation item may carry periodId/feeTypeId (billing.md:361-366: fields must correspond)', () => {
     expect(validatePaymentItems([{ obligationId: 501, periodId: 7, feeTypeId: 4, amount: 100 }], byId)).toEqual([]);
     expect(validatePaymentItems([{ obligationId: 501, periodId: 0, feeTypeId: 0, amount: 100 }], byId)).toEqual([]);
   });

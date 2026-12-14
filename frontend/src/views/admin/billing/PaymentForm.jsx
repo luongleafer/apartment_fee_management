@@ -5,8 +5,10 @@ import { API_ERROR_CODES, parseApiError } from 'services/apiErrors';
 import { formatEnumLabel, formatVnd } from 'utils/formatters';
 import { remainingForObligation, validatePaymentItems } from './paymentValidation';
 
-// TODO(billing decision 7): keep this form staged until the payment scope and
-// request DTO are reconciled. This component must not submit or build a request.
+// Staged (M4-06): the POST /payments contract is documented
+// (apartmentId, billing.md:342,361-366) but still planned (yellow);
+// the submit path is simply not implemented yet. This component must
+// not submit or build a request.
 export default function PaymentForm({ obligations = [], serverError }) {
   const obligationsById = useMemo(
     () => Object.fromEntries(obligations.map((o) => [o.id, o])),
@@ -53,7 +55,7 @@ export default function PaymentForm({ obligations = [], serverError }) {
     <Box>
       <VStack align="stretch" spacing={4}>
         <Alert status="info">
-          Chưa thể ghi nhận thanh toán cho đến khi phụ trách hợp đồng thanh toán thống nhất yêu cầu API.
+          Chưa thể ghi nhận thanh toán vì chức năng gửi yêu cầu chưa được triển khai.
         </Alert>
         <FormErrors errors={serverMessage ? [serverMessage] : undefined} />
         {errors.map((err, i) => <Text key={i} color="red.500" fontSize="sm">{err.message}</Text>)}

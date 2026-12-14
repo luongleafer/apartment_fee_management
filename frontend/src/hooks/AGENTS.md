@@ -13,7 +13,8 @@ wrapper around a caller-supplied blob-export request, not server state.
   outside `adminKeys`): `GET /me` via `services/identityApi.js:getMe`, enabled
   only when a token is stored, and syncs the result into the stored user
   (`services/session.js:setStoredUser`). Consumers: `AuthGuard`, the
-  forced-change screen, and `views/common/Profile.jsx`.
+  forced-change screen, `views/common/Profile.jsx`, the admin layout,
+  the navbar, and the admin index pages.
 
 - `useBlobExport.js` — `useBlobExport({ successMessage }?)` →
   `{ isExporting, runBlobExport }`: runs a caller-supplied
@@ -34,7 +35,8 @@ wrapper around a caller-supplied blob-export request, not server state.
   `services/residenceApi.js`. All mutations invalidate
   `adminKeys.apartments.root` (owners nested under it). The apartment/owner
   backend endpoints are 🟢 implemented per [residence.md API table](../../../docs/knowledge-base/modules/residence.md#api-nháp)
-  — this hook is mock-verified, real-backend smoke outstanding. `update` takes `{ id, payload }` like
+  — mock-verified and live-smoked 2026-12-14 (recorded H2 smoke; see
+  [PROGRESS.md](../../PROGRESS.md) M2 evidence). `update` takes `{ id, payload }` like
   `useAdminUsers` (the legacy payload-with-id shape and `batchUpdateStatus`
   are removed).
 - `useAdminFee.js` — fee-type/period list and detail queries plus create,
@@ -43,8 +45,9 @@ wrapper around a caller-supplied blob-export request, not server state.
 - `useAdminBilling.js` — obligations/payment list and obligation/receipt/notice
   detail queries; publish and close mutations (`useBillingMutations`) invalidate
   the shared period, obligation, and payment roots. There is no cancel mutation
-  and payment submission is intentionally absent pending billing decisions 7
-  and 8.
+  and payment submission is not yet implemented (M4-06/M4-12, pending
+  implementation; the contracts are documented 🟡 — cancel is
+  `POST /payments/{id}/cancel`, billing.md:541).
 - `useAdminUsers.js` — `useUsersQuery(params)` + `useUserMutations()`
   (`create`, `update({ id, payload })`, `changeRole`, `changeStatus`,
   `resetPassword`) via `services/identityApi.js` (`listAdminUsers`/
@@ -52,7 +55,8 @@ wrapper around a caller-supplied blob-export request, not server state.
   `changeAdminUserStatus`/`resetAdminUserPassword`). All mutations
   invalidate `adminKeys.users.root`. The `/admin/users*` backend endpoints are
   🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) —
-  this hook is mock-verified, real-backend smoke outstanding.
+  mock-verified and live-smoked 2026-12-14 (recorded H2 smoke; see
+  [PROGRESS.md](../../PROGRESS.md) M1 evidence).
   Account detail is fetched directly
   via `identityApi.getAdminUser` in `UserTable.openWithDetail`
   (view/edit prefill); there is no detail-query hook.

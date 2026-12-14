@@ -22,9 +22,9 @@ describe('billingApi', () => {
     api.get.mockResolvedValue({ data: billing.obligationPage });
     await expect(listObligations({
       periodId: 7,
-      householdId: 2,
+      apartmentId: 2,
       feeTypeId: 4,
-      status: 'unpaid',
+      status: 'UNPAID',
       page: 0,
       size: 20,
     })).resolves.toEqual(billing.obligationPage);
@@ -33,9 +33,9 @@ describe('billingApi', () => {
         page: 0,
         size: 20,
         periodId: 7,
-        householdId: 2,
+        apartmentId: 2,
         feeTypeId: 4,
-        status: 'unpaid',
+        status: 'UNPAID',
       },
     });
   });

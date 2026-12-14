@@ -3,7 +3,7 @@ import { buildPageQuery, normalizePageResponse } from 'services/pagination';
 
 export function listObligations({
   periodId,
-  householdId,
+  apartmentId,
   feeTypeId,
   status,
   page,
@@ -14,7 +14,7 @@ export function listObligations({
     page,
     size,
     sort,
-    filters: { periodId, householdId, feeTypeId, status },
+    filters: { periodId, apartmentId, feeTypeId, status },
   });
   return api.get('/obligations', { params }).then((response) =>
     normalizePageResponse(response.data, params),

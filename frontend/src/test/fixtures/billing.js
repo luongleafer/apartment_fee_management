@@ -1,9 +1,16 @@
 // Request fixtures follow the documented flat POST /payments body
-// (billing.md:235-245); payment/paymentDetail are response shapes.
-// Payment submission remains gated until its request DTO is confirmed.
+// (billing.md:336-366). Of the response fixtures, only paymentDetail
+// follows the documented GET /payments/{id} shape (billing.md:394-458);
+// the flat `payment` fixture is the provisional, undocumented
+// GET /payments list row. The POST /payments contract is documented
+// (apartmentId, billing.md:342) but still planned (yellow); the
+// submit path is simply not implemented in the frontend yet.
 
 export const obligation = {
   id: 501,
+  collectionPeriod: { id: 7, name: 'Đợt tháng 12/2026' },
+  feeType: { id: 4, name: 'Phí quản lý' },
+  apartment: { id: 2, code: 'A-101' },
   periodId: 7,
   apartmentId: 2,
   householdId: 12,
@@ -24,7 +31,7 @@ export const obligationPage = {
 };
 
 export const paymentRequest = {
-  householdId: 12,
+  apartmentId: 2,
   method: 'CASH',
   note: 'Nộp tại văn phòng BQT',
   obligationId: 501,
@@ -60,9 +67,9 @@ export const paymentDetail = {
   method: 'CASH',
   amount: 525000,
   paidAt: '2026-12-08T09:30:00',
-  payer: { name: 'Nguyễn Văn A' },
   paidFor: {
-    obligation: { id: 501, unitPrice: 7000, quantity: 75, total: 525000 },
+    obligation: { id: 501, unitPrice: 7000, quantity: 75, amountDue: 525000 },
+    householdId: 12,
     apartment: { id: 2, code: 'A-101', floor: 1 },
     feeType: { id: 4, name: 'Phí quản lý' },
     collectionPeriod: { id: 7, name: 'Đợt tháng 12/2026' },
@@ -79,7 +86,7 @@ export const paymentPage = {
 };
 
 export const partialPaymentRequest = {
-  householdId: 12,
+  apartmentId: 2,
   method: 'TRANSFER',
   note: null,
   obligationId: 501,

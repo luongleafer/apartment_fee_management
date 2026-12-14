@@ -49,7 +49,7 @@ The JWT is never decoded anywhere in app code.
 Self-service identity transport per
 [identity.md](../../../docs/knowledge-base/modules/identity.md):
 `getMe()` → `GET /me` (🟢 per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api)), `updateMe({fullName,email,phone})` → `PUT /me`
-(only those three fields; 🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) — mock-verified, real-backend smoke outstanding),
+(only those three fields; 🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) — mock-verified and live-smoked 2026-12-14, see [PROGRESS.md](../../PROGRESS.md) M1-08 evidence),
 `changePassword({currentPassword,newPassword})` → `PUT /me/password`
 (no `userId`; 🟢). **Fresh-token duty:** `PUT /me/password` returns 200 with a
 fresh `LoginResponse {token,expiresAt,user}` and revokes pre-change tokens, so
@@ -63,7 +63,8 @@ Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
 fields — shared by the forced-change screen and the profile modal. Account
 administration below (`/admin/users*`) is 🟢 implemented per
 [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api): built
-against the documented contract and mock-verified, real-backend smoke outstanding.
+against the documented contract, mock-verified and live-smoked 2026-12-14
+(recorded H2 smoke; see [PROGRESS.md](../../PROGRESS.md) M1 evidence).
 **Temporary-password transport:** `createAdminUser` includes
 `temporaryPassword` in the POST body only for a non-empty string (omitted
 for undefined/null/`''`, so the server generates one);
@@ -107,16 +108,22 @@ Fee transport per [fee.md](../../../docs/knowledge-base/modules/fee.md)
 `updatePeriodFees` (PATCH `/periods/{id}/fees` with
 `{ feeTypeId, overrideUnitPrice, action }`). Billing transport per
 [billing.md](../../../docs/knowledge-base/modules/billing.md) (🟡 planned):
-`listObligations`/`getObligation`, `publishPeriod`/`closePeriod`,
-`listPayments`, `getReceipt` (`GET /payments/{id}` — the detail-section path;
-see PROGRESS decision 9), `getPeriodNotices`. There is deliberately no
-`POST /payments` submit and no cancel transport (decisions 7/8). Lists use
+`listObligations` (filters `periodId`/`apartmentId`/`feeTypeId`/`status`
+per billing.md:285-295)/`getObligation`, `publishPeriod`/`closePeriod`,
+`listPayments` (flagged undocumented-assumption: `GET /payments` list is
+absent from billing.md), `getReceipt` (`GET /payments/{id}` — both the
+endpoint table (billing.md:145) and the detail section (billing.md:394)
+document it; PROGRESS decision 9 resolved), `getPeriodNotices`. There is
+no `POST /payments` submit and no cancel transport yet — unwired pending
+implementation (M4-06/M4-12); both contracts are documented 🟡
+(`POST /payments` with `apartmentId`, billing.md:336-366; cancel
+`POST /payments/{id}/cancel`, billing.md:541). Lists use
 `buildPageQuery`/`normalizePageResponse`; query keys live in `adminKeys.js`.
 
 ### `residenceApi.js`
 
 Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
-(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; apartments/owners 🟢 implemented per residence.md API table :301-306, :309-311 — mock-verified, real-backend smoke outstanding; households/residents/temp + exports 🟡 planned — mock-verified only): apartments
+(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; apartments/owners 🟢 implemented per residence.md API table :301-306, :309-311 — mock-verified and live-smoked 2026-12-14 (recorded H2 smoke; see PROGRESS M2 evidence); households/residents/temp + exports remain 🟡 planned/mock-only — mock-verified only): apartments
 `listApartments`/`getApartment`/`createApartment`/`updateApartment`/`deleteApartment`/
 `listApartmentFloors`, owners `listApartmentOwners`/`createApartmentOwner`/`updateApartmentOwner`
 (no delete — transfers close `toDate`, ADR 0008), then `listHouseholds`/`getHousehold`/

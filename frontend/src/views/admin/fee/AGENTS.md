@@ -1,10 +1,10 @@
 # src/views/admin/fee/ — fee types and periods
 
-Parent rules: [../../../../AGENTS.md](../../../../AGENTS.md), [../../admin/AGENTS.md](../AGENTS.md).
-Contract (Vietnamese source of truth): [fee.md](../../../../docs/knowledge-base/modules/fee.md).
+Parent rules: [../../../../AGENTS.md](../../../../AGENTS.md), [../AGENTS.md](../AGENTS.md).
+Contract (Vietnamese source of truth): [fee.md](../../../../../docs/knowledge-base/modules/fee.md).
 
 > Integrated under `/admin/fee`; endpoint shapes and state rules follow
-> [fee.md](../../../../docs/knowledge-base/modules/fee.md). UI verification is
+> [fee.md](../../../../../docs/knowledge-base/modules/fee.md). UI verification is
 > fixture/mock-based; backend smoke remains separate evidence.
 
 ## Files

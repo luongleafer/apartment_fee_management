@@ -36,9 +36,10 @@ export function normalizePaymentItems(items) {
 /**
  * Validate payment items. Returns [{index?, obligationId?, code?, message}].
  * Obligation items: obligationId (periodId/feeTypeId may co-exist per
- * billing.md:247 — values 0 or matching the obligation; the client cannot
- * verify "matching" without obligation data, so co-presence alone is not
- * invalid). Voluntary items: periodId+feeTypeId, no obligationId, uncapped. Duplicate
+ * billing.md:361-366 — when present they must correspond to the obligation
+ * and its apartment; correspondence is enforced server-side with
+ * 409 CONFLICT_PAYMENT (billing.md:385-392), so co-presence alone is not
+ * invalid here). Voluntary items: periodId+feeTypeId, no obligationId, uncapped. Duplicate
  * obligationIds are summed and checked against remaining -> OVERPAYMENT.
  * Unknown-obligation cap: only when obligationsById is non-empty (a map was
  * actually provided) does an obligationId absent from it yield
