@@ -47,11 +47,11 @@ MySQL không có partial unique index (kiểu `UNIQUE ... WHERE ...`). Thay vào
 generated **chỉ có giá trị khi dòng đang hiệu lực**, rồi đặt `UNIQUE` lên cột đó. `UNIQUE` cho
 phép nhiều `NULL`, nên chỉ các dòng đang hiệu lực mới bị so trùng.
 
-| Cột generated | Bảng | Biểu thức | Chặn |
-|---|---|---|---|
-| `head_of_household_id` | `resident` | `CASE WHEN relation_to_head = 'HEAD' AND status = 'ACTIVE' THEN household_id END` | 2 chủ hộ trong một hộ |
-| `primary_owner_apartment_id` | `apartment_owner` | `CASE WHEN is_primary AND to_date IS NULL THEN apartment_id END` | 2 đại diện sở hữu một căn |
-| `active_apartment_id` | `household` | `CASE WHEN move_out_date IS NULL THEN apartment_id END` | 2 hộ đang ở cùng một căn |
+| Cột generated                | Bảng              | Biểu thức                                                                         | Chặn                      |
+| ---------------------------- | ----------------- | --------------------------------------------------------------------------------- | ------------------------- |
+| `head_of_household_id`       | `resident`        | `CASE WHEN relation_to_head = 'HEAD' AND status = 'ACTIVE' THEN household_id END` | 2 chủ hộ trong một hộ     |
+| `primary_owner_apartment_id` | `apartment_owner` | `CASE WHEN is_primary AND to_date IS NULL THEN apartment_id END`                  | 2 đại diện sở hữu một căn |
+| `active_apartment_id`        | `household`       | `CASE WHEN move_out_date IS NULL THEN apartment_id END`                           | 2 hộ đang ở cùng một căn  |
 
 Ví dụ với `resident`:
 
@@ -112,13 +112,13 @@ căn đó, có thể sở hữu nhiều căn, một căn có thể đồng sở 
 
 ### `household`
 
-| Cột | Kiểu | Ràng buộc | Mới/Đổi | Ý nghĩa |
-|---|---|---|---|---|
-| `id` | BIGINT | PK | | |
-| `apartment_id` | BIGINT | FK → `apartment.id`, NOT NULL | | Căn hộ đang ở |
-| `move_in_date` | DATE | NOT NULL | | Ngày chuyển đến |
-| `move_out_date` | DATE | NULL, `>= move_in_date` | Đổi | `NULL` = hộ đang ở. Thay cho cột `status` đã bỏ |
-| `active_apartment_id` | BIGINT | generated, UNIQUE | Mới | `apartment_id` nếu `move_out_date IS NULL`, ngược lại `NULL` |
+| Cột                   | Kiểu   | Ràng buộc                     | Mới/Đổi | Ý nghĩa                                                      |
+| --------------------- | ------ | ----------------------------- | ------- | ------------------------------------------------------------ |
+| `id`                  | BIGINT | PK                            |         |                                                              |
+| `apartment_id`        | BIGINT | FK → `apartment.id`, NOT NULL |         | Căn hộ đang ở                                                |
+| `move_in_date`        | DATE   | NOT NULL                      |         | Ngày chuyển đến                                              |
+| `move_out_date`       | DATE   | NULL, `>= move_in_date`       | Đổi     | `NULL` = hộ đang ở. Thay cho cột `status` đã bỏ              |
+| `active_apartment_id` | BIGINT | generated, UNIQUE             | Mới     | `apartment_id` nếu `move_out_date IS NULL`, ngược lại `NULL` |
 
 Đã bỏ (ADR 0006, 0007):
 
@@ -285,6 +285,8 @@ query, [02-architecture.md](../02-architecture.md#quy-tắc-phụ-thuộc-giữa
 | Method | Trả về | Dùng bởi | Trạng thái | Ghi chú |
 |---|---|---|---|---|
 | `ApartmentQueryService.getApartmentsForBilling()` | `List<BillingApartmentDTO>` | `billing` (phát hành công nợ) | 🟢 implemented | Mọi căn, kể cả căn trống, sắp theo mã căn ([ADR 0009](../decisions/0009-billing-by-apartment.md)) |
+| `ApartmentQueryService.findActiveHouseholdId(Long apartmentId)` | `Optional<Long>` | `billing` và module khác | 🟢 implemented | ID hộ đang ở (`move_out_date IS NULL`) của căn; rỗng nếu căn trống; ném `NotFoundException` nếu căn hộ không tồn tại |
+| `ApartmentQueryService.getApartmentIdOfHousehold(Long householdId)` | `Long` | `billing` và module khác | 🟢 implemented | ID căn hộ của hộ gia đình; ném `NotFoundException` nếu hộ gia đình không tồn tại |
 
 `BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2, Long activeHouseholdId)`.
 `activeHouseholdId` là hộ đang ở (`household.move_out_date IS NULL`) lúc gọi, `null` nếu căn trống.
