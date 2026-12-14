@@ -32,7 +32,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -122,18 +121,6 @@ public class ResidenceEventWriter {
         tempResidence.setToDate(input.toDate());
         tempResidence.setReason(input.reason());
         tempResidenceRepository.save(tempResidence);
-    }
-
-    public void checkTemporaryResidenceInput(
-            ResidenceType type,
-            TemporaryResidenceInput input,
-            String fieldPath
-    ) {
-        List<FieldErrorItem> errors = new ArrayList<>();
-        validateTemporaryResidenceInput(type, input, fieldPath, errors);
-        if (!errors.isEmpty()) {
-            throw new RequestValidationException(errors);
-        }
     }
 
     void validateTemporaryResidenceInput(
@@ -313,19 +300,6 @@ public class ResidenceEventWriter {
         vacate(household.getApartment());
     }
 
-    public List<ResidenceChange> leave(
-            Resident leaver,
-            ResidenceChangeType type,
-            LocalDate date,
-            String note,
-            Household target,
-            RelationToHead targetRelation,
-            NewHeadRequest newHead
-    ) {
-        Household source = requireActiveHousehold(leaver.getHousehold().getId());
-        return leaveLocked(source, leaver, type, date, note, target, targetRelation, newHead);
-    }
-
     List<ResidenceChange> leaveLocked(
             Household source,
             Resident leaver,
@@ -454,17 +428,6 @@ public class ResidenceEventWriter {
         }
     }
 
-    public ResidenceChange succeed(
-            Household household,
-            Resident previousHead,
-            Resident newHead,
-            List<RelationItem> relations,
-            LocalDate date,
-            String note
-    ) {
-        return succeedWithMembers(household, previousHead, newHead, relations, null, date, note);
-    }
-
     ResidenceChange changeHeadLocked(
             Household household,
             Resident newHead,
@@ -523,12 +486,8 @@ public class ResidenceEventWriter {
         flushOrConflict();
 
         if (relations != null && !relations.isEmpty()) {
-            Map<Long, Resident> membersById = loadedMembersById != null
-                    ? loadedMembersById
-                    : indexById(residentRepository.findByHouseholdIdAndStatus(
-                            household.getId(), ResidentStatus.ACTIVE));
             for (RelationItem item : relations) {
-                Resident member = membersById.get(item.residentId());
+                Resident member = loadedMembersById.get(item.residentId());
                 if (member == null) {
                     throw new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE);
                 }

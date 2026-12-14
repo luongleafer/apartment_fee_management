@@ -209,6 +209,9 @@ Nhân khẩu có họ tên, ngày sinh, CCCD, số điện thoại: là dữ li�
 - File dump, file Excel xuất ra có chứa dữ liệu: không đăng lên chỗ công khai.
 - Xuất thông tin dân cư chỉ ADMIN và STAFF làm được
   ([ma trận phân quyền](modules/identity.md#ma-trận-phân-quyền)).
+- Không ghi CCCD, số điện thoại ra log; log SQL lỗi của Hibernate
+  (`org.hibernate.engine.jdbc.spi.SqlExceptionHelper`) bị tắt trong `application.properties` để lỗi
+  vi phạm `UNIQUE` không làm lộ CCCD.
 
 ### Trong code
 

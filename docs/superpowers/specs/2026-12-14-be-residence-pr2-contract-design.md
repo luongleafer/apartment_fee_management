@@ -1,5 +1,12 @@
 # Design: contract residence PR 2 (hộ, nhân khẩu, biến đổi nhân khẩu)
 
+> **Lưu ý:** File này ghi lại thiết kế tại thời điểm quyết định. Hành vi chính thức là contract
+> trong [docs/knowledge-base/modules/residence.md](../../knowledge-base/modules/residence.md#contract-hộ-nhân-khẩu-biến-đổi-nhân-khẩu)
+> (mục **"Contract: hộ, nhân khẩu, biến đổi nhân khẩu"**); khi khác nhau thì contract là nguồn đúng.
+> Các điểm đã đổi sau thiết kế: luật `temp_residence` và cấm chồng thời gian giữa các hộ cùng căn ở
+> `PUT /households/{id}` / `POST /households`; thứ tự ghi khi đổi chủ hộ; khóa bi quan
+> `PESSIMISTIC_WRITE` + mức cô lập `READ_COMMITTED` thay cho chỉ "UNIQUE + transaction".
+
 > Ngày: 2026-12-14 · Phụ trách: Sơn · Nhánh: `feature/be-residence-households`
 
 ## Mục đích

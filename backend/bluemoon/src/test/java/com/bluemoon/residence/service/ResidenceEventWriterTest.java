@@ -1,4 +1,4 @@
-package com.bluemoon.residence;
+package com.bluemoon.residence.service;
 
 import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.security.CurrentUser;
@@ -17,7 +17,6 @@ import com.bluemoon.residence.repository.HouseholdRepository;
 import com.bluemoon.residence.repository.ResidenceChangeRepository;
 import com.bluemoon.residence.repository.ResidentRepository;
 import com.bluemoon.residence.repository.TempResidenceRepository;
-import com.bluemoon.residence.service.ResidenceEventWriter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,12 +31,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -98,15 +99,20 @@ class ResidenceEventWriterTest {
         household.setApartment(apartment);
         household.setMoveInDate(LocalDate.of(2026, 1, 1));
 
-        Resident previousHead = resident(100L, household, RelationToHead.PARENT);
+        Resident previousHead = resident(100L, household, RelationToHead.HEAD);
         Resident newHead = resident(101L, household, RelationToHead.SPOUSE);
 
-        doThrow(new DataIntegrityViolationException("uk_resident_one_head"))
+        when(residentRepository.findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE))
+                .thenReturn(List.of(previousHead, newHead));
+        when(residenceChangeRepository.findLatestChangeDateOfResident(anyLong()))
+                .thenReturn(Optional.empty());
+        // Flush #1 demotes previousHead; flush #2 promotes newHead and hits UNIQUE conflict.
+        doNothing()
+                .doThrow(new DataIntegrityViolationException("uk_resident_one_head"))
                 .when(residentRepository).flush();
 
-        ConflictException ex = assertThrows(ConflictException.class, () -> writer.succeed(
+        ConflictException ex = assertThrows(ConflictException.class, () -> writer.changeHeadLocked(
                 household,
-                previousHead,
                 newHead,
                 List.of(new RelationItem(100L, RelationToHead.PARENT)),
                 LocalDate.of(2026, 12, 10),
@@ -116,8 +122,9 @@ class ResidenceEventWriterTest {
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
         assertEquals("CONFLICT", ex.getCode());
         assertEquals("Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại", ex.getMessage());
+        assertEquals(RelationToHead.PARENT, previousHead.getRelationToHead());
         assertEquals(RelationToHead.HEAD, newHead.getRelationToHead());
-        verify(residentRepository).flush();
+        verify(residentRepository, times(2)).flush();
         verify(residenceChangeRepository, never()).save(any());
     }
 
@@ -133,19 +140,22 @@ class ResidenceEventWriterTest {
         household.setApartment(apartment);
         household.setMoveInDate(LocalDate.of(2026, 1, 1));
 
-        Resident previousHead = resident(100L, household, RelationToHead.PARENT);
+        Resident previousHead = resident(100L, household, RelationToHead.HEAD);
         Resident newHead = resident(101L, household, RelationToHead.SPOUSE);
         Resident child = resident(102L, household, RelationToHead.CHILD);
 
         when(residentRepository.findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE))
                 .thenReturn(List.of(previousHead, newHead, child));
+        when(residenceChangeRepository.findLatestChangeDateOfResident(anyLong()))
+                .thenReturn(Optional.empty());
+        // Flush #1 demotes previousHead; flush #2 promotes newHead; flush #3 updates relations and hits UNIQUE conflict.
         doNothing()
+                .doNothing()
                 .doThrow(new DataIntegrityViolationException("uk_resident_one_head"))
                 .when(residentRepository).flush();
 
-        ConflictException ex = assertThrows(ConflictException.class, () -> writer.succeed(
+        ConflictException ex = assertThrows(ConflictException.class, () -> writer.changeHeadLocked(
                 household,
-                previousHead,
                 newHead,
                 List.of(
                         new RelationItem(100L, RelationToHead.PARENT),
@@ -158,8 +168,9 @@ class ResidenceEventWriterTest {
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
         assertEquals("CONFLICT", ex.getCode());
         assertEquals("Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại", ex.getMessage());
+        assertEquals(RelationToHead.HEAD, newHead.getRelationToHead());
         assertEquals(RelationToHead.SIBLING, child.getRelationToHead());
-        verify(residentRepository, times(2)).flush();
+        verify(residentRepository, times(3)).flush();
         verify(residenceChangeRepository, never()).save(any());
     }
 
