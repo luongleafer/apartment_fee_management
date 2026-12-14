@@ -269,6 +269,30 @@ public class ResidenceEventWriter {
             RelationToHead targetRelation,
             NewHeadRequest newHead
     ) {
+        return leaveLocked(
+                source,
+                leaver,
+                type,
+                date,
+                note,
+                target,
+                targetRelation,
+                newHead,
+                "newHead"
+        );
+    }
+
+    List<ResidenceChange> leaveLocked(
+            Household source,
+            Resident leaver,
+            ResidenceChangeType type,
+            LocalDate date,
+            String note,
+            Household target,
+            RelationToHead targetRelation,
+            NewHeadRequest newHead,
+            String newHeadField
+    ) {
         if (type != ResidenceChangeType.DEATH
                 && type != ResidenceChangeType.MOVE_OUT
                 && type != ResidenceChangeType.TRANSFER) {
@@ -325,7 +349,7 @@ public class ResidenceEventWriter {
             return List.of(primary, headChange);
         }
         if (newHead != null) {
-            throw new RequestValidationException("newHead", FIELD_NOT_APPLICABLE_MESSAGE);
+            throw new RequestValidationException(newHeadField, FIELD_NOT_APPLICABLE_MESSAGE);
         }
 
         requireNotBeforeLatestChange(leaver.getId(), date);
@@ -457,7 +481,7 @@ public class ResidenceEventWriter {
         );
     }
 
-    private void requireNotBeforeLatestChange(Long residentId, LocalDate date) {
+    void requireNotBeforeLatestChange(Long residentId, LocalDate date) {
         LocalDate latestChange = residenceChangeRepository
                 .findLatestChangeDateOfResident(residentId)
                 .orElse(null);

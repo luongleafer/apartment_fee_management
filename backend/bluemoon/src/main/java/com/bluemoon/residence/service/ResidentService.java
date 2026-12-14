@@ -1,6 +1,7 @@
 package com.bluemoon.residence.service;
 
 import com.bluemoon.common.exception.BusinessRuleException;
+import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.FieldErrorItem;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.exception.RequestValidationException;
@@ -17,6 +18,7 @@ import com.bluemoon.residence.entity.ResidenceChangeType;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.Resident;
 import com.bluemoon.residence.entity.ResidentStatus;
+import com.bluemoon.residence.repository.HouseholdRepository;
 import com.bluemoon.residence.repository.ResidenceChangeRepository;
 import com.bluemoon.residence.repository.ResidentRepository;
 import org.springframework.data.domain.Page;
@@ -30,6 +32,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -41,17 +45,20 @@ public class ResidentService {
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("fullName", "dateOfBirth");
     private static final Set<String> IGNORE_CASE_SORT_FIELDS = Set.of("fullName");
 
+    private final HouseholdRepository householdRepository;
     private final ResidentRepository residentRepository;
     private final ResidenceChangeRepository residenceChangeRepository;
     private final AccountQueryService accountQueryService;
     private final ResidenceEventWriter eventWriter;
 
     public ResidentService(
+            HouseholdRepository householdRepository,
             ResidentRepository residentRepository,
             ResidenceChangeRepository residenceChangeRepository,
             AccountQueryService accountQueryService,
             ResidenceEventWriter eventWriter
     ) {
+        this.householdRepository = householdRepository;
         this.residentRepository = residentRepository;
         this.residenceChangeRepository = residenceChangeRepository;
         this.accountQueryService = accountQueryService;
@@ -119,7 +126,7 @@ public class ResidentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResidentResponse add(Long householdId, AddResidentRequest request) {
         if (request.residentId() != null) {
-            throw new UnsupportedOperationException("Adding an existing resident is not implemented yet");
+            return addExistingResident(householdId, request);
         }
 
         validateNewResidentAddRequest(request);
@@ -172,6 +179,122 @@ public class ResidentService {
         }
 
         return ResidentResponse.of(resident);
+    }
+
+    private ResidentResponse addExistingResident(Long householdId, AddResidentRequest request) {
+        validateExistingResidentAddRequest(request);
+
+        // Fetch only household_id first so Resident is not cached in the persistence context before locking;
+        // findWithLockById below then loads the latest committed Resident row after acquiring household locks.
+        Long oldHouseholdId = residentRepository.findHouseholdIdById(request.residentId())
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân khẩu"));
+
+        Optional<Household> targetOpt;
+        if (householdId.equals(oldHouseholdId)) {
+            targetOpt = householdRepository.findWithLockById(householdId);
+        } else {
+            // Lock both households in ascending ID order to avoid deadlocks with concurrent operations.
+            Long firstId = Math.min(householdId, oldHouseholdId);
+            Long secondId = Math.max(householdId, oldHouseholdId);
+            Optional<Household> first = householdRepository.findWithLockById(firstId);
+            Optional<Household> second = householdRepository.findWithLockById(secondId);
+            targetOpt = householdId.equals(firstId) ? first : second;
+        }
+
+        Resident resident = residentRepository.findWithLockById(request.residentId())
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân khẩu"));
+        if (!Objects.equals(resident.getHousehold().getId(), oldHouseholdId)) {
+            throw new ConflictException(ResidenceEventWriter.CONCURRENT_MODIFICATION_MESSAGE);
+        }
+
+        Household target = targetOpt
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hộ"));
+        if (target.getMoveOutDate() != null) {
+            throw new BusinessRuleException(
+                    "HOUSEHOLD_ENDED",
+                    "Hộ đã chuyển đi, không thể thay đổi"
+            );
+        }
+
+        if (resident.getStatus() == ResidentStatus.ACTIVE) {
+            throw new BusinessRuleException(
+                    "BUSINESS_RULE_VIOLATION",
+                    "Nhân khẩu đang ở BlueMoon, hãy dùng chuyển hộ"
+            );
+        }
+        if (resident.getStatus() == ResidentStatus.DECEASED) {
+            throw new BusinessRuleException("BUSINESS_RULE_VIOLATION", "Nhân khẩu đã mất");
+        }
+        if (request.relationToHead() == RelationToHead.HEAD) {
+            throw new BusinessRuleException(
+                    "INVALID_RELATIONS",
+                    "Đổi chủ hộ phải dùng thao tác đổi chủ hộ"
+            );
+        }
+
+        LocalDate changeDate = request.changeDate();
+        eventWriter.requireNotBefore(changeDate, resident.getDateOfBirth());
+        eventWriter.requireNotBefore(changeDate, target.getMoveInDate());
+        eventWriter.requireNotBeforeLatestChange(resident.getId(), changeDate);
+        if (request.residenceType() == ResidenceType.TEMPORARY) {
+            eventWriter.validateTemporaryResidenceDates(request.temporaryResidence(), changeDate);
+        }
+
+        resident.setHousehold(target);
+        resident.setRelationToHead(request.relationToHead());
+        resident.setResidenceType(request.residenceType());
+        resident.setStatus(ResidentStatus.ACTIVE);
+        eventWriter.flushOrConflict();
+
+        eventWriter.log(
+                ResidenceChangeType.MOVE_IN,
+                resident,
+                target,
+                null,
+                null,
+                request.relationToHead(),
+                changeDate,
+                request.note()
+        );
+        if (request.residenceType() == ResidenceType.TEMPORARY) {
+            eventWriter.addTemporaryResidence(resident, request.temporaryResidence(), changeDate);
+        }
+
+        return ResidentResponse.of(resident);
+    }
+
+    private void validateExistingResidentAddRequest(AddResidentRequest request) {
+        List<FieldErrorItem> errors = new ArrayList<>();
+        if (request.fullName() != null) {
+            errors.add(new FieldErrorItem("fullName", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+        }
+        if (request.dateOfBirth() != null) {
+            errors.add(new FieldErrorItem("dateOfBirth", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+        }
+        if (request.gender() != null) {
+            errors.add(new FieldErrorItem("gender", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+        }
+        if (request.idNumber() != null) {
+            errors.add(new FieldErrorItem("idNumber", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+        }
+        if (request.changeType() != ResidenceChangeType.MOVE_IN) {
+            errors.add(new FieldErrorItem("changeType", "Loại biến đổi không hợp lệ"));
+        } else {
+            if (request.changeDate() == null) {
+                errors.add(new FieldErrorItem("changeDate", "Không được để trống"));
+            } else if (eventWriter.isFuture(request.changeDate())) {
+                errors.add(new FieldErrorItem("changeDate", "Ngày không được ở tương lai"));
+            }
+        }
+        eventWriter.validateTemporaryResidenceInput(
+                request.residenceType(),
+                request.temporaryResidence(),
+                "temporaryResidence",
+                errors
+        );
+        if (!errors.isEmpty()) {
+            throw new RequestValidationException(errors);
+        }
     }
 
     private void validateNewResidentAddRequest(AddResidentRequest request) {
