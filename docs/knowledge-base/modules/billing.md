@@ -53,6 +53,7 @@ Biểu diễn các khoản nộp đến thủ quỹ/ban quản lý tòa nhà.
 | `fee_type_id`   | `BIGINT`       |                                                                                  | Mã loại phí tương ứng với khoản nộp                            |                                                         |
 | `household_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `household`                                     | Mã hộ dân đang sống ở căn hộ tại thời điểm thực hiện khoản nộp | Có thể là `NULL` nếu không có hộ dân sống trong căn hộ. |
 | `apartment_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `apartment`, `NOT NULL`                         | Mã căn hộ tương ứng với khoản nộp                              |                                                         |
+| `payer_name`    | `VARCHAR(100)` | Tên người nộp thực tế, có thể `NULL`                                             |                                                                |                                                         |
 | `amount`        | `BIGINT`       | `>0`                                                                             | Số tiền đã nộp                                                 |                                                         |
 | `method`        | `VARCHAR(20)`  | `CASH \| TRANSFER`                                                               | Phương thức nộp                                                |                                                         |
 | `note`          | `VARCHAR(100)` |                                                                                  | Ghi chú khoản nộp                                              |                                                         |
@@ -119,12 +120,12 @@ Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trậ
 | GET    | `/obligations/{id}`                | all               | 🟡 planned | `GET /api/admin/bills/{id}`, `GET /api/bills/{id}`                                                                                                                            |
 | GET    | `/households/{id}/obligations`     | all               | 🟡 planned | —                                                                                                                                                                             |
 | POST   | `/payments`                        | ADMIN, ACCOUNTANT | 🟡 planned | `POST /api/admin/bills/{id}/confirm-payment`, `POST /api/bills/{id}/mark-paid`, `POST /api/bills/batch-update-status`                                                         |
-| GET    | `/payments`                        | all               | 🟡 planned | —                                                                                                                                                                             |
-| GET    | `/payments/{id}/receipt`           | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
-| POST   | `/payments/{id}/cancel`            | ADMIN             | 🟡 planned | —                                                                                                                                                                             |
+| GET    | `/payments/{id}`                   | all               | 🟡 planned | —                                                                                                                                                                             |
 | GET    | `/periods/{id}/notices`            | ADMIN, ACCOUNTANT | 🟡 planned | —                                                                                                                                                                             |
+| PATCH  | `/payments/{id}/cancel`            | ADMIN             | 🟡 planned | —                                                                                                                                                                             |
 | POST   | `/periods/{id}/utility-bills` (v2) | ADMIN, ACCOUNTANT | 🟡 planned | FE `POST /api/utility-bills/generate` (chưa từng có ở backend)                                                                                                                |
 | —      | —                                  | —                 | —          | `POST /api/admin/bills`, `PUT /api/admin/bills/edit/{id}`, `DELETE /api/admin/bills/{id}`, `DELETE /api/bills/{id}` — **bỏ**: công nợ sinh qua đợt thu, không tạo/sửa/xóa tay |
+
 
 ### `POST /periods/{id}/publish`
 
@@ -133,11 +134,14 @@ Phát hành đợt thu phí: Tạo công nợ (nếu có) dựa trên các loạ
 Response: `204` nếu phát hành thành công.
 Trường hợp lỗi:
 
-| Lỗi                                | HTTP Status | `code`             | `message`                                               |
-| ---------------------------------- | ----------- | ------------------ | ------------------------------------------------------- |
-| Đợt thu không tồn tại              | `404`       | `NOT_FOUND`        | `Không tìm thấy đợt thu phí với mã {id}`                |
-| Đợt thu không ở trạng thái `DRAFT` | `409`       | `PERIOD_PUBLISHED` | `Không thể phát hành đợt thu đã phát hành hoặc đã đóng` |
-| Phát hành đợt thu sau hạn nộp phí  | `422`       | `CANNOT_PUBLISH`   | `Không thể phát hành đợt thu sau hạn nộp phí`           |
+| Lỗi                                                     | HTTP Status | `code`             | `message`                                               |
+| ------------------------------------------------------- | ----------- | ------------------ | ------------------------------------------------------- |
+| Đợt thu không tồn tại                                   | `404`       | `NOT_FOUND`        | `Không tìm thấy đợt thu phí với mã {id}`                |
+| Đợt thu không ở trạng thái `DRAFT`                      | `409`       | `PERIOD_PUBLISHED` | `Không thể phát hành đợt thu đã phát hành hoặc đã đóng` |
+| Phát hành đợt thu sau hạn nộp phí                       | `422`       | `CANNOT_PUBLISH`   | `Không thể phát hành đợt thu sau hạn nộp phí`           |
+| Phát hành đợt thu phí chứa loại phí không còn hoạt động | `422`       | `INACTIVE_FEE`     | `Đợt thu phí chứa loại phí không hợp lệ.`               |
+| Phát hành đợt thu phí trống                             | `422`       | `EMPTY_PERIOD`     | `Đợt thu phí chưa được thêm loại phí nào.`              |
+
 
 
 
@@ -185,13 +189,29 @@ Response:
 ```json
 {
 	"id": 0, // mã công nợ
-	"collectionPeriod": {/*...*/}, // đợt thu
-	"feeType": {/*...*/}, // loại phí
+	"collectionPeriod": {
+		"id": 0,
+		"name": "",
+		"type": "",
+		"startDate": "",
+		"endDate": "",
+		"paymentDueDate": "",
+	}, // đợt thu
+	"feeType": {
+		"id": 0,
+		"name": ""
+	}, // loại phí
+	"apartment": {
+		"id": 0,
+		"code": "",
+		"status": ""
+	}, //căn hộ
 	"householdId": 0, // mã hộ gia đình
 	"unitPrice": 0, // đơn giá
 	"quantity": 0, // số lượng
 	"amountDue": 0, // tổng khoản tiền phải đóng
-	"amountPaid": 0 // tổng khoản tiền đã đóng 
+	"amountPaid": 0, // tổng khoản tiền đã đóng 
+	"status": ""// trạng thái công nợ, tính toán từ `amountDue` và `amountPaid`
 }
 ```
 
@@ -206,10 +226,27 @@ Trường hợp lỗi:
 Query parameter (tùy chọn):
 - `periodId`: mã đợt thu
 - `feeTypeId`: mã loại phí
-- `householdId`: mã hộ gia đình
+- `apartmentId`: mã căn hộ
 - `status`: trạng thái công nợ (`unpaid`, `partial`, `paid`)
+- `page`, `size`, `sort`: phân trang theo [04-api-conventions.md](../04-api-conventions.md#response-thành-công). Mặc định `page=0`, `size=20`, `sort=id,asc`; `size` tối đa 100. `sort` chỉ nhận `id`, `periodId`, `feeTypeId`, `apartmentId`, `unitPrice`, `quantity`, `amountDue`, `amountPaid`.
 
 Lấy danh sách tất cả công nợ
+
+Response mẫu:
+
+```json
+{
+	"content": [
+		{}
+	],
+	"page": 0,
+	"size": 20,
+	"totalElements": 1,
+	"totalPages": 1,
+}
+```
+
+Trong đó các phần tử của `content` có cấu trúc giống với `GET /obligations/{id}`
 
 
 
@@ -219,7 +256,7 @@ Query parameter (tùy chọn);
 - `feeTypeId`: mã loại phí
 - `status`: trạng thái công nợ (`unpaid`, `partial`, `paid`)
 
-Lấy danh sách công nợ của hộ gia đình có mã `id`.
+Lấy danh sách công nợ của hộ gia đình có mã `id`, Response mẫu tương tự `GET /obligations`. Hộ không có công nợ trả về `content` trống thay vì `404`.
 
 
 Trường hợp lỗi:
@@ -234,33 +271,54 @@ Nhập khoản nộp của hộ gia đình
 
 ```json
 {
-  "householdId": 12, // mã hộ gia đình
+	"apartmentId": 0, // mã căn hộ
   "method": "CASH", // cách thức nộp
   "note": "Nộp tại văn phòng BQT", // ghi chú nộp
   "obligationId": 0, // mã công nợ, optional
   "periodId": 0, // mã đợt thu
   "feeTypeId": 0, // mã loại phí
-  "amount": 0, // khoản tiền nộp
+  "payerName": "", // tên người nộp, optional
+  "amount": 1000, // khoản tiền nộp, > 0
 }
 ```
 
-Nếu trường `obligationId` tồn tại, hai trường `periodId` và `feeTypeId` phải có giá trị `0` hoặc giá trị tương ứng với `obligationId` đó trong bảng `obligation_fee`.
+`apartmentId` luôn tồn tại để quy định khoản nộp thuộc về căn hộ nào. Các trường `obligationId` (nếu có), `periodId` và `feeTypeId` phải tương ứng với `apartmentId` trong bảng `obligation` để tránh xung đột.
 
-Thành công: `200`, body là thông tin khoản nộp vừa tạo.
+Nếu `payerName` không có, ghi lại trong database giá trị `NULL` mà không lấy thông tin từ trường nào khác.
 
-Trường hợp lỗi:
+`periodId` và `feeTypeId` phải tương ứng nhau theo bảng `period_fee`.
 
-| Lỗi                                                            | HTTP Status | `code`                   | `message`                                                    |
-| -------------------------------------------------------------- | ----------- | ------------------------ | ------------------------------------------------------------ |
-| Hộ gia đình/công nợ/đợt thu/loại phí không tồn tại             | `404`       | `NOT_FOUND`              | `Không tìm thấy hộ dân/công nợ/đợt thu/loại phí với mã {id}` |
-| Giá trị `obligationId` mâu thuẫn với `periodId` và `feeTypeId` | `409`       | `CONFLICT_OBLIGATION_ID` | `Mã công nợ mâu thuẫn với mã đợt thu và mã loại phí`         |
-| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ       | `422`       | `OVERPAYMENT`            | `Không được nộp quá số tiền cần nộp của công nợ`             |
+Khi ghi khoản thu, `household_id` sẽ ghi lại snapshot từ hộ gia đình đang sông ở căn hộ (nếu có) qua `ApartmentQueryService`.
+
+Nếu công nợ không ghi rõ nhưng `feeTypeId`, `periodId` và `apartmentId` có gắn với công nợ, giá trị `obligationId` được thay thế bằng việc tra cứu bảng `obligation_fee`. Sau khi kiểm tra tính hợp lệ của dữ liệu, các giá trị sẽ được lưu lại vào bảng `payment`.
+
+Thành công: `201`, `Location` là URI chỉ đến khoản nộp vừa tạo.
+
+Trường hợp lỗi chung:
+
+| Lỗi                                                                                 | HTTP Status | `code`             | `message`                                                               |
+| ----------------------------------------------------------------------------------- | ----------- | ------------------ | ----------------------------------------------------------------------- |
+| Căn hộ/công nợ/đợt thu/loại phí không tồn tại                                       | `404`       | `NOT_FOUND`        | `Không tìm thấy căn hộ/công nợ/đợt thu/loại phí với mã {id}`            |
+| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ                            | `422`       | `OVERPAYMENT`      | `Không được nộp quá số tiền cần nộp của công nợ`                        |
+| Nộp tiền cho đợt thu chưa phát hành hoặc đã đóng                                    | `422`       | `PERIOD_NOT_OPEN`  | `Không thể nộp khoản tiền cho đợt thu chưa phát hành hoặc đã đóng.`     |
+
+Trường hợp lỗi xung đột dữ liệu, dùng chung HTTP status là `409`, `code` là `CONFLICT_PAYMENT`:
+
+
+| Lỗi                                                                                                                                                             | `message`                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Loại phí không nằm trong đợt thu, hay không có bản ghi với `feeTypeId` và `periodId` trong bảng `period_fee`                                                    | `Không tìm thấy loại phí ứng với đợt thu.` |
+| `calc_method` tương ứng với `feeTypeId` không phải `VOLUNTARY` nhưng không tìm thấy `obligationId` cho căn hộ (áp dụng cho các loại phí ở v2, v1 có thể bỏ qua) | `Căn hộ không có công nợ phù hợp.`         |
+| Căn hộ không phải chịu công nợ, hay không có bản ghi với `apartmentId` và `obligationId` trong bảng `obligation_fee`                                            | `Căn hộ không có công nợ này`.             |
+| Các lỗi xung đột khác                                                                                                                                           | `Xung đột dữ liệu khoản nộp`               |
 
 ### `GET /payments/{id}`
 
 Tra cứu thông tin về khoản nộp, phục vụ in hóa đơn hoặc tạo thông báo hủy ở front-end.
 
 Response thành công:
+
+
 
 ```json
 {
@@ -269,10 +327,8 @@ Response thành công:
 	"note": "", // ghi chú khoản nộp
 	"method": "", // cách thức nộp
 	"amount": 0, // số tiền đã nộp
-	"paidAt": "yyyy-mm-dd hh:MM:ss", //thời gian nộp (ngày-tháng-năm giờ:phút:giây),
-	"payer":{
-		"name": "" // tên người trả, là tên chủ hộ hoặc tên người sở hữu căn hộ
-	},
+	"paidAt": "yyyy-MM-ddTHH:mm:ss",
+	"payerName": "", // tên người trả
 	"paidFor": {
 		"obligation": { // công nợ, nếu có
 			"id": 0, // mã công nợ
@@ -283,7 +339,6 @@ Response thành công:
 		"apartment": { // căn hộ ứng với khoản nộp, nếu có
 			"id": 0, // mã định danh căn hộ
 			"code": "",
-			"floor": 0,
 		},
 		"feeType": // khoản phí
 		{
@@ -299,6 +354,7 @@ Response thành công:
 		"id": 0, // mã nhân viên
 		"fullName": "", // họ tên nhân viên nhận khoản nộp
 	},
+	"cancelReason": "" // có thể null nếu không bị hủy
 }
 ```
 
@@ -317,15 +373,18 @@ Request body:
 
 ```json
 {
-	"reason": "..." // lý do hủy khoản thu (không được để trống)
+	"reason": "..." // lý do hủy khoản nộp (không được để trống)
 }
 ```
+
+Nếu khoản nộp đã bị hủy trước đó, lý do hủy sẽ được cập nhật lại.
 
 Response: `204` nếu thành công
 
 Trường hợp lỗi:
 
-| Lỗi                                                       | HTTP Status | `code`          | `message`                                       |
-| --------------------------------------------------------- | ----------- | --------------- | ----------------------------------------------- |
-| Khoản nộp không tồn tại                                   | `404`       | `NOT_FOUND`     | `Không tìm thấy khoản nộp`                      |
-| Khoản nộp nằm trong đợt thu đã kết thúc nên không thể hủy | `422`       | `PERIOD_CLOSED` | `Không thể hủy khoản nộp trong đợt thu đã chốt` |
+| Lỗi                                                       | HTTP Status | `code`              | `message`                                       |
+| --------------------------------------------------------- | ----------- | ------------------- | ----------------------------------------------- |
+| Khoản nộp không tồn tại                                   | `404`       | `NOT_FOUND`         | `Không tìm thấy khoản nộp`                      |
+| Khoản nộp nằm trong đợt thu đã kết thúc nên không thể hủy | `422`       | `PERIOD_CLOSED`     | `Không thể hủy khoản nộp trong đợt thu đã chốt` |
+
