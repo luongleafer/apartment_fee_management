@@ -5,12 +5,14 @@ import com.bluemoon.common.security.CurrentUser;
 import com.bluemoon.residence.dto.CreateHouseholdRequest;
 import com.bluemoon.residence.dto.HeadRequest;
 import com.bluemoon.residence.dto.HouseholdDetailResponse;
+import com.bluemoon.residence.dto.UpdateHouseholdRequest;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.ApartmentStatus;
 import com.bluemoon.residence.entity.Gender;
 import com.bluemoon.residence.entity.Household;
 import com.bluemoon.residence.entity.RelationToHead;
 import com.bluemoon.residence.entity.ResidenceChange;
+import com.bluemoon.residence.entity.ResidenceChangeType;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.Resident;
 import com.bluemoon.residence.entity.ResidentStatus;
@@ -37,12 +39,14 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class HouseholdServiceTest {
@@ -344,5 +348,104 @@ class HouseholdServiceTest {
         inOrder.verify(residentRepository).flush();
         inOrder.verify(residenceChangeRepository).save(any(ResidenceChange.class));
         verify(residentRepository, never()).findById(any());
+    }
+
+    @Test
+    void updateMoveInDateLocksHouseholdAsFirstRepositoryCall() {
+        authenticateStaff();
+
+        HouseholdRepository householdRepository = mock(HouseholdRepository.class);
+        ResidentRepository residentRepository = mock(ResidentRepository.class);
+        ResidenceChangeRepository residenceChangeRepository = mock(ResidenceChangeRepository.class);
+        TempResidenceRepository tempResidenceRepository = mock(TempResidenceRepository.class);
+        ApartmentRepository apartmentRepository = mock(ApartmentRepository.class);
+        Clock fixedClock = Clock.fixed(
+                Instant.parse("2026-12-14T03:00:00.987654321Z"),
+                ZoneId.of("Asia/Ho_Chi_Minh")
+        );
+
+        ResidenceEventWriter eventWriter = new ResidenceEventWriter(
+                householdRepository,
+                residentRepository,
+                residenceChangeRepository,
+                tempResidenceRepository,
+                fixedClock
+        );
+        HouseholdService service = new HouseholdService(
+                householdRepository,
+                residentRepository,
+                apartmentRepository,
+                eventWriter
+        );
+
+        Apartment apartment = new Apartment();
+        apartment.setId(1L);
+        apartment.setCode("1201");
+        apartment.setStatus(ApartmentStatus.OCCUPIED);
+
+        Household household = new Household();
+        household.setId(10L);
+        household.setApartment(apartment);
+        household.setMoveInDate(LocalDate.of(2026, 12, 10));
+
+        Resident head = new Resident();
+        head.setId(100L);
+        head.setHousehold(household);
+        head.setFullName("Trần Văn A");
+        head.setDateOfBirth(LocalDate.of(1985, 3, 2));
+        head.setGender(Gender.MALE);
+        head.setRelationToHead(RelationToHead.HEAD);
+        head.setResidenceType(ResidenceType.PERMANENT);
+        head.setStatus(ResidentStatus.ACTIVE);
+
+        ResidenceChange foundingRow = new ResidenceChange();
+        foundingRow.setId(50L);
+        foundingRow.setResident(head);
+        foundingRow.setHousehold(household);
+        foundingRow.setType(ResidenceChangeType.MOVE_IN);
+        foundingRow.setRelationToHead(RelationToHead.HEAD);
+        foundingRow.setChangeDate(LocalDate.of(2026, 12, 10));
+
+        when(householdRepository.findWithLockById(10L)).thenReturn(Optional.of(household));
+        when(residenceChangeRepository.findFirstByHouseholdIdOrderByIdAsc(10L))
+                .thenReturn(Optional.of(foundingRow));
+        when(residenceChangeRepository.findEarliestChangeDateInHouseholdExcluding(10L, 50L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 12, 11)));
+        when(residenceChangeRepository.findLatestChangeDateOfResidentBefore(100L, 50L))
+                .thenReturn(Optional.empty());
+        when(tempResidenceRepository.findByResidentIdAndFromDateGreaterThanEqual(100L, LocalDate.of(2026, 12, 10)))
+                .thenReturn(List.of());
+        when(residentRepository.findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE))
+                .thenReturn(List.of(head));
+
+        HouseholdDetailResponse response = service.updateMoveInDate(
+                10L,
+                new UpdateHouseholdRequest(LocalDate.of(2026, 12, 8))
+        );
+
+        assertEquals(LocalDate.of(2026, 12, 8), response.moveInDate());
+        assertEquals(LocalDate.of(2026, 12, 8), foundingRow.getChangeDate());
+        assertEquals(LocalDate.of(2026, 12, 10), foundingRow.getOriginalChangeDate());
+        assertNotNull(foundingRow.getCorrectedAt());
+        assertEquals(0, foundingRow.getCorrectedAt().getNano());
+        assertEquals(1L, foundingRow.getCorrectedBy());
+
+        InOrder inOrder = inOrder(
+                householdRepository,
+                residentRepository,
+                residenceChangeRepository,
+                tempResidenceRepository
+        );
+        inOrder.verify(householdRepository).findWithLockById(10L);
+        inOrder.verify(residenceChangeRepository).findFirstByHouseholdIdOrderByIdAsc(10L);
+        inOrder.verify(residenceChangeRepository).findEarliestChangeDateInHouseholdExcluding(10L, 50L);
+        inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResidentBefore(100L, 50L);
+        inOrder.verify(tempResidenceRepository)
+                .findByResidentIdAndFromDateGreaterThanEqual(100L, LocalDate.of(2026, 12, 10));
+        inOrder.verify(residentRepository).flush();
+        inOrder.verify(residentRepository).findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE);
+        verify(householdRepository, never()).findById(any());
+        verify(residentRepository, never()).findById(any());
+        verifyNoInteractions(apartmentRepository);
     }
 }

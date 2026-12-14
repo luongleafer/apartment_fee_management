@@ -11,6 +11,7 @@ import com.bluemoon.identity.api.AccountSummaryDTO;
 import com.bluemoon.residence.dto.AddResidentRequest;
 import com.bluemoon.residence.dto.ResidenceChangeResponse;
 import com.bluemoon.residence.dto.ResidentResponse;
+import com.bluemoon.residence.dto.UpdateResidentRequest;
 import com.bluemoon.residence.entity.Household;
 import com.bluemoon.residence.entity.RelationToHead;
 import com.bluemoon.residence.entity.ResidenceChange;
@@ -259,6 +260,77 @@ public class ResidentService {
         if (request.residenceType() == ResidenceType.TEMPORARY) {
             eventWriter.addTemporaryResidence(resident, request.temporaryResidence(), changeDate);
         }
+
+        return ResidentResponse.of(resident);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ResidentResponse update(Long id, UpdateResidentRequest request) {
+        if (eventWriter.isFuture(request.dateOfBirth())) {
+            throw new RequestValidationException("dateOfBirth", "Ngày sinh không được ở tương lai");
+        }
+
+        // Fetch only household_id first so Resident is not cached in the persistence context before locking;
+        // findWithLockById below then loads the latest committed Resident row after acquiring the household lock.
+        Long householdId = residentRepository.findHouseholdIdById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân khẩu"));
+        Household household = householdRepository.findWithLockById(householdId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hộ"));
+        Resident resident = residentRepository.findWithLockById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân khẩu"));
+        if (!Objects.equals(resident.getHousehold().getId(), householdId)) {
+            throw new ConflictException(ResidenceEventWriter.CONCURRENT_MODIFICATION_MESSAGE);
+        }
+        if (resident.getStatus() != ResidentStatus.ACTIVE) {
+            throw new BusinessRuleException(
+                    "RESIDENT_INACTIVE",
+                    "Nhân khẩu không còn ở BlueMoon, không thể thay đổi"
+            );
+        }
+        if (household.getMoveOutDate() != null) {
+            throw new BusinessRuleException(
+                    "HOUSEHOLD_ENDED",
+                    "Hộ đã chuyển đi, không thể thay đổi"
+            );
+        }
+
+        boolean wasHead = resident.getRelationToHead() == RelationToHead.HEAD;
+        boolean willBeHead = request.relationToHead() == RelationToHead.HEAD;
+        if (wasHead != willBeHead) {
+            throw new BusinessRuleException(
+                    "INVALID_RELATIONS",
+                    "Đổi chủ hộ phải dùng thao tác đổi chủ hộ"
+            );
+        }
+
+        if (request.idNumber() != null && residentRepository.existsByIdNumberAndIdNot(request.idNumber(), id)) {
+            throw new ConflictException("CCCD đã tồn tại");
+        }
+
+        ResidenceChange birthRow = null;
+        if (!Objects.equals(request.dateOfBirth(), resident.getDateOfBirth())) {
+            LocalDate earliestOtherChange = residenceChangeRepository
+                    .findEarliestChangeDateOfResidentExcludingType(id, ResidenceChangeType.BIRTH)
+                    .orElse(null);
+            eventWriter.requireNotAfter(request.dateOfBirth(), earliestOtherChange);
+
+            birthRow = residenceChangeRepository
+                    .findFirstByResidentIdAndType(id, ResidenceChangeType.BIRTH)
+                    .orElse(null);
+            if (birthRow != null) {
+                eventWriter.requireNotBefore(request.dateOfBirth(), birthRow.getHousehold().getMoveInDate());
+            }
+        }
+
+        resident.setFullName(request.fullName());
+        resident.setDateOfBirth(request.dateOfBirth());
+        resident.setGender(request.gender());
+        resident.setIdNumber(request.idNumber());
+        resident.setRelationToHead(request.relationToHead());
+        if (birthRow != null) {
+            eventWriter.correctChangeDate(birthRow, request.dateOfBirth());
+        }
+        eventWriter.flushOrConflict();
 
         return ResidentResponse.of(resident);
     }

@@ -5,6 +5,7 @@ import com.bluemoon.residence.dto.CreateHouseholdRequest;
 import com.bluemoon.residence.dto.HouseholdDetailResponse;
 import com.bluemoon.residence.dto.HouseholdResponse;
 import com.bluemoon.residence.dto.MoveOutRequest;
+import com.bluemoon.residence.dto.UpdateHouseholdRequest;
 import com.bluemoon.residence.service.HouseholdService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +15,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -55,6 +57,15 @@ public class HouseholdController {
     @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
     public HouseholdDetailResponse create(@Valid @RequestBody CreateHouseholdRequest request) {
         return householdService.create(request);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public HouseholdDetailResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateHouseholdRequest request
+    ) {
+        return householdService.updateMoveInDate(id, request);
     }
 
     @PostMapping("/{id}/move-out")

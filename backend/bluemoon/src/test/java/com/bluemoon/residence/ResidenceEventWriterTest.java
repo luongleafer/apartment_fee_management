@@ -8,6 +8,8 @@ import com.bluemoon.residence.entity.ApartmentStatus;
 import com.bluemoon.residence.entity.Gender;
 import com.bluemoon.residence.entity.Household;
 import com.bluemoon.residence.entity.RelationToHead;
+import com.bluemoon.residence.entity.ResidenceChange;
+import com.bluemoon.residence.entity.ResidenceChangeType;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.Resident;
 import com.bluemoon.residence.entity.ResidentStatus;
@@ -27,10 +29,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -51,7 +56,10 @@ class ResidenceEventWriterTest {
         residentRepository = mock(ResidentRepository.class);
         residenceChangeRepository = mock(ResidenceChangeRepository.class);
         TempResidenceRepository tempResidenceRepository = mock(TempResidenceRepository.class);
-        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-14T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+        Clock fixedClock = Clock.fixed(
+                Instant.parse("2026-12-14T03:00:00.987654321Z"),
+                ZoneId.of("Asia/Ho_Chi_Minh")
+        );
 
         writer = new ResidenceEventWriter(
                 householdRepository,
@@ -108,6 +116,35 @@ class ResidenceEventWriterTest {
         assertEquals(RelationToHead.HEAD, newHead.getRelationToHead());
         verify(residentRepository).flush();
         verify(residenceChangeRepository, never()).save(any());
+    }
+
+    @Test
+    void correctChangeDateTruncatesCorrectedAtToSecondsAndPreservesOriginalDate() {
+        ResidenceChange row = new ResidenceChange();
+        row.setId(1L);
+        row.setType(ResidenceChangeType.MOVE_IN);
+        row.setChangeDate(LocalDate.of(2026, 12, 10));
+
+        // Same date writes no trace
+        writer.correctChangeDate(row, LocalDate.of(2026, 12, 10));
+        assertNull(row.getOriginalChangeDate());
+        assertNull(row.getCorrectedAt());
+        assertNull(row.getCorrectedBy());
+
+        // First change records originalChangeDate and truncates correctedAt to seconds
+        writer.correctChangeDate(row, LocalDate.of(2026, 12, 8));
+        assertEquals(LocalDate.of(2026, 12, 8), row.getChangeDate());
+        assertEquals(LocalDate.of(2026, 12, 10), row.getOriginalChangeDate());
+        assertNotNull(row.getCorrectedAt());
+        assertEquals(LocalDateTime.of(2026, 12, 14, 10, 0, 0), row.getCorrectedAt());
+        assertEquals(0, row.getCorrectedAt().getNano());
+        assertEquals(1L, row.getCorrectedBy());
+
+        // Second change preserves originalChangeDate
+        writer.correctChangeDate(row, LocalDate.of(2026, 12, 7));
+        assertEquals(LocalDate.of(2026, 12, 7), row.getChangeDate());
+        assertEquals(LocalDate.of(2026, 12, 10), row.getOriginalChangeDate());
+        assertEquals(0, row.getCorrectedAt().getNano());
     }
 
     private Resident resident(long id, Household household, RelationToHead relation) {

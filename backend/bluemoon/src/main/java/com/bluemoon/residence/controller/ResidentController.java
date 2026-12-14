@@ -5,6 +5,7 @@ import com.bluemoon.residence.dto.AddResidentRequest;
 import com.bluemoon.residence.dto.ResidenceChangeRequest;
 import com.bluemoon.residence.dto.ResidenceChangeResponse;
 import com.bluemoon.residence.dto.ResidentResponse;
+import com.bluemoon.residence.dto.UpdateResidentRequest;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.ResidentStatus;
 import com.bluemoon.residence.service.ResidenceChangeService;
@@ -17,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -76,6 +78,15 @@ public class ResidentController {
             @Valid @RequestBody AddResidentRequest request
     ) {
         return residentService.add(id, request);
+    }
+
+    @PutMapping("/residents/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public ResidentResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateResidentRequest request
+    ) {
+        return residentService.update(id, request);
     }
 
     @PostMapping("/residents/{id}/changes")

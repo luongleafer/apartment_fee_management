@@ -11,6 +11,7 @@ import com.bluemoon.residence.dto.HeadRequest;
 import com.bluemoon.residence.dto.HouseholdDetailResponse;
 import com.bluemoon.residence.dto.HouseholdResponse;
 import com.bluemoon.residence.dto.MoveOutRequest;
+import com.bluemoon.residence.dto.UpdateHouseholdRequest;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.Household;
 import com.bluemoon.residence.entity.RelationToHead;
@@ -321,6 +322,15 @@ public class HouseholdService {
         if (!errors.isEmpty()) {
             throw new RequestValidationException(errors);
         }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public HouseholdDetailResponse updateMoveInDate(Long id, UpdateHouseholdRequest request) {
+        eventWriter.requireNotFuture(request.moveInDate(), "moveInDate");
+        Household household = eventWriter.requireActiveHousehold(id);
+        eventWriter.updateMoveInDateLocked(household, request.moveInDate());
+        List<Resident> activeMembers = residentRepository.findByHouseholdIdAndStatus(id, ResidentStatus.ACTIVE);
+        return HouseholdDetailResponse.of(household, activeMembers);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

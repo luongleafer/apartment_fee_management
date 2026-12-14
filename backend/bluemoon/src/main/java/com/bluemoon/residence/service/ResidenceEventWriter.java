@@ -165,6 +165,71 @@ public class ResidenceEventWriter {
         }
     }
 
+    public void requireNotAfter(LocalDate date, LocalDate bound) {
+        if (bound != null && date.isAfter(bound)) {
+            throw new BusinessRuleException(
+                    "INVALID_DATE_RANGE",
+                    "Ngày không hợp lệ so với các biến đổi trước đó"
+            );
+        }
+    }
+
+    public void correctChangeDate(ResidenceChange row, LocalDate newDate) {
+        if (Objects.equals(newDate, row.getChangeDate())) {
+            return;
+        }
+        if (row.getOriginalChangeDate() == null) {
+            row.setOriginalChangeDate(row.getChangeDate());
+        }
+        row.setChangeDate(newDate);
+        row.setCorrectedAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+        row.setCorrectedBy(SecurityUtils.currentUserId());
+    }
+
+    void updateMoveInDateLocked(Household household, LocalDate newMoveInDate) {
+        ResidenceChange foundingRow = residenceChangeRepository
+                .findFirstByHouseholdIdOrderByIdAsc(household.getId())
+                .orElse(null);
+        if (foundingRow != null && foundingRow.getType() == ResidenceChangeType.TRANSFER) {
+            throw new BusinessRuleException(
+                    "BUSINESS_RULE_VIOLATION",
+                    "Hộ lập bằng chuyển hộ, không sửa được ngày chuyển đến"
+            );
+        }
+
+        LocalDate oldMoveInDate = household.getMoveInDate();
+        if (Objects.equals(newMoveInDate, oldMoveInDate)) {
+            return;
+        }
+
+        if (foundingRow != null) {
+            LocalDate earliestOtherChange = residenceChangeRepository
+                    .findEarliestChangeDateInHouseholdExcluding(household.getId(), foundingRow.getId())
+                    .orElse(null);
+            requireNotAfter(newMoveInDate, earliestOtherChange);
+
+            Resident foundingHead = foundingRow.getResident();
+            requireNotBefore(newMoveInDate, foundingHead.getDateOfBirth());
+
+            LocalDate latestPriorChange = residenceChangeRepository
+                    .findLatestChangeDateOfResidentBefore(foundingHead.getId(), foundingRow.getId())
+                    .orElse(null);
+            requireNotBefore(newMoveInDate, latestPriorChange);
+
+            List<TempResidence> tempResidences = tempResidenceRepository
+                    .findByResidentIdAndFromDateGreaterThanEqual(foundingHead.getId(), oldMoveInDate);
+            for (TempResidence tempResidence : tempResidences) {
+                requireNotAfter(newMoveInDate, tempResidence.getFromDate());
+            }
+        }
+
+        household.setMoveInDate(newMoveInDate);
+        if (foundingRow != null) {
+            correctChangeDate(foundingRow, newMoveInDate);
+        }
+        flushOrConflict();
+    }
+
     public void requireNotFuture(LocalDate date, String field) {
         if (isFuture(date)) {
             throw new RequestValidationException(field, "Ngày không được ở tương lai");
