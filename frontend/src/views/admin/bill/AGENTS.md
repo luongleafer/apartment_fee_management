@@ -10,8 +10,12 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > [fee.md](../../../../../docs/knowledge-base/modules/fee.md)). Note ADR 0009
 > ([00-overview item 6](../../../../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt),
 > settled): obligations/payments attach to the apartment and `household_id` is
-> only a snapshot — but billing.md's table/example still say household-scoped
-> (`GET /households/{id}/obligations`, `POST /payments` `householdId`). That
+> only a snapshot — but billing.md is still household-scoped in every
+> household-scoped statement in *Trách nhiệm*/*Quy tắc*/*API* (responsibility
+> :7 obligations per household, :10 notices theo hộ, rule 6 :29 voluntary
+> contributions attach to household, API table :45
+> `GET /households/{id}/obligations`, example :58 `householdId` in
+> `POST /payments`). That
 > conflict is flagged for the billing owner in PROGRESS open decision 7; do not
 > guess a replacement path here.
 

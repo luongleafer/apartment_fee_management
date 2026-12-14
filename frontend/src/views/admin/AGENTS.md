@@ -25,9 +25,7 @@ create/edit/delete/owner-write) are ADMIN/STAFF only via
 - Account administration is ADMIN-only via `constants/policy.js`
   (`ACTIONS.ACCOUNT_MANAGE` on `/admin/resident` in `routes.js`); self/last-admin
   guards are by account id in [user/guards.js](user/guards.js) (see
-  [user/AGENTS.md](user/AGENTS.md)). The remaining hardcoded `admin` string
-  guard + direct calls live only in orphaned `user/NotifModal.js`, slated for
-  removal in M5-02.
+  [user/AGENTS.md](user/AGENTS.md) for the orphaned `NotifModal.js` note — M5-02).
 - Use the legacy enum spellings only in the current screens (`OCCUPIED`, `RENT`,
   `PENDING`, `THUONGTRU`, `TAMTRU`, …); target fields and enums are in
   [03-erd.md](../../../../docs/knowledge-base/03-erd.md) and each module's

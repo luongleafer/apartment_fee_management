@@ -31,9 +31,12 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   `filterAuthorizedRoutes`, derived from the same proposed matrix. Since M1-20 the admin
   layout consumes `filterAuthorizedRoutes` (and `routes.js` tags the account route with
   `action: ACTIONS.ACCOUNT_MANAGE`); `roles.js:isRole` is consumed by sign-in. Use policy to hide
-  menus/buttons, never as a backend substitute. Note: the proposal marks STAFF ❌ for
-  fee/publish/collect, but the fee/billing API sections allow reads for all roles and
-  this file grants `FEE_READ`/`BILLING_READ` to all roles — confirmation pending (PROGRESS open decision 1).
+  menus/buttons, never as a backend substitute. Note: the matrix header is *Đề xuất*
+  ([identity.md:38](../../docs/knowledge-base/modules/identity.md#ma-trận-phân-quyền)) but its
+  read/write rows already agree with [fee.md:34](../../docs/knowledge-base/modules/fee.md) and
+  billing.md roles; this file granting `FEE_READ`/`BILLING_READ` to all roles is
+  consistent — nothing to change; only the matrix's formal confirmation (owner
+  Lượng, fee/billing part) is outstanding (PROGRESS open decision 1).
 - `utils/formatters.js` — `formatVnd`, `formatDate`, `formatDateTime`, `toApiDate`,
   `toLocalIsoInstant`, `formatEnumLabel`, `ENUM_LABELS`; the rules behind them are in
   [04#chung](../../docs/knowledge-base/04-api-conventions.md#chung).

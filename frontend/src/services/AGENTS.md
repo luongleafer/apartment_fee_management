@@ -48,8 +48,8 @@ The JWT is never decoded anywhere in app code.
 
 Self-service identity transport per
 [identity.md](../../../docs/knowledge-base/modules/identity.md):
-`getMe()` → `GET /me` (🟢), `updateMe({fullName,email,phone})` → `PUT /me`
-(only those three fields; 🟡 planned — backend not yet implemented),
+`getMe()` → `GET /me` (🟢 per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api)), `updateMe({fullName,email,phone})` → `PUT /me`
+(only those three fields; 🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) — mock-verified, real-backend smoke outstanding),
 `changePassword({currentPassword,newPassword})` → `PUT /me/password`
 (no `userId`; 🟢). **Fresh-token duty:** `PUT /me/password` returns 200 with a
 fresh `LoginResponse {token,expiresAt,user}` and revokes pre-change tokens, so
@@ -61,8 +61,9 @@ Also `validateNewPassword(pw)` (≥8 chars, letter+digit, ≤72 UTF-8 bytes) and
 `parsePasswordError(error)` mapping
 `WRONG_CURRENT_PASSWORD`/`PASSWORD_UNCHANGED`/`VALIDATION_ERROR` onto form
 fields — shared by the forced-change screen and the profile modal. Account
-administration below (`/admin/users*`) is 🟡 planned in identity.md: built
-against the documented contract and mock-verified, backend not yet implemented.
+administration below (`/admin/users*`) is 🟢 implemented per
+[identity.md#api](../../../docs/knowledge-base/modules/identity.md#api): built
+against the documented contract and mock-verified, real-backend smoke outstanding.
 **Temporary-password transport:** `createAdminUser` includes
 `temporaryPassword` in the POST body only for a non-empty string (omitted
 for undefined/null/`''`, so the server generates one);
@@ -134,7 +135,7 @@ sends `householdId` — transfers go via changes; empty `idNumber` is sent as `n
 `{apartmentId,moveInDate,headResident:{fullName,dateOfBirth,gender,idNumber,relationToHead:'HEAD',residenceType}}`
 (rule 5: head in the same transaction), move-out body `{moveOutDate}`, and the change body
 (required fields per type are documented; undefined/null fields omitted).
-Apartment/owner shapes follow the frozen contract in `frontend/new_residence.md`:
+Apartment/owner shapes derive from residence.md §Dữ liệu (apartment_owner columns :98-109) + ADR 0008; request/response examples still TODO (residence.md:314), so the wrappers below are assumptions:
 list filter params `keyword`/`type`/`status`/`floor` (only in `listApartments`, with a
 sort whitelist `code|floor|areaM2`), floors is a plain `number[]`, apartment create body
 exactly `{code,floor,areaM2,type,owners:[{fullName,idNumber,phone,isPrimary,fromDate}]}`,

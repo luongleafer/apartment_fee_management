@@ -5,14 +5,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 `hooks/admin/useAdminApartments.js`.
 
 > Apartments and apartment owners (M2-01..M2-04, M2-14..M2-17) against the
-> frozen contract in `frontend/new_residence.md` and ADR 0008. The backend
-> endpoints are 🟡 pending real-endpoint verification, so this screen is
-> verified against contract mocks, not a real endpoint yet. Excel export (M2-05, 🟡 mock-verified): "Export Excel" in the
-> `ServerTable` header (`headerExtra`, `ApartmentTable.handleExport`) calls
-> `residenceApi.exportApartments` with the current list filters and saves the
-> blob via `utils/download.js:saveBlobAsFile`; gated by
-> `can(role, ACTIONS.RESIDENCE_EXPORT)` (ADMIN/STAFF) as `canExport` from
-> `index.jsx`; errors toast via `parseExportError` and keep the table.
+> against residence.md §Dữ liệu + ADR 0008 (examples still TODO —
+> shapes are assumptions). The backend endpoints are 🟡 pending
+> real-endpoint verification, so this screen is verified against contract
+> mocks, not a real endpoint yet. Excel export (M2-05, 🟡 mock-verified):
+> "Export Excel" in the `ServerTable` header (`ApartmentTable.handleExport`,
+> gated by `RESIDENCE_EXPORT` via `canExport` from `index.jsx`) — mechanism
+> in [hooks/AGENTS.md](../../../hooks/AGENTS.md) (`useBlobExport`).
 > `/admin/resident` is account administration (`user/`), `/admin/residence`
 > is households/residents — this screen is the distinct `/admin/apartment`
 > prefix.

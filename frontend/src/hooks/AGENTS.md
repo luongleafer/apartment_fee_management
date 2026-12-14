@@ -46,7 +46,8 @@ wrapper around a caller-supplied blob-export request, not server state.
   `createAdminUser`/`updateAdminUser`/`changeAdminUserRole`/
   `changeAdminUserStatus`/`resetAdminUserPassword`). All mutations
   invalidate `adminKeys.users.root`. The `/admin/users*` backend endpoints are
-  🟡 planned (not yet implemented) — this hook is contract/mock-verified only.
+  🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) —
+  this hook is mock-verified, real-backend smoke outstanding.
   Account detail is fetched directly
   via `identityApi.getAdminUser` in `UserTable.openWithDetail`
   (view/edit prefill); there is no detail-query hook.

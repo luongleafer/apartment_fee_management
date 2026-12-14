@@ -9,7 +9,8 @@ import { buildPageQuery, buildQueryParams, normalizePageResponse } from 'service
 // ASSUMPTION (still planned/TODO PR2): the POST /households body shape
 // documented in the comment on createHousehold below, plus the
 // {moveOutDate} move-out body and the residence-change body. Apartment /
-// owner shapes follow the frozen contract in frontend/new_residence.md.
+// owner shapes derive from residence.md §Dữ liệu + ADR 0008 (assumptions
+// where examples are still TODO).
 // Keep every whitelisted shape in this file only, so a contract correction
 // lands in one place.
 //
@@ -388,7 +389,8 @@ export function listApartmentFloors() {
 
 // --- Apartment owners (ADR 0008) --------------------------------------------
 //
-// Owner bodies per frozen contract (new_residence.md): create has no
+// Owner bodies per residence.md §Dữ liệu + ADR 0008 (assumption where
+// examples are TODO): create has no
 // residentId/toDate; update has no residentId/apartmentId and includes
 // toDate. apartmentId is path-only on create and never sent on update.
 // There is no DELETE: a transfer closes toDate on the old row and adds a
