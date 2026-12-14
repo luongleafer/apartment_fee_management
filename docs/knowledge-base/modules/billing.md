@@ -143,13 +143,14 @@ lên, khớp với `PerM2FeeCalculator`).
 Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trận-phân-quyền).
 
 | Method | Path                               | Role              | Trạng thái     | Thay cho API cũ                                                                                                                                                               |
-|--------|------------------------------------|-------------------|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------ | ---------------------------------- | ----------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST   | `/periods/{id}/publish`            | ADMIN, ACCOUNTANT | 🟢 implemented | FE `POST /api/bills/batch` (chưa từng có ở backend)                                                                                                                           |
 | POST   | `/periods/{id}/close`              | ADMIN, ACCOUNTANT | 🟢 implemented | —                                                                                                                                                                             |
 | GET    | `/obligations`                     | all               | 🟢 implemented | `GET /api/admin/bills`, `GET /api/bills/list`, `GET /api/bills/filter`                                                                                                        |
 | GET    | `/obligations/{id}`                | all               | 🟢 implemented | `GET /api/admin/bills/{id}`, `GET /api/bills/{id}`                                                                                                                            |
 | GET    | `/households/{id}/obligations`     | all               | 🟢 implemented | —                                                                                                                                                                             |
 | POST   | `/payments`                        | ADMIN, ACCOUNTANT | 🟢 implemented | `POST /api/admin/bills/{id}/confirm-payment`, `POST /api/bills/{id}/mark-paid`, `POST /api/bills/batch-update-status`                                                         |
+| GET    | `/payments`                        | all               | 🟡 planned     |                                                                                                                                                                               |
 | GET    | `/payments/{id}`                   | all               | 🟢 implemented | —                                                                                                                                                                             |
 | GET    | `/periods/{id}/notices`            | ADMIN, ACCOUNTANT | 🟡 planned     | —                                                                                                                                                                             |
 | POST   | `/payments/{id}/cancel`            | ADMIN             | 🟢 implemented | —                                                                                                                                                                             |
@@ -476,6 +477,36 @@ Trường hợp lỗi:
 | Lỗi                     | HTTP Status | `code`      | `message`                  |
 |-------------------------|-------------|-------------|----------------------------|
 | Khoản nộp không tồn tại | `404`       | `NOT_FOUND` | `Không tìm thấy khoản nộp` |
+
+### `GET /payments`
+
+Lấy danh sách các khoản nộp
+Query parameter (tùy chọn):
+- `periodId`: mã đợt thu
+- `periodType`: loại đợt thu (`monthly` hoặc `campaign`)
+- `feeTypeId`: mã loại phí
+- `feeTypeCalcMethod`: cách tính phí ([[02-architecture#Bộ tính phí (Strategy)| bộ tính phí]])
+- `paidFrom`: nộp sau thời điểm này 
+- `paidTo`: nộp trước thời điểm này
+- `apartmentId`: căn hộ tương ứng với khoản nộp
+- `page`, `size`, `sort`: phân trang theo [04-api-conventions.md](../04-api-conventions.md#response-thành-công). Mặc
+  định `page=0`, `size=20`, `sort=id,asc`; `size` tối đa 100. `sort` chỉ nhận `id`, `status`, `note`, `method`, `amount`, `paidAt`
+
+Response mẫu:
+
+```json
+{
+  "content": [
+    {}
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+Trong đó các phần tử của `content` có cấu trúc giống với `GET /payments/{id}`
 
 ### `GET /periods/{id}/notices`
 
