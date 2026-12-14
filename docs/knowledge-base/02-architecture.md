@@ -103,7 +103,12 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── entity/                   # FeeObligation, ObligationStatus, Payment, PaymentMethod, PaymentStatus
 │   └── dto/                      # PublishPeriodResponse, ObligationResponse, CreatePaymentRequest,
 │                                 # CancelPaymentRequest, PaymentResponse
-└── reporting/                    # (chưa có)
+└── reporting/                    # thống kê tổng hợp, báo cáo công nợ/khoản nộp, xuất Excel (chỉ đọc)
+    ├── controller/               # ReportController (/api/reports/**), ReportExportResponses
+    ├── service/                  # ReportService, ReportExportService
+    ├── repository/               # ReportQueryRepository (NamedParameterJdbcTemplate đọc trực tiếp nhiều bảng)
+    └── dto/                      # ReportSummaryResponse, ObligationReportResponse, PaymentReportResponse,
+                                  # ObligationFilterStatus, ObligationReportRow, PaymentReportRow
 ```
 
 Bên trong mỗi module nghiệp vụ:
@@ -164,6 +169,9 @@ flowchart LR
     billing --> residence_api
     billing --> fee_api
     billing --> id_api
+    reporting --> common_ex
+    reporting --> common_export["common.export"]
+    reporting --> fee_api
 ```
 
 | Package | Được dùng bởi | Ghi chú |
@@ -173,7 +181,7 @@ flowchart LR
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
 | `identity.api` | `identity` (cài đặt), `residence`, `billing` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
 | `residence.api` | `residence` (cài đặt), `billing` | `ApartmentQueryServiceImpl`: danh sách căn phát hành phí, tra cứu mã căn và người nhận thông báo theo lô |
-| `fee.api` | `fee` (cài đặt), `billing`; sau này: `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
+| `fee.api` | `fee` (cài đặt), `billing`, `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
 
 Cách module lấy "ai đang đăng nhập": gọi `SecurityUtils.currentUserId()` (ở `common`), không import gì
 từ `identity`. `fee`, `billing`, `residence` cần lưu người thao tác thì lưu `Long` id này.

@@ -33,13 +33,13 @@
 
 Quy ước chung: [04-api-conventions.md](../04-api-conventions.md). Path tính từ `/api`. Role: tất cả (`ADMIN`, `ACCOUNTANT`, `STAFF`).
 
-| Method | Path                          | Trạng thái | Thay cho API cũ |
-| ------ | ----------------------------- | ---------- | --------------- |
-| GET    | `/reports/summary`            | 🟡 planned | — (dashboard)   |
-| GET    | `/reports/obligations`        | 🟡 planned | —               |
-| GET    | `/reports/obligations/export` | 🟡 planned | —               |
-| GET    | `/reports/payments`           | 🟡 planned | —               |
-| GET    | `/reports/payments/export`    | 🟡 planned | —               |
+| Method | Path                          | Trạng thái     | Thay cho API cũ |
+| ------ | ----------------------------- | -------------- | --------------- |
+| GET    | `/reports/summary`            | 🟢 implemented | — (dashboard)   |
+| GET    | `/reports/obligations`        | 🟢 implemented | —               |
+| GET    | `/reports/obligations/export` | 🟢 implemented | —               |
+| GET    | `/reports/payments`           | 🟢 implemented | —               |
+| GET    | `/reports/payments/export`    | 🟢 implemented | —               |
 
 Lỗi dữ liệu đầu vào (sai kiểu, enum không hợp lệ, sai định dạng thời điểm, `format` khác `xlsx`) trả `400 VALIDATION_ERROR` theo [04-api-conventions.md](../04-api-conventions.md#response-lỗi).
 
