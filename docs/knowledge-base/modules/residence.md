@@ -447,8 +447,7 @@ Contract tạm trú, tạm vắng, xuất dữ liệu (PR 3): [mục bên dướ
 
 ### Contract: hộ, nhân khẩu, biến đổi nhân khẩu
 
-Chốt 2026-12-14 (PR 2). Lý do và phương án đã cân nhắc:
-[design](../../superpowers/specs/2026-12-14-be-residence-pr2-contract-design.md).
+Chốt 2026-12-14 (PR 2).
 
 #### Quyết định
 
@@ -680,8 +679,7 @@ trên (vd `gender` → `Vui lòng chọn giới tính`).
 
 ### Contract: tạm trú, tạm vắng, xuất dữ liệu
 
-Chốt 2026-12-14 (PR 3). Lý do và phương án đã cân nhắc:
-[design](../../superpowers/specs/2026-12-14-be-residence-pr3-contract-design.md).
+Chốt 2026-12-14 (PR 3).
 
 #### Quyết định
 
@@ -806,8 +804,7 @@ khoảng tạm vắng nằm trong `TempRegistrationService` (đường ghi duy n
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.
 - Để sau v1 (PR 3): sửa/xóa một lần đăng ký tạm trú/tạm vắng (`PUT`/`DELETE`) — xem
-  [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu) và
-  [design](../../superpowers/specs/2026-12-14-be-residence-pr3-contract-design.md).
+  [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu).
 - Để sau v1: log `RELATION_CHANGE` (lịch sử quan hệ khi đổi chủ hộ), log `RESIDENCE_TYPE_CHANGE`
   (chuyển từ tạm trú sang thường trú) —
   [ADR 0007](../decisions/0007-residence-state-and-history.md).
