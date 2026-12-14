@@ -53,6 +53,7 @@ Biểu diễn các khoản nộp đến thủ quỹ/ban quản lý tòa nhà.
 | `fee_type_id`   | `BIGINT`       |                                                                                  | Mã loại phí tương ứng với khoản nộp                            |                                                         |
 | `household_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `household`                                     | Mã hộ dân đang sống ở căn hộ tại thời điểm thực hiện khoản nộp | Có thể là `NULL` nếu không có hộ dân sống trong căn hộ. |
 | `apartment_id`  | `BIGINT`       | Khóa ngoại đến cột `id` của bảng `apartment`, `NOT NULL`                         | Mã căn hộ tương ứng với khoản nộp                              |                                                         |
+| `payer_name`    | `VARCHAR(100)` | Tên người nộp thực tế, có thể `NULL`                                             |                                                                |                                                         |
 | `amount`        | `BIGINT`       | `>0`                                                                             | Số tiền đã nộp                                                 |                                                         |
 | `method`        | `VARCHAR(20)`  | `CASH \| TRANSFER`                                                               | Phương thức nộp                                                |                                                         |
 | `note`          | `VARCHAR(100)` |                                                                                  | Ghi chú khoản nộp                                              |                                                         |
@@ -185,13 +186,29 @@ Response:
 ```json
 {
 	"id": 0, // mã công nợ
-	"collectionPeriod": {/*...*/}, // đợt thu
-	"feeType": {/*...*/}, // loại phí
+	"collectionPeriod": {
+		"id": 0,
+		"name": "",
+		"type": "",
+		"startDate": "",
+		"endDate": "",
+		"paymentDueDate": "",
+	}, // đợt thu
+	"feeType": {
+		"id": 0,
+		"name": ""
+	}, // loại phí
+	"apartment": {
+		"id": 0,
+		"code": "",
+		"status": ""
+	}, //căn hộ
 	"householdId": 0, // mã hộ gia đình
 	"unitPrice": 0, // đơn giá
 	"quantity": 0, // số lượng
 	"amountDue": 0, // tổng khoản tiền phải đóng
-	"amountPaid": 0 // tổng khoản tiền đã đóng 
+	"amountPaid": 0, // tổng khoản tiền đã đóng 
+	"status": ""// trạng thái công nợ, tính toán từ `amountDue` và `amountPaid`
 }
 ```
 
@@ -211,6 +228,22 @@ Query parameter (tùy chọn):
 
 Lấy danh sách tất cả công nợ
 
+Response mẫu:
+
+```json
+{
+	"content": [
+		{}
+	],
+	"page": 0,
+	"size": 20,
+	"totalElements": 1,
+	"totalPages": 1,
+}
+```
+
+Trong đó các phần tử của `content` có cấu trúc giống với `GET /obligations/{id}`
+
 
 
 ### `GET households/{id}/obligations`
@@ -219,7 +252,7 @@ Query parameter (tùy chọn);
 - `feeTypeId`: mã loại phí
 - `status`: trạng thái công nợ (`unpaid`, `partial`, `paid`)
 
-Lấy danh sách công nợ của hộ gia đình có mã `id`.
+Lấy danh sách công nợ của hộ gia đình có mã `id`, Response mẫu tương tự `GET /obligations`. Hộ không có công nợ trả về `content` trống thay vì `404`.
 
 
 Trường hợp lỗi:
@@ -234,33 +267,44 @@ Nhập khoản nộp của hộ gia đình
 
 ```json
 {
-  "householdId": 12, // mã hộ gia đình
+	"apartmentId": 0, // mã căn hộ
   "method": "CASH", // cách thức nộp
   "note": "Nộp tại văn phòng BQT", // ghi chú nộp
   "obligationId": 0, // mã công nợ, optional
   "periodId": 0, // mã đợt thu
   "feeTypeId": 0, // mã loại phí
+  "payerName": "", // tên người nộp, optional
   "amount": 0, // khoản tiền nộp
 }
 ```
 
-Nếu trường `obligationId` tồn tại, hai trường `periodId` và `feeTypeId` phải có giá trị `0` hoặc giá trị tương ứng với `obligationId` đó trong bảng `obligation_fee`.
+`apartmentId` luôn tồn tại để quy định khoản nộp thuộc về căn hộ nào. Các trường `obligationId` (nếu có), `periodId` và `feeTypeId` phải tương ứng với `apartmentId` trong bảng `obligation` để tránh xung đột.
+
+Nếu `payerName` không có, ghi lại trong database giá trị `NULL` mà không lấy thông tin từ trường nào khác.
+
+`periodId` và `feeTypeId` phải tương ứng nhau theo bảng `period_fee`.
+
+Khi ghi khoản thu, `household_id` sẽ ghi lại snapshot từ hộ gia đình đang sông ở căn hộ (nếu có) qua `ApartmentQueryService`.
+
 
 Thành công: `200`, body là thông tin khoản nộp vừa tạo.
 
 Trường hợp lỗi:
 
-| Lỗi                                                            | HTTP Status | `code`                   | `message`                                                    |
-| -------------------------------------------------------------- | ----------- | ------------------------ | ------------------------------------------------------------ |
-| Hộ gia đình/công nợ/đợt thu/loại phí không tồn tại             | `404`       | `NOT_FOUND`              | `Không tìm thấy hộ dân/công nợ/đợt thu/loại phí với mã {id}` |
-| Giá trị `obligationId` mâu thuẫn với `periodId` và `feeTypeId` | `409`       | `CONFLICT_OBLIGATION_ID` | `Mã công nợ mâu thuẫn với mã đợt thu và mã loại phí`         |
-| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ       | `422`       | `OVERPAYMENT`            | `Không được nộp quá số tiền cần nộp của công nợ`             |
+| Lỗi                                                                                 | HTTP Status | `code`                | `message`                                                               |
+| ----------------------------------------------------------------------------------- | ----------- | --------------------- | ----------------------------------------------------------------------- |
+| Căn hộ/công nợ/đợt thu/loại phí không tồn tại                                       | `404`       | `NOT_FOUND`           | `Không tìm thấy hộ dân/công nợ/đợt thu/loại phí với mã {id}`            |
+| Giá trị `obligationId`, `periodId` hoặc `feeTypeId` không hợp lệ với `apartmentId`. | `409`       | `CONFLICT_PAYMENT`    | `Không tìm thấy công nợ, đợt thu phí hoặc loại phí phù hợp với căn hộ.` |
+| Giá trị `periodId`, `feeTypeId` mâu thuẫn                                           | `409`       | `CONFLICT_PERIOD_FEE` | `Không tìm thấy loại phí tương ứng với đợt thu.`                        |
+| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ                            | `422`       | `OVERPAYMENT`         | `Không được nộp quá số tiền cần nộp của công nợ`                        |
 
 ### `GET /payments/{id}`
 
 Tra cứu thông tin về khoản nộp, phục vụ in hóa đơn hoặc tạo thông báo hủy ở front-end.
 
 Response thành công:
+
+
 
 ```json
 {
@@ -270,9 +314,7 @@ Response thành công:
 	"method": "", // cách thức nộp
 	"amount": 0, // số tiền đã nộp
 	"paidAt": "yyyy-mm-dd hh:MM:ss", //thời gian nộp (ngày-tháng-năm giờ:phút:giây),
-	"payer":{
-		"name": "" // tên người trả, là tên chủ hộ hoặc tên người sở hữu căn hộ
-	},
+	"payerName": "", // tên người trả
 	"paidFor": {
 		"obligation": { // công nợ, nếu có
 			"id": 0, // mã công nợ
@@ -283,7 +325,6 @@ Response thành công:
 		"apartment": { // căn hộ ứng với khoản nộp, nếu có
 			"id": 0, // mã định danh căn hộ
 			"code": "",
-			"floor": 0,
 		},
 		"feeType": // khoản phí
 		{
