@@ -134,8 +134,8 @@ Luật như tạm trú, trừ: không kiểm `residenceType`; `destination` tố
 | Mã căn | Tầng | Loại | Diện tích (m²) | Trạng thái | Chủ sở hữu đại diện | Chủ hộ | Số nhân khẩu |
 
 **`GET /residents/export`**: query giống `GET /residents` (`keyword`, `householdId`, `apartmentId`,
-`status`, `residenceType`) + `format`. Không phân trang, sắp theo mã căn, rồi chủ hộ trước, rồi họ
-tên. Cột:
+`status`, `residenceType`) + `format`. Không phân trang, sắp theo mã căn, rồi hộ (hộ vào sau đứng
+trước: ngày vào hộ giảm dần, rồi id hộ giảm dần), rồi chủ hộ trước, rồi họ tên. Cột:
 
 | Họ tên | Ngày sinh | Giới tính | CCCD | Mã căn | Chủ hộ | Quan hệ với chủ hộ | Thường trú/Tạm trú | Tạm trú đến | Tạm vắng đến | Trạng thái |
 
