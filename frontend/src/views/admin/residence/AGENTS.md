@@ -5,62 +5,65 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 `updateHousehold`, `moveOutHousehold`, `listResidents`, `getResident`,
 `createResident`, `updateResident`, `listResidenceChanges`,
 `createResidenceChange`, `listTempResidences`, `createTempResidence`,
-`listTempAbsences`, `createTempAbsence`), `hooks/admin/useAdminResidence.js`.
+`listTempAbsences`, `createTempAbsence`, `exportApartments`, `exportResidents`),
+`hooks/admin/useAdminResidence.js`.
 
 > Households / residents / temporary stays (M2-06..M2-12) plus resident
-> Excel export (M2-13) against the residence.md data tables. The backend
-> endpoints are 🟡 planned, so this screen is verified against contract
-> mocks, not a real endpoint yet. Resident export (M2-13, 🟡
-> mock-verified): "Export Excel" in the Residents tab `ServerTable` header
+> Excel export (M2-13) per `frontend/NEW_residence.md` (PR2/PR3, 🟢; wins
+> over `docs/knowledge-base/modules/residence.md`). Resident export (M2-13):
+> "Export Excel" in the Residents tab `ServerTable` header
 > (`ResidentTable.handleExport`, gated by `RESIDENCE_EXPORT` via `canExport`
-> from `index.jsx`) — mechanism in [hooks/AGENTS.md](../../../hooks/AGENTS.md)
-> (`useBlobExport`).
-> Caveat: residence.md gives no request/response examples for households/
-> residents/temp (TODO, residence.md:330) — the
-> `POST /households` head-resident body shape, the `{moveOutDate}` move-out
-> body, and the change body are documented assumptions kept only in
-> `services/residenceApi.js`; re-verify when the owner examples land.
+> from `index.jsx`) — mechanism in
+> [hooks/AGENTS.md](../../../hooks/AGENTS.md) (`useBlobExport`).
 > `/admin/resident` is account administration (`user/`) — this screen is
 > the distinct `/admin/residence` prefix.
 
 ## Files
 
 - `index.jsx` — page with Households / Residents / Temporary tabs. Holds
-  server list params per tab, calls the residence queries, current user
-  from `useMeQuery` (fallback stored user) for `RESIDENCE_WRITE` gating.
+  server list params per tab (household keyword/apartmentId/active +
+  `apartmentCode,asc`; resident keyword/householdId/apartmentId/status/
+  residenceType + `fullName,asc`; temp residentId/householdId/current +
+  `fromDate,desc`), calls the residence queries, current user from
+  `useMeQuery` (fallback stored user) for `RESIDENCE_WRITE` gating.
 - `HouseholdTable.js` / `ResidentTable.js` / `TempTable.js` — server-page
   tables (no client slicing/search/sort) built on the shared
   `components/tables/ServerTable.js` (windowed pagination + `getPageRange`
-  label). Detail is fetched directly
-  via `residenceApi.getHousehold`/`getResident` (+ `listResidenceChanges`
-  for the resident view history). `TempTable` toggles temp-residences /
-  temp-absences.
+  label). Detail is fetched directly via
+  `residenceApi.getHousehold`/`getResident` (+ `listResidenceChanges` bare
+  array for the resident view history; change-modal member lists from
+  `getHousehold(...).members`). `TempTable` toggles temp-residences /
+  temp-absences and carries householdId + current filters.
 - `ServerTable` (shared, not in this folder) — `toFormError`/`isFormError`
   live in `components/tables/ServerTable.js` (shared with the apartment screen).
-- `HouseholdModal.js` — create (with head fields; parent builds the
-  `headResident` body, rule 5), edit/view, and `MoveOutHouseholdModal`
-  (ConfirmModal-style with a date input, posts `{moveOutDate}`).
-- `ResidentModal.js` — create under a household (household chosen via
-  `FormSelect` from the households list query, numeric input fallback when
-  the list is empty), edit (never sends `householdId`), view (status +
-  change history + "Add change"). `ResidenceChangeModal` shows conditional
-  fields per type with client validation per residence.md lines 185-192
-  (`validateResidenceChange`); after a successful change the detail is
-  reopened with refreshed history. `gender` is free text (no documented
-  enum).
+- `HouseholdModal.js` — create (head-mode toggle: new person with gender
+  select MALE/FEMALE + residenceType + optional temporaryResidence, or
+  existing residentId with optional newHead+relations editor), edit
+  (`{moveInDate}` only), view (apartmentCode, head, activeMemberCount,
+  members), and `MoveOutHouseholdModal` (moveOutDate + note).
+- `ResidentModal.js` — create under a household (new person with
+  BIRTH/MOVE_IN changeType — BIRTH sends no changeDate — or reactivation by
+  residentId; gender select; optional temporaryResidence), edit (exactly
+  `{fullName,dateOfBirth,gender,idNumber,relationToHead}`; HEAD transitions
+  blocked client-side), view (status + change history + "Add change").
+  `ResidenceChangeModal` accepts only DEATH/MOVE_OUT/TRANSFER/HEAD_CHANGE
+  with newHead/relations editors (`validateResidenceChange`); after a
+  successful change the detail is reopened with refreshed history.
 - `TempModal.js` — create temp residence/absence; validates
   `toDate >= fromDate` client-side; 409 CONFLICT (overlap) surfaces via
   `parseApiError` and keeps the form open with its values.
-- `FilterModal.js` — household (keyword/apartmentId) and resident
-  (keyword/householdId/status/residenceType) server filters.
-- `ColumnsData.js` — column configs + relation/residenceType/status/change
-  type value lists.
+- `FilterModal.js` — household (keyword/apartmentId/active) and resident
+  (keyword/householdId/apartmentId/status/residenceType) server filters.
+- `ColumnsData.js` — column configs (NEW response fields incl.
+  apartmentCode/head/activeMemberCount/residentFullName) + relation/
+  residenceType/gender/status/change-type value lists.
 
 ## Protections
 
 Writes are gated by `can(role, ACTIONS.RESIDENCE_WRITE)` (ADMIN/STAFF per
-residence.md); ACCOUNTANT sees reads only. Routing:
+NEW_residence.md); ACCOUNTANT sees reads only. Routing:
 `routes.js` registers `/admin/residence` (Quản lý cư dân) and
 `constants/policy.js:ROUTE_POLICIES` maps it to `ACTIONS.RESIDENCE_READ`.
 Errors never clear the form: field errors render per field, other server
-messages (incl. 409 overlaps) render as the summary.
+messages (incl. 409 overlaps and 422 HOUSEHOLD_ENDED/RESIDENT_INACTIVE/
+NEW_HEAD_REQUIRED/INVALID_RELATIONS) render as the summary.

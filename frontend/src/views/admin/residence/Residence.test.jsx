@@ -115,7 +115,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     listResidents.mockResolvedValue(pageOf([residence.resident]));
     listTempResidences.mockResolvedValue(residence.tempResidencePage);
     listTempAbsences.mockResolvedValue(residence.tempAbsencePage);
-    getHousehold.mockResolvedValue(residence.household);
+    getHousehold.mockResolvedValue(residence.householdDetail);
     getResident.mockResolvedValue(residence.resident);
     listResidenceChanges.mockResolvedValue([residence.residenceChange]);
     createHousehold.mockResolvedValue(residence.household);
@@ -175,7 +175,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
       target: { value: '1985-05-20' },
     });
     fireEvent.change(screen.getByLabelText(/Giới tính của chủ hộ/), {
-      target: { value: 'Nam' },
+      target: { value: 'MALE' },
     });
     fireEvent.change(screen.getByLabelText(/Số CCCD\/Định danh của chủ hộ/), {
       target: { value: '001085000001' },
@@ -186,12 +186,11 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     expect(createHousehold).toHaveBeenCalledWith({
       apartmentId: '1',
       moveInDate: '2024-02-01',
-      headResident: {
+      head: {
         fullName: 'Nguyễn Văn A',
         dateOfBirth: '1985-05-20',
-        gender: 'Nam',
+        gender: 'MALE',
         idNumber: '001085000001',
-        relationToHead: 'HEAD',
         residenceType: 'PERMANENT',
       },
     });
@@ -226,7 +225,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
       target: { value: '2015-05-20' },
     });
     fireEvent.change(screen.getByLabelText(/Giới tính/), {
-      target: { value: 'Nam' },
+      target: { value: 'MALE' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
@@ -234,10 +233,11 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     expect(createResident).toHaveBeenCalledWith(12, {
       fullName: 'Nguyễn Văn B',
       dateOfBirth: '2015-05-20',
-      gender: 'Nam',
+      gender: 'MALE',
       idNumber: '',
       relationToHead: 'CHILD',
       residenceType: 'PERMANENT',
+      changeType: 'BIRTH',
     });
   });
 
@@ -245,11 +245,12 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 trong 2/);
     fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('button', { name: 'Xem' })[0]);
-    // Resident detail shows the change history (MOVE_IN labelled).
-    expect(await screen.findByText(/Chuyển đến/)).toBeInTheDocument();
+    // Resident detail shows the change history (TRANSFER labelled).
+    expect(await screen.findByText(/Chuyển hộ/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thêm thay đổi' }));
+    expect(await screen.findByLabelText(/Loại thay đổi/)).toBeInTheDocument();
   }
 
   it('change modal validates TRANSFER fields and posts the change', async () => {
@@ -268,11 +269,11 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(
-      await screen.findByText(/Hộ gia đình nguồn là bắt buộc/),
+      await screen.findByText(/Hộ gia đình đích là bắt buộc/),
     ).toBeInTheDocument();
     expect(createResidenceChange).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Mã hộ gia đình nguồn/), {
+    fireEvent.change(screen.getByLabelText(/Mã hộ gia đình đích/), {
       target: { value: '13' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -281,16 +282,18 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
       101,
       expect.objectContaining({
         type: 'TRANSFER',
-        householdId: 12,
-        fromHouseholdId: 13,
+        toHouseholdId: 13,
         relationToHead: 'CHILD_IN_LAW',
         changeDate: '2026-03-01',
       }),
     );
+    expect(createResidenceChange.mock.calls[0][1]).not.toHaveProperty('householdId');
+    expect(createResidenceChange.mock.calls[0][1]).not.toHaveProperty('fromHouseholdId');
 
   });
 
-  it('change modal validates HEAD_CHANGE previousHeadId and posts the change', async () => {
+  it('change modal HEAD_CHANGE: posts against the NEW head with relations for remaining members (incl. old head)', async () => {
+    // Detail opened for current head 101; NEW contract: path id = new head.
     await openResidentDetail();
     fireEvent.change(screen.getByLabelText(/Loại thay đổi/), {
       target: { value: 'HEAD_CHANGE' },
@@ -300,24 +303,33 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(
-      await screen.findByText(/Chủ hộ trước là bắt buộc/),
+      await screen.findByText(/Chủ hộ mới là bắt buộc/),
     ).toBeInTheDocument();
     expect(createResidenceChange).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Mã chủ hộ trước/), {
-      target: { value: '100' },
+    // New-head selector: ACTIVE members except current head (102 Trần Thị B).
+    fireEvent.change(screen.getByLabelText(/Chủ hộ mới/), {
+      target: { value: '102' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm quan hệ' }));
+    // Relations cover remaining members except the new head: old head 101.
+    fireEvent.change(screen.getByLabelText(/Nhân khẩu 1/), {
+      target: { value: '101' },
+    });
+    fireEvent.change(screen.getByLabelText(/Quan hệ 1/), {
+      target: { value: 'SPOUSE' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(createResidenceChange).toHaveBeenCalledTimes(1));
     expect(createResidenceChange).toHaveBeenLastCalledWith(
-      101,
+      102,
       expect.objectContaining({
         type: 'HEAD_CHANGE',
-        householdId: 12,
-        previousHeadId: 100,
+        relations: [{ residentId: 101, relationToHead: 'SPOUSE' }],
         changeDate: '2026-03-02',
       }),
     );
+    expect(createResidenceChange.mock.calls[0][1]).not.toHaveProperty('previousHeadId');
   });
 
   it('temp absence blocks toDate<fromDate client-side and surfaces 409 keeping the form', async () => {
@@ -370,7 +382,9 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xem' }));
-    expect(await screen.findByLabelText(/Ngày chuyển đi/)).toHaveValue('');
+    expect(await screen.findByText(/Ngày chuyển đi: —/)).toBeInTheDocument();
+    expect(screen.getByText(/Chủ hộ: Nguyễn Văn A/)).toBeInTheDocument();
+    expect(screen.getByText(/Số nhân khẩu đang ở: 3/)).toBeInTheDocument();
   });
 
   it('household create surfaces a 409 active-apartment conflict keeping the form (M2-15)', async () => {
@@ -389,7 +403,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     fireEvent.change(screen.getByLabelText(/Ngày chuyển đến/), { target: { value: '2024-02-01' } });
     fireEvent.change(screen.getByLabelText(/Họ và tên chủ hộ/), { target: { value: 'Nguyễn Văn A' } });
     fireEvent.change(screen.getByLabelText(/Ngày sinh của chủ hộ/), { target: { value: '1985-05-20' } });
-    fireEvent.change(screen.getByLabelText(/Giới tính của chủ hộ/), { target: { value: 'Nam' } });
+    fireEvent.change(screen.getByLabelText(/Giới tính của chủ hộ/), { target: { value: 'MALE' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText(/already has an active household/)).toBeInTheDocument();
@@ -401,10 +415,12 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 trong 2/);
     fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('button', { name: 'Xem' })[0]);
     expect(await screen.findByText(/Thay đổi cư trú/)).toBeInTheDocument();
-    expect(screen.getByText(/Chuyển đến/)).toBeInTheDocument();
+    expect(screen.getByText(/Chuyển hộ/)).toBeInTheDocument();
+    // recordedBy {id, fullName} is rendered in the history row.
+    expect(screen.getByText(/Nguyễn Thị Thu/)).toBeInTheDocument();
     // The only write affordance on the detail is adding a new change; the
     // recorded history rows themselves have no edit/delete controls.
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
@@ -418,7 +434,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 trong 2/);
     fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
 
@@ -427,6 +443,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
       expect.objectContaining({
         keyword: '',
         householdId: '',
+        apartmentId: '',
         status: '',
         residenceType: '',
         page: 0,
@@ -441,11 +458,11 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     renderWithProviders(<Settings />);
     await screen.findByText(/1–1 trong 2/);
     fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
     await waitFor(() => expect(parseExportError).toHaveBeenCalled());
     expect(await screen.findByText(/Resident export failed/)).toBeInTheDocument();
-    expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
     expect(saveBlobAsFile).not.toHaveBeenCalled();
   });
 
@@ -455,7 +472,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     await screen.findByText(/1–1 trong 2/);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect((await screen.findAllByText('Nguyễn Văn A')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Xuất Excel' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hộ gia đình mới' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chuyển đi' })).not.toBeInTheDocument();

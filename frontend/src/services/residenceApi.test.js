@@ -40,16 +40,20 @@ jest.mock('services/apiConfig', () => ({
 describe('residenceApi households', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('listHouseholds sends page/size/sort/keyword/apartmentId via buildPageQuery and normalizes', async () => {
+  it('listHouseholds sends keyword/apartmentId/active + guarded sort (apartmentCode|moveInDate)', async () => {
     api.get.mockResolvedValue({ data: residence.householdPage });
 
     await expect(
-      listHouseholds({ keyword: ' 1203 ', apartmentId: 1, page: 1, size: 20, sort: 'moveInDate,desc', stray: 'drop' }),
+      listHouseholds({ keyword: ' 1203 ', apartmentId: 1, active: true, page: 1, size: 20, sort: 'moveInDate,desc' }),
     ).resolves.toEqual(residence.householdPage);
 
     expect(api.get).toHaveBeenCalledWith('/households', {
-      params: { page: 1, size: 20, sort: 'moveInDate,desc', keyword: '1203', apartmentId: 1 },
+      params: { page: 1, size: 20, sort: 'moveInDate,desc', keyword: '1203', apartmentId: 1, active: true },
     });
+
+    api.get.mockResolvedValue({ data: residence.householdPage });
+    await listHouseholds({ sort: 'fullName,asc' });
+    expect(api.get.mock.calls[1][1].params).not.toHaveProperty('sort');
   });
 
   it('listHouseholds drops blank filters and defaults paging', async () => {
@@ -64,60 +68,95 @@ describe('residenceApi households', () => {
     expect(api.get).toHaveBeenCalledWith('/households/12');
   });
 
-  it('createHousehold posts the assumed headResident shape and drops stray fields', async () => {
+  it('createHousehold posts NEW {apartmentId,moveInDate,head} new-person shape and drops stray fields', async () => {
     api.post.mockResolvedValue({ data: residence.household, status: 201 });
 
     await createHousehold({
       ...residence.createHouseholdRequest,
       status: 'ACTIVE',
-      headResidentId: 999,
-      headResident: {
-        ...residence.createHouseholdRequest.headResident,
+      head: {
+        ...residence.createHouseholdRequest.head,
         status: 'ACTIVE',
         householdId: 55,
+        relationToHead: 'HEAD',
       },
     });
 
     expect(api.post).toHaveBeenCalledWith('/households', residence.createHouseholdRequest);
   });
 
-  it('createHousehold sends an empty head idNumber as null and defaults relationToHead to HEAD', async () => {
+  it('createHousehold existing-head mode sends {residentId,...} only, with newHead/relations', async () => {
     api.post.mockResolvedValue({ data: residence.household, status: 201 });
     await createHousehold({
       apartmentId: 1,
       moveInDate: '2024-02-01',
-      headResident: { fullName: 'A', dateOfBirth: '1985-05-20', gender: 'Nam', idNumber: '', residenceType: 'PERMANENT' },
+      note: 'Lập hộ',
+      head: {
+        residentId: 101,
+        fullName: 'should be dropped',
+        newHead: { residentId: 102, relations: [{ residentId: 103, relationToHead: 'CHILD', stray: 1 }] },
+      },
     });
-    expect(api.post.mock.calls[0][1].headResident).toEqual({
-      fullName: 'A',
-      dateOfBirth: '1985-05-20',
-      gender: 'Nam',
-      idNumber: null,
-      relationToHead: 'HEAD',
-      residenceType: 'PERMANENT',
+    expect(api.post.mock.calls[0][1]).toEqual({
+      apartmentId: 1,
+      moveInDate: '2024-02-01',
+      note: 'Lập hộ',
+      head: {
+        residentId: 101,
+        newHead: { residentId: 102, relations: [{ residentId: 103, relationToHead: 'CHILD' }] },
+      },
     });
   });
 
-  it('updateHousehold sends exactly {apartmentId,moveInDate,moveOutDate}', async () => {
+  it('createHousehold existing-head passes residenceType + temporaryResidence through (F3)', async () => {
+    api.post.mockResolvedValue({ data: residence.household, status: 201 });
+    await createHousehold({
+      apartmentId: 1,
+      moveInDate: '2024-02-01',
+      head: {
+        residentId: 555,
+        residenceType: 'TEMPORARY',
+        temporaryResidence: { fromDate: '2024-02-01', toDate: '2027-06-30', reason: 'Thuê nhà' },
+      },
+    });
+    expect(api.post.mock.calls[0][1].head).toEqual({
+      residentId: 555,
+      residenceType: 'TEMPORARY',
+      temporaryResidence: { fromDate: '2024-02-01', toDate: '2027-06-30', reason: 'Thuê nhà' },
+    });
+  });
+
+  it('createHousehold temporaryResidence passes through {fromDate?,toDate,reason?}', async () => {
+    api.post.mockResolvedValue({ data: residence.household, status: 201 });
+    await createHousehold({
+      apartmentId: 1,
+      moveInDate: '2024-02-01',
+      head: {
+        fullName: 'A', dateOfBirth: '1985-05-20', gender: 'MALE', idNumber: '', residenceType: 'TEMPORARY',
+        temporaryResidence: { toDate: '2027-06-30', reason: 'Thuê nhà', stray: 1 },
+      },
+    });
+    expect(api.post.mock.calls[0][1].head).toEqual({
+      fullName: 'A', dateOfBirth: '1985-05-20', gender: 'MALE', idNumber: null, residenceType: 'TEMPORARY',
+      temporaryResidence: { toDate: '2027-06-30', reason: 'Thuê nhà' },
+    });
+  });
+
+  it('updateHousehold sends {moveInDate} ONLY', async () => {
     api.put.mockResolvedValue({ data: residence.household });
     await updateHousehold(12, {
       apartmentId: 2,
       moveInDate: '2024-02-01',
       moveOutDate: null,
       status: 'MOVED_OUT',
-      headResidentId: 101,
     });
-    expect(api.put).toHaveBeenCalledWith('/households/12', {
-      apartmentId: 2,
-      moveInDate: '2024-02-01',
-      moveOutDate: null,
-    });
+    expect(api.put).toHaveBeenCalledWith('/households/12', { moveInDate: '2024-02-01' });
   });
 
-  it('moveOutHousehold accepts {moveOutDate} and a bare string, whitelisting the body', async () => {
+  it('moveOutHousehold sends {moveOutDate,note?}', async () => {
     api.post.mockResolvedValue({ data: {} });
-    await moveOutHousehold(12, { ...residence.moveOutHouseholdRequest, note: 'drop' });
-    expect(api.post).toHaveBeenCalledWith('/households/12/move-out', residence.moveOutHouseholdRequest);
+    await moveOutHousehold(12, { ...residence.moveOutHouseholdRequest, note: 'Đã bán căn hộ', stray: 'drop' });
+    expect(api.post).toHaveBeenCalledWith('/households/12/move-out', { moveOutDate: '2026-06-30', note: 'Đã bán căn hộ' });
 
     await moveOutHousehold(12, '2026-06-30');
     expect(api.post).toHaveBeenCalledWith('/households/12/move-out', { moveOutDate: '2026-06-30' });
@@ -127,14 +166,17 @@ describe('residenceApi households', () => {
 describe('residenceApi residents', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('listResidents sends keyword/householdId/status/residenceType paging params', async () => {
+  it('listResidents sends keyword/householdId/apartmentId/status/residenceType + guarded sort', async () => {
     api.get.mockResolvedValue({ data: residence.residentPage });
     await expect(
-      listResidents({ keyword: ' An ', householdId: 12, status: 'ACTIVE', residenceType: 'PERMANENT', page: 0, size: 20 }),
+      listResidents({ keyword: ' An ', householdId: 12, apartmentId: 1, status: 'ACTIVE', residenceType: 'PERMANENT', page: 0, size: 20, sort: 'dateOfBirth,asc' }),
     ).resolves.toEqual(residence.residentPage);
     expect(api.get).toHaveBeenCalledWith('/residents', {
-      params: { page: 0, size: 20, keyword: 'An', householdId: 12, status: 'ACTIVE', residenceType: 'PERMANENT' },
+      params: { page: 0, size: 20, sort: 'dateOfBirth,asc', keyword: 'An', householdId: 12, apartmentId: 1, status: 'ACTIVE', residenceType: 'PERMANENT' },
     });
+    api.get.mockResolvedValue({ data: residence.residentPage });
+    await listResidents({ sort: 'moveInDate,asc' });
+    expect(api.get.mock.calls[1][1].params).not.toHaveProperty('sort');
   });
 
   it('getResident calls GET /residents/{id}', async () => {
@@ -143,36 +185,43 @@ describe('residenceApi residents', () => {
     expect(api.get).toHaveBeenCalledWith('/residents/101');
   });
 
-  it('createResident posts to /households/{id}/residents, drops status/householdId, empty idNumber -> null', async () => {
+  it('createResident BIRTH posts NEW shape without changeDate, empty idNumber -> null', async () => {
     api.post.mockResolvedValue({ data: residence.resident, status: 201 });
     await createResident(12, {
-      fullName: 'Nguyễn Văn B',
-      dateOfBirth: '2015-05-20',
-      gender: 'Nam',
+      ...residence.createResidentRequest,
       idNumber: '',
-      relationToHead: 'CHILD',
-      residenceType: 'PERMANENT',
+      changeDate: '2015-05-20',
       status: 'ACTIVE',
       householdId: 999,
     });
     expect(api.post).toHaveBeenCalledWith('/households/12/residents', residence.createResidentRequest);
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('changeDate');
   });
 
-  it('updateResident sends the whitelist and NEVER sends householdId', async () => {
+  it('createResident MOVE_IN sends changeDate; reactivation sends residentId shape', async () => {
+    api.post.mockResolvedValue({ data: residence.resident, status: 201 });
+    await createResident(12, { ...residence.createResidentMoveInRequest, stray: 1 });
+    expect(api.post.mock.calls[0][1]).toEqual(residence.createResidentMoveInRequest);
+    await createResident(12, { ...residence.reactivateResidentRequest, fullName: 'dropped' });
+    expect(api.post.mock.calls[1][1]).toEqual(residence.reactivateResidentRequest);
+  });
+
+  it('updateResident sends exactly 5 fields and NEVER sends residenceType/householdId/status', async () => {
     api.put.mockResolvedValue({ data: residence.resident });
     await updateResident(101, {
-      ...residence.createResidentRequest,
+      ...residence.updateResidentRequest,
       idNumber: '001085000001',
+      residenceType: 'TEMPORARY',
       householdId: 77,
       status: 'MOVED_OUT',
     });
     expect(api.put).toHaveBeenCalledTimes(1);
     expect(api.put).toHaveBeenCalledWith('/residents/101', {
-      ...residence.createResidentRequest,
+      ...residence.updateResidentRequest,
       idNumber: '001085000001',
     });
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('residenceType');
     expect(api.put.mock.calls[0][1]).not.toHaveProperty('householdId');
-    expect(api.put.mock.calls[0][1]).not.toHaveProperty('status');
   });
 });
 
@@ -185,26 +234,53 @@ describe('residenceApi residence changes', () => {
     expect(api.get).toHaveBeenCalledWith('/residents/101/changes');
   });
 
-  it('createResidenceChange omits undefined/null/empty fields and drops stray fields', async () => {
-    api.post.mockResolvedValue({ data: residence.residenceChange, status: 201 });
+  it('createResidenceChange TRANSFER sends only {type,changeDate,note?,toHouseholdId,relationToHead,newHead?}', async () => {
+    api.post.mockResolvedValue({ data: [residence.residenceChange], status: 201 });
     await createResidenceChange(101, {
       type: 'TRANSFER',
-      householdId: 13,
+      toHouseholdId: 13,
+      householdId: 999,
       fromHouseholdId: 12,
       previousHeadId: null,
       relationToHead: 'CHILD_IN_LAW',
       changeDate: '2026-03-01',
       note: '',
-      newHeadId: undefined,
       residentId: 999,
       status: 'ACTIVE',
     });
     expect(api.post).toHaveBeenCalledWith('/residents/101/changes', {
       type: 'TRANSFER',
-      householdId: 13,
-      fromHouseholdId: 12,
-      relationToHead: 'CHILD_IN_LAW',
       changeDate: '2026-03-01',
+      toHouseholdId: 13,
+      relationToHead: 'CHILD_IN_LAW',
+    });
+  });
+
+  it('createResidenceChange DEATH with newHead+relations; HEAD_CHANGE with relations only', async () => {
+    api.post.mockResolvedValue({ data: [], status: 201 });
+    await createResidenceChange(101, {
+      type: 'DEATH',
+      changeDate: '2026-12-10',
+      note: null,
+      toHouseholdId: 3,
+      newHead: { residentId: 102, relations: [{ residentId: 103, relationToHead: 'CHILD' }] },
+    });
+    expect(api.post.mock.calls[0][1]).toEqual({
+      type: 'DEATH',
+      changeDate: '2026-12-10',
+      note: null,
+      newHead: { residentId: 102, relations: [{ residentId: 103, relationToHead: 'CHILD' }] },
+    });
+    await createResidenceChange(102, {
+      type: 'HEAD_CHANGE',
+      changeDate: '2026-12-10',
+      relations: [{ residentId: 101, relationToHead: 'SPOUSE' }],
+      newHead: { residentId: 9 },
+    });
+    expect(api.post.mock.calls[1][1]).toEqual({
+      type: 'HEAD_CHANGE',
+      changeDate: '2026-12-10',
+      relations: [{ residentId: 101, relationToHead: 'SPOUSE' }],
     });
   });
 });
@@ -212,14 +288,15 @@ describe('residenceApi residence changes', () => {
 describe('residenceApi temporary stays', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('listTempResidences/listTempAbsences send residentId paging params', async () => {
+  it('listTemp* send residentId/householdId/current, sort guard fromDate|toDate default fromDate,desc', async () => {
     api.get.mockResolvedValue({ data: residence.tempResidencePage });
-    await listTempResidences({ residentId: 101, page: 0 });
-    expect(api.get).toHaveBeenCalledWith('/temp-residences', { params: { page: 0, size: 20, residentId: 101 } });
+    await listTempResidences({ residentId: 101, householdId: 12, current: true, page: 0 });
+    expect(api.get).toHaveBeenCalledWith('/temp-residences', { params: { page: 0, size: 20, sort: 'fromDate,desc', residentId: 101, householdId: 12, current: true } });
 
     api.get.mockResolvedValue({ data: residence.tempAbsencePage });
-    await listTempAbsences({ residentId: 101, page: 0 });
-    expect(api.get).toHaveBeenCalledWith('/temp-absences', { params: { page: 0, size: 20, residentId: 101 } });
+    await listTempAbsences({ residentId: 101, page: 0, sort: 'fromDate,asc,ignorecase' });
+    // ignorecase never allowed for temp sorts -> falls back to default.
+    expect(api.get.mock.calls[1][1].params.sort).toBe('fromDate,desc');
   });
 
   it('createTempResidence whitelists {residentId,fromDate,toDate,reason}', async () => {
@@ -481,11 +558,11 @@ describe('residenceApi Excel exports (M2-05/M2-13)', () => {
     });
 
     await expect(
-      exportResidents({ keyword: ' An ', householdId: 12, status: 'ACTIVE', residenceType: '', page: 2, size: 10 }),
+      exportResidents({ keyword: ' An ', householdId: 12, apartmentId: 1, status: 'ACTIVE', residenceType: '', page: 2, size: 10 }),
     ).resolves.toEqual({ blob, filename: 'residents.xlsx' });
 
     expect(api.get).toHaveBeenCalledWith('/residents/export', {
-      params: { keyword: 'An', householdId: 12, status: 'ACTIVE', format: 'xlsx' },
+      params: { keyword: 'An', householdId: 12, apartmentId: 1, status: 'ACTIVE', format: 'xlsx' },
       responseType: 'blob',
     });
     expect(api.get.mock.calls[0][1].params).not.toHaveProperty('page');

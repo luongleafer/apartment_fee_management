@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Alert,
   Box,
   Tab,
   TabList,
@@ -12,12 +11,15 @@ import { useMeQuery } from 'hooks/useMe';
 import { ACTIONS, can } from 'constants/policy';
 import { getStoredUser } from 'services/session';
 import ObligationsList from './ObligationsList';
-import PaymentsList from './PaymentsList';
+import PaymentDetailLookup from './PaymentDetailLookup';
+import PaymentForm from './PaymentForm';
 
 export default function BillingPage() {
   const { data: user } = useMeQuery();
   const role = (user || getStoredUser())?.role;
-  const canPrintReceipt = can(role, ACTIONS.BILLING_PRINT);
+  const canRecordPayment = can(role, ACTIONS.PAYMENT_RECORD);
+  const canCancel = can(role, ACTIONS.PAYMENT_CANCEL);
+  const [createdPaymentId, setCreatedPaymentId] = useState(null);
   return (
     <Box pt={{ base: '130px', md: '80px', xl: '80px' }}>
       <Tabs>
@@ -30,10 +32,16 @@ export default function BillingPage() {
             <ObligationsList />
           </TabPanel>
           <TabPanel px={0}>
-            <Alert status="info" mb={4}>
-              Chức năng ghi nhận thanh toán chưa được triển khai gửi yêu cầu.
-            </Alert>
-            <PaymentsList canPrintReceipt={canPrintReceipt} />
+            {canRecordPayment && (
+              <PaymentForm
+                onCreated={(detail) => {
+                  if (detail?.id !== undefined && detail?.id !== null) setCreatedPaymentId(detail.id);
+                }}
+              />
+            )}
+            <Box mt={canRecordPayment ? 6 : 0}>
+              <PaymentDetailLookup canCancel={canCancel} initialId={createdPaymentId} />
+            </Box>
           </TabPanel>
         </TabPanels>
       </Tabs>

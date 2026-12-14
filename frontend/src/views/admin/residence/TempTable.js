@@ -1,4 +1,4 @@
-import { Button, Flex, useDisclosure } from '@chakra-ui/react';
+import { Button, Flex, Input, useDisclosure } from '@chakra-ui/react';
 import * as React from 'react';
 import { useResidenceMutations } from 'hooks/admin/useAdminResidence';
 import { formatDate } from 'utils/formatters';
@@ -30,10 +30,19 @@ export default function TempTable({
   absencesError = null,
   canWrite = false,
   currentFilters = {},
+  kind: kindProp,
+  onKindChange,
   onParamsChange,
 }) {
   const mutations = useResidenceMutations();
-  const [kind, setKind] = React.useState('residence');
+  // Kind is lifted to index.jsx so currentFilters always belong to the
+  // active tab; internal state remains the uncontrolled fallback.
+  const [internalKind, setInternalKind] = React.useState('residence');
+  const kind = kindProp ?? internalKind;
+  const setKind = (next) => {
+    setInternalKind(next);
+    onKindChange?.(next);
+  };
   const tempModal = useDisclosure();
 
   const isAbsence = kind === 'absence';
@@ -83,7 +92,7 @@ export default function TempTable({
         onCreate={tempModal.onOpen}
         formatCell={cellValue}
         headerExtra={
-          <Flex gap="8px">
+          <Flex gap="8px" align="center" flexWrap="wrap">
             <Button
               size="sm"
               variant={!isAbsence ? 'solid' : 'outline'}
@@ -98,6 +107,24 @@ export default function TempTable({
             >
               Tạm vắng
             </Button>
+            <Input
+              aria-label="Mã hộ gia đình tạm trú/tạm vắng"
+              placeholder="Mã hộ gia đình"
+              type="number"
+              maxW="160px"
+              size="sm"
+              value={currentFilters.householdId || ''}
+              onChange={(e) => handlePageChange({ householdId: e.target.value, page: 0 })}
+            />
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Chỉ đang hiệu lực tạm trú/tạm vắng"
+                checked={currentFilters.current === true || currentFilters.current === 'true'}
+                onChange={(e) => handlePageChange({ current: e.target.checked, page: 0 })}
+              />{' '}
+              Đang hiệu lực
+            </label>
           </Flex>
         }
         onSearch={handlePageChange}

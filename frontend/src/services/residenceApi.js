@@ -2,21 +2,14 @@ import api from 'services/apiConfig';
 import { parseApiError } from 'services/apiErrors';
 import { buildPageQuery, buildQueryParams, normalizePageResponse } from 'services/pagination';
 
-// Transport for the residence endpoints in
-// docs/knowledge-base/modules/residence.md. Apartment/owner endpoints are
-// 🟢 implemented per the residence.md API table (:301-306, :309-311) and Contract
-// (:332-431) — mock-verified here and live-smoked 2026-12-14 (see PROGRESS M2 evidence).
-// Households/residents/temp + exports remain 🟡 planned.
+// Transport for the residence endpoints per NEW_residence.md
+// (frontend/NEW_residence.md; wins over docs/). Apartment/owner endpoints were
+// already 🟢; households/residents/changes/temp/exports are now 🟢 per NEW
+// API tables — mock-verified in residenceApi.test.js (see PROGRESS M2 rows).
 //
-// ASSUMPTION (still planned/TODO PR2, residence.md:330): the POST /households
-// body shape documented in the comment on createHousehold below, plus the
-// {moveOutDate} move-out body, the residence-change body, and export params.
-// Keep every whitelisted shape in this file only, so a contract correction
-// lands in one place.
-//
-// Payloads are whitelisted by destructuring (as in identityApi) so stray
-// fields (status, headResidentId, householdId on resident update, ...) are
-// dropped rather than sent.
+// Payloads are whitelisted by destructuring so stray fields are dropped
+// rather than sent, and fields belonging to another case (e.g. changeDate
+// for BIRTH, residenceType on resident update) are never included.
 
 const toIdValue = (value) => {
   if (value === '' || value === null || value === undefined) return value;
@@ -39,14 +32,78 @@ const toNumberValue = (value) => {
   return Number.isNaN(number) ? value : number;
 };
 
+// --- Shared sort guard ------------------------------------------------------
+// Drops sort fields outside the NEW allow-list (mirrors listApartments:
+// invalid sort is dropped client-side instead of triggering a 400).
+
+function guardedSort(sort, allowedFields, { allowIgnorecaseField } = {}) {
+  if (sort === undefined || sort === null || sort === '') return undefined;
+  if (Array.isArray(sort)) {
+    const kept = sort.map((s) => guardedSort(s, allowedFields, { allowIgnorecaseField })).filter(Boolean);
+    return kept.length > 0 ? kept : undefined;
+  }
+  if (typeof sort === 'object') {
+    if (!allowedFields.has(sort.field)) return undefined;
+    const ignorecase = sort.ignorecase || sort.ignoreCase;
+    if (ignorecase && sort.field !== allowIgnorecaseField) return undefined;
+    if (sort.direction !== 'asc' && sort.direction !== 'desc') return undefined;
+    return ignorecase && sort.field === allowIgnorecaseField
+      ? `${sort.field},${sort.direction},ignorecase`
+      : `${sort.field},${sort.direction}`;
+  }
+  if (typeof sort === 'string') {
+    const trimmed = sort.trim();
+    if (!trimmed) return undefined;
+    const parts = trimmed.split(',').map((p) => p.trim().toLowerCase());
+    const field = parts[0];
+    const allowedLower = new Set([...allowedFields].map((f) => f.toLowerCase()));
+    if (!allowedLower.has(field)) return undefined;
+    if (parts.includes('ignorecase') && field !== (allowIgnorecaseField || '').toLowerCase()) return undefined;
+    return trimmed;
+  }
+  return undefined;
+}
+
+const omitUndefined = (obj) =>
+  Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+
+// TemporaryResidenceInput {fromDate?, toDate, reason?} — omitted when absent.
+function temporaryResidenceBody(input) {
+  if (!input) return undefined;
+  return omitUndefined({
+    fromDate: input.fromDate,
+    toDate: input.toDate,
+    reason: input.reason,
+  });
+}
+
+function relationsBody(relations) {
+  if (!Array.isArray(relations)) return relations;
+  return relations.map((r) => ({
+    residentId: toIdValue(r.residentId),
+    relationToHead: r.relationToHead,
+  }));
+}
+
+// NewHead {residentId, relations:[{residentId, relationToHead}]}
+function newHeadBody(newHead) {
+  if (!newHead) return undefined;
+  return {
+    residentId: toIdValue(newHead.residentId),
+    relations: relationsBody(newHead.relations),
+  };
+}
+
 // --- Households -------------------------------------------------------------
 
-export function listHouseholds({ keyword, apartmentId, page, size, sort } = {}) {
+const HOUSEHOLD_SORT_FIELDS = new Set(['apartmentCode', 'moveInDate']);
+
+export function listHouseholds({ keyword, apartmentId, active, page, size, sort } = {}) {
   const params = buildPageQuery({
     page,
     size,
-    sort,
-    filters: { keyword, apartmentId },
+    sort: guardedSort(sort, HOUSEHOLD_SORT_FIELDS),
+    filters: { keyword, apartmentId, active },
   });
   return api
     .get('/households', { params })
@@ -57,62 +114,66 @@ export function getHousehold(id) {
   return api.get(`/households/${id}`).then((response) => response.data);
 }
 
-// ASSUMPTION: residence.md rule 5 requires creating a household together
-// with its head in one transaction, but gives no request example. The body
-// shape below ({apartmentId, moveInDate, headResident:{...,
-// relationToHead:'HEAD', residenceType}}) is ours pending the owner's
-// example; it lives only here so it is easy to change.
-export function createHousehold({
-  apartmentId,
-  moveInDate,
-  headResident,
-} = {}) {
-  const head = headResident || {};
-  const body = {
+// POST /households {apartmentId, moveInDate, note?, head}.
+// head = new person {fullName,dateOfBirth,gender,idNumber,residenceType,
+// temporaryResidence?} OR existing {residentId,residenceType?,
+// temporaryResidence?,newHead?}.
+export function createHousehold({ apartmentId, moveInDate, note, head } = {}) {
+  const headInput = head || {};
+  let headBody;
+  if (headInput.residentId !== undefined && headInput.residentId !== null && headInput.residentId !== '') {
+    headBody = omitUndefined({
+      residentId: toIdValue(headInput.residentId),
+      residenceType: headInput.residenceType,
+      temporaryResidence: temporaryResidenceBody(headInput.temporaryResidence),
+      newHead: newHeadBody(headInput.newHead),
+    });
+  } else {
+    headBody = omitUndefined({
+      fullName: headInput.fullName,
+      dateOfBirth: headInput.dateOfBirth,
+      gender: headInput.gender,
+      idNumber: emptyToNull(headInput.idNumber),
+      residenceType: headInput.residenceType,
+      temporaryResidence: temporaryResidenceBody(headInput.temporaryResidence),
+    });
+  }
+  const body = omitUndefined({
     apartmentId: toIdValue(apartmentId),
     moveInDate,
-    headResident: {
-      fullName: head.fullName,
-      dateOfBirth: head.dateOfBirth,
-      gender: head.gender,
-      idNumber: emptyToNull(head.idNumber),
-      relationToHead: head.relationToHead || 'HEAD',
-      residenceType: head.residenceType,
-    },
-  };
+    note: note === undefined ? undefined : note,
+    head: headBody,
+  });
   return api.post('/households', body).then((response) => response.data);
 }
 
-export function updateHousehold(
-  id,
-  { apartmentId, moveInDate, moveOutDate } = {},
-) {
-  const body = {
-    apartmentId: toIdValue(apartmentId),
-    moveInDate,
-    moveOutDate: moveOutDate ?? null,
-  };
+// PUT /households/{id} sends {moveInDate} ONLY.
+export function updateHousehold(id, { moveInDate } = {}) {
   return api
-    .put(`/households/${id}`, body)
+    .put(`/households/${id}`, { moveInDate })
     .then((response) => response.data);
 }
 
-// Accepts a 'yyyy-MM-dd' string or { moveOutDate }.
+// {moveOutDate, note?}. Also accepts a bare 'yyyy-MM-dd' string.
 export function moveOutHousehold(id, moveOutDateOrPayload) {
-  const moveOutDate =
+  const payload =
     typeof moveOutDateOrPayload === 'string'
-      ? moveOutDateOrPayload
-      : moveOutDateOrPayload?.moveOutDate;
+      ? { moveOutDate: moveOutDateOrPayload }
+      : moveOutDateOrPayload || {};
+  const body = omitUndefined({ moveOutDate: payload.moveOutDate, note: payload.note });
   return api
-    .post(`/households/${id}/move-out`, { moveOutDate })
+    .post(`/households/${id}/move-out`, body)
     .then((response) => response.data);
 }
 
 // --- Residents --------------------------------------------------------------
 
+const RESIDENT_SORT_FIELDS = new Set(['fullName', 'dateOfBirth']);
+
 export function listResidents({
   keyword,
   householdId,
+  apartmentId,
   status,
   residenceType,
   page,
@@ -122,8 +183,8 @@ export function listResidents({
   const params = buildPageQuery({
     page,
     size,
-    sort,
-    filters: { keyword, householdId, status, residenceType },
+    sort: guardedSort(sort, RESIDENT_SORT_FIELDS),
+    filters: { keyword, householdId, apartmentId, status, residenceType },
   });
   return api
     .get('/residents', { params })
@@ -134,20 +195,12 @@ export function getResident(id) {
   return api.get(`/residents/${id}`).then((response) => response.data);
 }
 
-function residentBody({ fullName, dateOfBirth, gender, idNumber, relationToHead, residenceType } = {}) {
-  return {
-    fullName,
-    dateOfBirth,
-    gender,
-    // Children may not have a CCCD yet: empty idNumber is sent as null.
-    idNumber: emptyToNull(idNumber),
-    relationToHead,
-    residenceType,
-  };
-}
-
-// POST /households/{id}/residents. Accepts (householdId, payload) or a
-// single payload object carrying householdId.
+// POST /households/{id}/residents.
+// New person: {fullName,dateOfBirth,gender,idNumber,relationToHead,
+// residenceType,changeType:BIRTH|MOVE_IN,changeDate? (MOVE_IN only),note,
+// temporaryResidence?}. Reactivation: {residentId,relationToHead,
+// residenceType,changeType:'MOVE_IN',changeDate,note,temporaryResidence?}.
+// Accepts (householdId, payload) or a payload object carrying householdId.
 export function createResident(householdIdOrPayload, payload) {
   let householdId = householdIdOrPayload;
   let bodySource = payload;
@@ -155,70 +208,85 @@ export function createResident(householdIdOrPayload, payload) {
     bodySource = householdIdOrPayload;
     householdId = householdIdOrPayload.householdId;
   }
+  const input = bodySource || {};
+  let body;
+  if (input.residentId !== undefined && input.residentId !== null && input.residentId !== '') {
+    body = omitUndefined({
+      residentId: toIdValue(input.residentId),
+      relationToHead: input.relationToHead,
+      residenceType: input.residenceType,
+      changeType: input.changeType || 'MOVE_IN',
+      changeDate: input.changeDate,
+      note: input.note,
+      temporaryResidence: temporaryResidenceBody(input.temporaryResidence),
+    });
+  } else {
+    body = omitUndefined({
+      fullName: input.fullName,
+      dateOfBirth: input.dateOfBirth,
+      gender: input.gender,
+      // Children may not have a CCCD yet: empty idNumber is sent as null.
+      idNumber: emptyToNull(input.idNumber),
+      relationToHead: input.relationToHead,
+      residenceType: input.residenceType,
+      changeType: input.changeType,
+      // BIRTH never sends changeDate (server uses dateOfBirth).
+      changeDate: input.changeType === 'BIRTH' ? undefined : input.changeDate,
+      note: input.note,
+      temporaryResidence: temporaryResidenceBody(input.temporaryResidence),
+    });
+  }
   return api
-    .post(`/households/${householdId}/residents`, residentBody(bodySource || {}))
+    .post(`/households/${householdId}/residents`, body)
     .then((response) => response.data);
 }
 
-// PUT /residents/{id}. householdId is NEVER sent: transfers go through
-// residence changes (POST /residents/{id}/changes TRANSFER).
+// PUT /residents/{id}: {fullName,dateOfBirth,gender,idNumber,relationToHead}
+// ONLY. residenceType/householdId/status are NEVER sent.
 export function updateResident(id, payload = {}) {
+  const body = {
+    fullName: payload.fullName,
+    dateOfBirth: payload.dateOfBirth,
+    gender: payload.gender,
+    idNumber: emptyToNull(payload.idNumber),
+    relationToHead: payload.relationToHead,
+  };
   return api
-    .put(`/residents/${id}`, residentBody(payload))
+    .put(`/residents/${id}`, body)
     .then((response) => response.data);
 }
 
 // --- Residence changes ------------------------------------------------------
 
-// GET /residents/{id}/changes. Returns a normalized page when the response
-// is paged, or the bare array otherwise (no example is documented yet).
-export function listResidenceChanges(residentId, params = {}) {
-  const hasPaging =
-    params && (params.page !== undefined || params.size !== undefined || params.sort !== undefined);
-  if (hasPaging) {
-    const query = buildPageQuery({
-      page: params.page,
-      size: params.size,
-      sort: params.sort,
-    });
-    return api
-      .get(`/residents/${residentId}/changes`, { params: query })
-      .then((response) => normalizePageResponse(response.data, query));
-  }
+// GET /residents/{id}/changes returns a bare array (NEW).
+export function listResidenceChanges(residentId) {
   return api
     .get(`/residents/${residentId}/changes`)
     .then((response) => response.data);
 }
 
-// Whitelist; undefined/null/'' fields are omitted from the body. Required
-// fields per type are documented in residence.md (BIRTH/MOVE_IN:
-// householdId+relationToHead; DEATH/MOVE_OUT: householdId; TRANSFER:
-// householdId(dest)+fromHouseholdId+relationToHead; HEAD_CHANGE:
-// householdId+previousHeadId; type+changeDate always) and enforced by the
-// change modal. newHeadId covers rule 6 (head leaving while others remain).
+// POST /residents/{id}/changes accepts ONLY:
+// DEATH/MOVE_OUT {type,changeDate,note,newHead?};
+// TRANSFER {type,changeDate,note,toHouseholdId,relationToHead,newHead?};
+// HEAD_CHANGE {type,changeDate,note,relations}.
+// Server derives fromHouseholdId/previousHeadId — never sent here.
 export function createResidenceChange(residentId, payload = {}) {
-  const {
-    type,
-    householdId,
-    fromHouseholdId,
-    previousHeadId,
-    relationToHead,
-    changeDate,
-    note,
-    newHeadId,
-  } = payload;
-  const body = {};
-  const put = (key, value) => {
-    if (value !== undefined && value !== null && value !== '') body[key] = value;
-  };
-  put('type', type);
-  put('householdId', toIdValue(householdId));
-  put('fromHouseholdId', toIdValue(fromHouseholdId));
-  put('previousHeadId', toIdValue(previousHeadId));
-  put('relationToHead', relationToHead);
-  put('changeDate', changeDate);
-  put('note', note);
-  put('newHeadId', toIdValue(newHeadId));
+  const body = omitUndefined({
+    type: payload.type,
+    changeDate: payload.changeDate,
+    note: payload.note === '' ? undefined : payload.note,
+  });
+  if (payload.type === 'TRANSFER') {
+    body.toHouseholdId = toIdValue(payload.toHouseholdId);
+    body.relationToHead = payload.relationToHead;
+    const nh = newHeadBody(payload.newHead);
+    if (nh !== undefined) body.newHead = nh;
+  } else if (payload.type === 'HEAD_CHANGE') {
+    body.relations = relationsBody(payload.relations);
+  } else {
+    const nh = newHeadBody(payload.newHead);
+    if (nh !== undefined) body.newHead = nh;
+  }
   return api
     .post(`/residents/${residentId}/changes`, body)
     .then((response) => response.data);
@@ -226,8 +294,16 @@ export function createResidenceChange(residentId, payload = {}) {
 
 // --- Temporary residence / absence ------------------------------------------
 
-export function listTempResidences({ residentId, page, size, sort } = {}) {
-  const params = buildPageQuery({ page, size, sort, filters: { residentId } });
+const TEMP_SORT_FIELDS = new Set(['fromDate', 'toDate']);
+
+export function listTempResidences({ residentId, householdId, current, page, size, sort } = {}) {
+  const params = buildPageQuery({
+    page,
+    size,
+    // NEW: only fromDate|toDate, never ignorecase; default fromDate,desc.
+    sort: guardedSort(sort, TEMP_SORT_FIELDS) || 'fromDate,desc',
+    filters: { residentId, householdId, current },
+  });
   return api
     .get('/temp-residences', { params })
     .then((response) => normalizePageResponse(response.data, params));
@@ -243,8 +319,13 @@ export function createTempResidence({ residentId, fromDate, toDate, reason } = {
   return api.post('/temp-residences', body).then((response) => response.data);
 }
 
-export function listTempAbsences({ residentId, page, size, sort } = {}) {
-  const params = buildPageQuery({ page, size, sort, filters: { residentId } });
+export function listTempAbsences({ residentId, householdId, current, page, size, sort } = {}) {
+  const params = buildPageQuery({
+    page,
+    size,
+    sort: guardedSort(sort, TEMP_SORT_FIELDS) || 'fromDate,desc',
+    filters: { residentId, householdId, current },
+  });
   return api
     .get('/temp-absences', { params })
     .then((response) => normalizePageResponse(response.data, params));
@@ -453,12 +534,9 @@ export function updateApartmentOwner(id, payload = {}) {
 
 // --- Excel exports (M2-05 apartments, M2-13 residents) ----------------------
 //
-// ASSUMPTION (exports still 🟡 planned): export uses the current list
-// filters with no page/size/sort (pagination params must NOT be sent).
-// residence.md gives no example for the export parameters or the generated
-// filename, so this shapes only the documented filter names (as in
-// listApartments/listResidents), format=xlsx, and the Content-Disposition
-// filename.
+// Exports are 🟢 per NEW_residence.md PR3: same filters as the list
+// endpoints + format=xlsx, no page/size/sort. Filename comes from
+// Content-Disposition (server generates `<base>_yyyyMMdd_HHmmss.xlsx`).
 
 const cleanFilename = (value) => {
   if (value === null || value === undefined) return '';
@@ -565,9 +643,9 @@ export async function exportApartments(filters = {}) {
 }
 
 export async function exportResidents(filters = {}) {
-  const { keyword, householdId, status, residenceType } = filters || {};
+  const { keyword, householdId, apartmentId, status, residenceType } = filters || {};
   const params = {
-    ...buildQueryParams({ keyword, householdId, status, residenceType }),
+    ...buildQueryParams({ keyword, householdId, apartmentId, status, residenceType }),
     format: 'xlsx',
   };
   const response = await api.get('/residents/export', {

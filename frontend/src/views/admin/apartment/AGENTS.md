@@ -9,7 +9,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > + ADR 0008. The backend apartment/owner endpoints are 🟢 implemented per
 > residence.md API table :301-306, :309-311, mock-verified and live-smoked
 > 2026-12-14 (recorded H2 smoke; see PROGRESS M2-01..M2-04/M2-16/M2-17
-> evidence). Excel export (M2-05, 🟡 planned — mock-verified):
+> evidence). Excel export (M2-05, 🟢 per NEW_residence PR3 — mock-verified):
 > "Export Excel" in the `ServerTable` header (`ApartmentTable.handleExport`,
 > gated by `RESIDENCE_EXPORT` via `canExport` from `index.jsx`) — mechanism
 > in [hooks/AGENTS.md](../../../hooks/AGENTS.md) (`useBlobExport`).

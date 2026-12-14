@@ -8,6 +8,7 @@ import { useBillingMutations } from 'hooks/admin/useAdminBilling';
 export default function PeriodActions({ period, canPublishClose = true, onPublished, onClosed }) {
   const [pending, setPending] = useState(null); // 'publish' | 'close'
   const [errorMessage, setErrorMessage] = useState(null);
+  const [successMessage, setSuccessMessage] = useState(null);
   const mutations = useBillingMutations();
   if (!period || !canPublishClose) return null;
 
@@ -19,9 +20,13 @@ export default function PeriodActions({ period, canPublishClose = true, onPublis
     const action = pending;
     setPending(null);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       if (action === 'publish') {
-        await mutations.publishPeriod.mutateAsync(period.id);
+        const result = await mutations.publishPeriod.mutateAsync(period.id);
+        if (result && typeof result.publishedObligations === 'number') {
+          setSuccessMessage(`Đã phát hành đợt thu, tạo ${result.publishedObligations} khoản phải nộp.`);
+        }
         onPublished?.(period);
       } else {
         await mutations.closePeriod.mutateAsync(period.id);
@@ -37,6 +42,9 @@ export default function PeriodActions({ period, canPublishClose = true, onPublis
     <Box>
       {errorMessage && (
         <Alert status="error" mb={3}>{errorMessage}</Alert>
+      )}
+      {successMessage && (
+        <Alert status="success" mb={3}>{successMessage}</Alert>
       )}
       <HStack spacing={2}>
         {showPublish && <Button size="sm" onClick={() => setPending('publish')}>Phát hành</Button>}

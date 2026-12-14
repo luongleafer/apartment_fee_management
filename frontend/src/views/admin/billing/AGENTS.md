@@ -1,46 +1,49 @@
 # src/views/admin/billing/ — obligations and payments
 
 Parent rules: [../../../../AGENTS.md](../../../../AGENTS.md), [../AGENTS.md](../AGENTS.md).
-Contract (Vietnamese source of truth): [billing.md](../../../../../docs/knowledge-base/modules/billing.md).
+Contract (Vietnamese source of truth): [`frontend/NEW_billing.md`](../../../../../NEW_billing.md)
+(wins over `docs/knowledge-base/modules/billing.md` where they differ).
 
-> Integrated at `/admin/bill` (`BillingPage`: obligations + payments tabs);
-> billing endpoints remain 🟡 planned and UI verification is
-> fixture/mock-based.
-> ADR 0009: obligations/payments attach to the apartment (`householdId` is a
-> server snapshot field in responses only — a documented response field at
-> billing.md:32,61,264,433, never a request fallback).
-> `PaymentForm.jsx` is still unmounted/staged — submission is unwired pending
-> implementation (the `POST /payments` contract is documented 🟡 with
-> `apartmentId`, billing.md:336-366). `PaymentCancelModal.jsx` is likewise
-> unwired (no mutation) pending implementation; cancel is documented as
-> `POST /payments/{id}/cancel` (billing.md:147,541). M4-15 is v2 and not done here.
-> The legacy manual-bill screen and mutation transport have been removed
-> (M4-14); `views/admin/bill/` now holds only its `AGENTS.md`.
+> Integrated at `/admin/bill` (`BillingPage`: obligations + payments tabs).
+> Billing endpoints are 🟢 per NEW_billing.md except notices and
+> utility-bills, which are 🟡 planned (mock/transport only).
+> ADR 0009 / NEW: obligations/payments attach to the apartment
+> (`householdId` is a server snapshot in responses only, never sent).
+> There is NO `GET /payments` list endpoint — payments are looked up by id
+> (`PaymentDetailLookup`). `PaymentForm` is a single-payment form mounted in
+> the Thanh toán tab, gated by `PAYMENT_RECORD` (ADMIN/ACCOUNTANT).
+> `PaymentCancelModal` is wired in the lookup (ADMIN only, POST cancel).
+> M4-15 utility-bill import is v2 (transport only, no UI).
 
 ## Files
 
 - `BillingPage.jsx` — mounted at `/admin/bill`; obligations + payments tabs;
-  derives `canPrintReceipt` via `can(role, ACTIONS.BILLING_PRINT)` and threads
-  it into `PaymentsList`. `PaymentForm` is not mounted here.
+  payment form gated by `can(role, ACTIONS.PAYMENT_RECORD)`, cancel gated by
+  `PAYMENT_CANCEL` (ADMIN). Receipt lookup has NO `BILLING_PRINT` gate
+  (`GET /payments/{id}` is role=all per NEW; `BILLING_PRINT` still gates
+  period notices in `views/admin/fee/PeriodList.jsx`).
 - `ObligationsList.jsx` / `ObligationDetail.jsx` — server-paged obligations
-  and GET-backed detail; display nested `apartment.code`/`apartment.id` per
-  contract (billing.md:259-276), with flat fallbacks only.
-- `PaymentForm.jsx` + `paymentValidation.js` — staged validation UI only
-  (unmounted). Submission is not yet implemented (M4-06); the contract is
-  documented 🟡 (`apartmentId`, billing.md:361-366).
-- `PaymentsList.jsx` — server-paged list (the `GET /payments` list endpoint
-  is undocumented in billing.md; assumption-only, raw response); receipt
-  button only when the `canPrintReceipt` prop is true (ADMIN/ACCOUNTANT per
-  `BILLING_PRINT`).
-- `PaymentCancelModal.jsx` — mandatory reason; renders nothing when `canCancel` is false.
-  Unwired: no cancel mutation implemented yet (M4-12); cancel is documented
-  as `POST /payments/{id}/cancel` (billing.md:541).
+  and GET-backed detail; NEW nested `collectionPeriod`/`feeType`/`apartment`
+  shapes are primary, with flat id/code fields kept as defensive fallbacks
+  only (not contract).
+- `PaymentForm.jsx` + `paymentValidation.js` — single flat payment
+  (`validateSinglePayment`): apartmentId, periodId, feeTypeId, optional
+  obligationId (empty = voluntary), payerName (optional), method, note,
+  integer-VND amount. Server errors (OVERPAYMENT/PERIOD_NOT_OPEN/
+  CONFLICT_PAYMENT) keep the form values.
+- `PaymentDetailLookup.jsx` — enter payment id → `useReceiptQuery` →
+  `ReceiptPrintView` + (ADMIN & not CANCELLED) cancel button opening
+  `PaymentCancelModal`; refetches detail after cancel.
+- `PaymentCancelModal.jsx` — mandatory reason; renders nothing when
+  `canCancel` is false; submits `cancelPayment(id, { reason })`.
 - `ReceiptPrintView.jsx` / `PeriodNoticePrintView.jsx` — browser-print views
-  over JSON returned by the API (notice payload shape remains undocumented).
-- `PeriodActions.jsx` — publish/close with `ConfirmModal`; server errors
-  (e.g. `409 PERIOD_PUBLISHED`) shown inline via `parseApiError`.
+  over the NEW JSON shapes (receipt: primary shape only + status/
+  cancelReason; notices: documented paginated content, no raw dump).
+- `PeriodActions.jsx` — publish/close with `ConfirmModal`; publish success
+  shows the `publishedObligations` count; server errors shown inline.
 - `index.jsx` — re-exports.
 
-Transport: `services/billingApi.js`; hooks: `hooks/admin/useAdminBilling.js`;
-query keys: `services/adminKeys.js`. Route and action policy live in
-`routes.js` and `constants/policy.js`.
+Transport: `services/billingApi.js` (`createPayment`/`cancelPayment`/
+`listHouseholdObligations`/`createUtilityBill` transport-only);
+hooks: `hooks/admin/useAdminBilling.js`; query keys: `services/adminKeys.js`.
+Route and action policy live in `routes.js` and `constants/policy.js`.

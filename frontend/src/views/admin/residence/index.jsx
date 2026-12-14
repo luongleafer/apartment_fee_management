@@ -20,8 +20,7 @@ import {
 /**
  * Residence management (households / residents / temporary stays).
  * Reads are visible to every role (RESIDENCE_READ); writes are gated by
- * RESIDENCE_WRITE (ADMIN/STAFF) per residence.md. Endpoints are planned
- * backend endpoints — this screen is mock/contract verified only.
+ * RESIDENCE_WRITE (ADMIN/STAFF) per NEW_residence.md (🟢 PR2/PR3 contracts).
  * Note: /admin/resident is account administration (user/), this screen is
  * the distinct /admin/residence prefix.
  */
@@ -29,13 +28,15 @@ export default function Settings() {
   const [householdParams, setHouseholdParams] = useState({
     keyword: '',
     apartmentId: '',
+    active: '',
     page: 0,
     size: 20,
-    sort: 'moveInDate,desc',
+    sort: 'apartmentCode,asc',
   });
   const [residentParams, setResidentParams] = useState({
     keyword: '',
     householdId: '',
+    apartmentId: '',
     status: '',
     residenceType: '',
     page: 0,
@@ -44,13 +45,20 @@ export default function Settings() {
   });
   const [tempResidenceParams, setTempResidenceParams] = useState({
     residentId: '',
+    householdId: '',
+    current: '',
     page: 0,
     size: 20,
+    sort: 'fromDate,desc',
   });
+  const [tempKind, setTempKind] = useState('residence');
   const [tempAbsenceParams, setTempAbsenceParams] = useState({
     residentId: '',
+    householdId: '',
+    current: '',
     page: 0,
     size: 20,
+    sort: 'fromDate,desc',
   });
 
   const households = useHouseholdsQuery(householdParams);
@@ -122,7 +130,9 @@ export default function Settings() {
                 residencesError={tempResidences.error}
                 absencesError={tempAbsences.error}
                 canWrite={canWrite}
-                currentFilters={tempResidenceParams}
+                kind={tempKind}
+                onKindChange={setTempKind}
+                currentFilters={tempKind === 'absence' ? tempAbsenceParams : tempResidenceParams}
                 onParamsChange={handleTempParams}
               />
             </TabPanel>

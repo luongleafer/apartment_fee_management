@@ -1,4 +1,4 @@
-import { Box, Flex, Text, useColorModeValue } from '@chakra-ui/react';
+import { Box, Button, Flex, Text, useColorModeValue } from '@chakra-ui/react';
 import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
@@ -9,8 +9,11 @@ import {
   formatDate,
   formatEnumLabel,
   RESIDENCE_CHANGE_LABELS,
+  RESIDENT_LABELS,
 } from 'utils/formatters';
 import {
+  GENDER_VALUES,
+  NON_HEAD_RELATION_VALUES,
   RELATION_VALUES,
   RESIDENCE_CHANGE_TYPES,
   RESIDENCE_TYPE_VALUES,
@@ -26,59 +29,119 @@ const emptyResident = {
   idNumber: '',
   relationToHead: 'CHILD',
   residenceType: 'PERMANENT',
+  createMode: 'new',
+  changeType: 'BIRTH',
+  changeDate: '',
+  note: '',
+  residentId: '',
+  tempFromDate: '',
+  tempToDate: '',
+  tempReason: '',
 };
 
-// Client validation per residence.md lines 185-192 (required fields by
-// change type). changeDate + type are always required.
+const has = (value) => value !== undefined && value !== null && String(value).trim() !== '';
+
+// Validation for POST /residents/{id}/changes (NEW types only).
 export function validateResidenceChange(form = {}) {
   const errors = {};
-  const has = (value) => value !== undefined && value !== null && String(value).trim() !== '';
-  if (!form.type) errors.type = 'Loại thay đổi là bắt buộc.';
+  if (!form.type || !RESIDENCE_CHANGE_TYPES.includes(form.type)) {
+    errors.type = 'Loại thay đổi không hợp lệ.';
+  }
   if (!form.changeDate) errors.changeDate = 'Ngày thay đổi là bắt buộc.';
-  const needsHousehold = true; // every type requires householdId
-  if (needsHousehold && !has(form.householdId)) {
-    errors.householdId = 'Hộ gia đình là bắt buộc.';
-  }
-  if ((form.type === 'BIRTH' || form.type === 'MOVE_IN') && !has(form.relationToHead)) {
-    errors.relationToHead = 'Quan hệ với chủ hộ là bắt buộc.';
-  }
   if (form.type === 'TRANSFER') {
-    if (!has(form.fromHouseholdId)) {
-      errors.fromHouseholdId = 'Hộ gia đình nguồn là bắt buộc khi chuyển hộ.';
+    if (!has(form.toHouseholdId)) errors.toHouseholdId = 'Hộ gia đình đích là bắt buộc khi chuyển hộ.';
+    if (!has(form.relationToHead)) errors.relationToHead = 'Quan hệ với chủ hộ là bắt buộc.';
+    else if (form.relationToHead === 'HEAD') errors.relationToHead = 'Đổi chủ hộ phải dùng thao tác đổi chủ hộ';
+  }
+  if (form.type === 'HEAD_CHANGE') {
+    // Path id = NEW head (chosen here); relations cover every remaining
+    // ACTIVE member EXCEPT the new head (old head included). Client checks
+    // presence/non-HEAD/exclusion; the exact-set check stays server-side.
+    if (!has(form.newHeadResidentId)) {
+      errors.newHeadResidentId = 'Chủ hộ mới là bắt buộc.';
     }
-    if (!has(form.relationToHead)) {
-      errors.relationToHead = 'Quan hệ với chủ hộ là bắt buộc.';
+    const rows = form.relations || [];
+    if (!rows.length || rows.some((r) => !has(r.residentId) || !has(r.relationToHead) || r.relationToHead === 'HEAD'
+      || (has(form.newHeadResidentId) && String(r.residentId) === String(form.newHeadResidentId)))) {
+      errors.relations = 'Danh sách quan hệ phải gồm đúng các nhân khẩu còn lại của hộ';
     }
   }
-  if (form.type === 'HEAD_CHANGE' && !has(form.previousHeadId)) {
-    errors.previousHeadId = 'Chủ hộ trước là bắt buộc.';
+  if (['DEATH', 'MOVE_OUT', 'TRANSFER'].includes(form.type) && has(form.newHeadResidentId)) {
+    const rows = form.newHeadRelations || [];
+    if (rows.some((r) => !has(r.residentId) || !has(r.relationToHead) || r.relationToHead === 'HEAD')) {
+      errors.newHeadRelations = 'Danh sách quan hệ phải gồm đúng các nhân khẩu còn lại của hộ';
+    }
   }
   return errors;
 }
 
 function changeFieldValue(row, accessor) {
+  if (accessor === 'recordedBy') return row.recordedBy?.fullName || '';
   if (accessor === 'type') {
-    // Residence-change TRANSFER ('Chuyển hộ') needs the scoped label map;
-    // the flat map's TRANSFER is the billing payment method.
     return formatEnumLabel(row[accessor], RESIDENCE_CHANGE_LABELS) || row[accessor] || '';
   }
   if (accessor === 'relationToHead') {
-    return formatEnumLabel(row[accessor]) || row[accessor] || '';
+    return formatEnumLabel(row[accessor], RESIDENT_LABELS) || row[accessor] || '';
   }
   if (accessor === 'changeDate') return formatDate(row[accessor]);
   return row[accessor] ?? '';
 }
 
-/**
- * Create (under a household) / edit / view resident.
- * - householdId is chosen via FormSelect populated from the households
- *   list query when options are available; a numeric input is the fallback
- *   when the list query returned no rows yet (avoids a dead-end form).
- * - edit/view never show householdId as editable (transfers go through
- *   residence changes); the view shows status and the change history.
- * - gender is a free varchar in the ERD (no enum documented), so it is a
- *   plain text input — no invented enum values.
- */
+// Pragmatic relations editor: resident select (from household members when
+// available, numeric input otherwise) + non-HEAD relation select per row.
+export function RelationsEditor({ label, members = [], rows = [], onChange, textColor }) {
+  const setRow = (idx, key, value) =>
+    onChange(rows.map((r, i) => (i === idx ? { ...r, [key]: value } : r)));
+  return (
+    <Box>
+      <Text fontSize="sm" fontWeight="700" mt="8px" mb="4px">{label}</Text>
+      {rows.map((row, idx) => (
+        <Flex key={idx} gap="8px" align="end" mb="8px">
+          {members.length > 0 ? (
+            <FormSelect
+              label={`Nhân khẩu ${idx + 1}`}
+              labelColor={textColor}
+              value={String(row.residentId || '')}
+              onChange={(e) => setRow(idx, 'residentId', e.target.value)}
+            >
+              <option value="">Chọn nhân khẩu</option>
+              {members.map((m) => (
+                <option key={m.id} value={String(m.id)}>{m.fullName}</option>
+              ))}
+            </FormSelect>
+          ) : (
+            <FormInput
+              label={`Mã nhân khẩu ${idx + 1}`}
+              labelColor={textColor}
+              type="number"
+              value={row.residentId}
+              onChange={(e) => setRow(idx, 'residentId', e.target.value)}
+            />
+          )}
+          <FormSelect
+            label={`Quan hệ ${idx + 1}`}
+            labelColor={textColor}
+            value={row.relationToHead}
+            onChange={(e) => setRow(idx, 'relationToHead', e.target.value)}
+          >
+            <option value="">Chọn quan hệ</option>
+            {NON_HEAD_RELATION_VALUES.map((value) => (
+              <option key={value} value={value}>{formatEnumLabel(value)}</option>
+            ))}
+          </FormSelect>
+          <Button size="sm" type="button" onClick={() => onChange(rows.filter((_, i) => i !== idx))}>Xóa</Button>
+        </Flex>
+      ))}
+      <Button
+        size="sm" type="button"
+        onClick={() => onChange([...rows, { residentId: '', relationToHead: '' }])}
+      >
+        Thêm quan hệ
+      </Button>
+    </Box>
+  );
+}
+
 const ResidentModal = ({
   isOpen,
   onClose,
@@ -102,12 +165,10 @@ const ResidentModal = ({
     setSummary(null);
     setIsSubmitting(false);
     if (mode === 'create') {
-      setFormData({
-        ...emptyResident,
-        householdId: householdOptions[0]?.id ?? '',
-      });
+      setFormData({ ...emptyResident, householdId: householdOptions[0]?.id ?? '' });
     } else {
       setFormData({
+        ...emptyResident,
         householdId: residentData?.householdId ?? '',
         fullName: residentData?.fullName || '',
         dateOfBirth: residentData?.dateOfBirth || '',
@@ -117,7 +178,6 @@ const ResidentModal = ({
         residenceType: residentData?.residenceType || 'PERMANENT',
       });
     }
-    // householdOptions only seeds the create default on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, mode, residentData]);
 
@@ -129,14 +189,38 @@ const ResidentModal = ({
 
   const validate = () => {
     const errors = {};
-    if (mode === 'create' && !String(formData.householdId).trim()) {
-      errors.householdId = 'Hộ gia đình là bắt buộc.';
+    if (mode === 'create') {
+      if (!String(formData.householdId).trim()) errors.householdId = 'Hộ gia đình là bắt buộc.';
+      if (formData.createMode === 'existing') {
+        if (!String(formData.residentId).trim()) errors.residentId = 'Mã nhân khẩu là bắt buộc khi kích hoạt lại.';
+        if (!formData.changeDate) errors.changeDate = 'Ngày chuyển đến là bắt buộc.';
+      } else {
+        if (!formData.fullName.trim()) errors.fullName = 'Họ và tên là bắt buộc.';
+        if (!formData.dateOfBirth) errors.dateOfBirth = 'Ngày sinh là bắt buộc.';
+        if (!formData.gender) errors.gender = 'Giới tính là bắt buộc.';
+        if (formData.changeType === 'MOVE_IN' && !formData.changeDate) {
+          errors.changeDate = 'Ngày chuyển đến là bắt buộc.';
+        }
+      }
+      if (!formData.relationToHead) errors.relationToHead = 'Quan hệ là bắt buộc.';
+      else if (formData.relationToHead === 'HEAD') {
+        errors.relationToHead = 'Đổi chủ hộ phải dùng thao tác đổi chủ hộ';
+      }
+      if (!formData.residenceType) errors.residenceType = 'Loại cư trú là bắt buộc.';
+      if (formData.residenceType === 'TEMPORARY' && !formData.tempToDate) {
+        errors.tempToDate = 'Ngày kết thúc tạm trú là bắt buộc.';
+      }
+    } else if (mode === 'edit') {
+      if (!formData.fullName.trim()) errors.fullName = 'Họ và tên là bắt buộc.';
+      if (!formData.dateOfBirth) errors.dateOfBirth = 'Ngày sinh là bắt buộc.';
+      if (!formData.gender) errors.gender = 'Giới tính là bắt buộc.';
+      if (!formData.relationToHead) errors.relationToHead = 'Quan hệ là bắt buộc.';
+      const orig = residentData?.relationToHead;
+      if ((orig === 'HEAD' && formData.relationToHead !== 'HEAD') ||
+          (orig && orig !== 'HEAD' && formData.relationToHead === 'HEAD')) {
+        errors.relationToHead = 'Đổi chủ hộ phải dùng thao tác đổi chủ hộ';
+      }
     }
-    if (!formData.fullName.trim()) errors.fullName = 'Họ và tên là bắt buộc.';
-    if (!formData.dateOfBirth) errors.dateOfBirth = 'Ngày sinh là bắt buộc.';
-    if (!formData.gender.trim()) errors.gender = 'Giới tính là bắt buộc.';
-    if (!formData.relationToHead) errors.relationToHead = 'Quan hệ là bắt buộc.';
-    if (!formData.residenceType) errors.residenceType = 'Loại cư trú là bắt buộc.';
     return errors;
   };
 
@@ -169,6 +253,16 @@ const ResidentModal = ({
         : 'Chi tiết nhân khẩu';
   const readOnly = mode === 'view';
   const changeRows = Array.isArray(changes) ? changes : changes?.content || [];
+  const isCreate = mode === 'create';
+  const isExisting = isCreate && formData.createMode === 'existing';
+  const showTemp = formData.residenceType === 'TEMPORARY';
+  const tempFields = (
+    <>
+      <FormInput label="Ngày bắt đầu tạm trú" labelColor={textColor} type="date" name="tempFromDate" value={formData.tempFromDate} onChange={handleChange} />
+      <FormInput label="Ngày kết thúc tạm trú" labelColor={textColor} showRequired type="date" name="tempToDate" value={formData.tempToDate} onChange={handleChange} errorText={fieldErrors.tempToDate} />
+      <FormInput label="Lý do tạm trú" labelColor={textColor} name="tempReason" value={formData.tempReason} onChange={handleChange} />
+    </>
+  );
 
   return (
     <BaseModal
@@ -192,76 +286,61 @@ const ResidentModal = ({
     >
       <Flex direction="column" gap="4px">
         {summary && <FormErrors errors={summary} />}
-        {mode === 'create' &&
-          (householdOptions.length > 0 ? (
-            <FormSelect
-              label="Hộ gia đình"
-              labelColor={textColor}
-              showRequired
-              name="householdId"
-              value={String(formData.householdId)}
-              onChange={handleChange}
-              errorText={fieldErrors.householdId}
-            >
-              {householdOptions.map((household) => (
-                <option key={household.id} value={String(household.id)}>
-                  Hộ gia đình {household.id}
-                  {household.apartmentId ? ` (Căn hộ ${household.apartmentId})` : ''}
-                </option>
-              ))}
+        {isCreate && (
+          <>
+            {householdOptions.length > 0 ? (
+              <FormSelect label="Hộ gia đình" labelColor={textColor} showRequired name="householdId" value={String(formData.householdId)} onChange={handleChange} errorText={fieldErrors.householdId}>
+                {householdOptions.map((household) => (
+                  <option key={household.id} value={String(household.id)}>
+                    Hộ gia đình {household.id}
+                    {household.apartmentCode ? ` (Căn hộ ${household.apartmentCode})` : household.apartmentId ? ` (Căn hộ ${household.apartmentId})` : ''}
+                  </option>
+                ))}
+              </FormSelect>
+            ) : (
+              <FormInput label="Mã hộ gia đình" labelColor={textColor} showRequired type="number" name="householdId" value={formData.householdId} onChange={handleChange} errorText={fieldErrors.householdId} />
+            )}
+            <FormSelect label="Loại nhân khẩu" labelColor={textColor} name="createMode" value={formData.createMode} onChange={handleChange}>
+              <option value="new">Người mới</option>
+              <option value="existing">Kích hoạt lại nhân khẩu đã chuyển đi</option>
             </FormSelect>
-          ) : (
-            <FormInput
-              label="Mã hộ gia đình"
-              labelColor={textColor}
-              showRequired
-              type="number"
-              name="householdId"
-              value={formData.householdId}
-              onChange={handleChange}
-              errorText={fieldErrors.householdId}
-            />
-          ))}
-        <FormInput
-          label="Họ và tên"
-          labelColor={textColor}
-          showRequired={!readOnly}
-          name="fullName"
-          value={formData.fullName}
-          onChange={handleChange}
-          isReadOnly={readOnly}
-          errorText={fieldErrors.fullName}
-        />
-        <FormInput
-          label="Ngày sinh"
-          labelColor={textColor}
-          showRequired={!readOnly}
-          type="date"
-          name="dateOfBirth"
-          value={formData.dateOfBirth}
-          onChange={handleChange}
-          isReadOnly={readOnly}
-          errorText={fieldErrors.dateOfBirth}
-        />
-        <FormInput
-          label="Giới tính"
-          labelColor={textColor}
-          showRequired={!readOnly}
-          name="gender"
-          value={formData.gender}
-          onChange={handleChange}
-          isReadOnly={readOnly}
-          errorText={fieldErrors.gender}
-        />
-        <FormInput
-          label="Số CCCD/Định danh"
-          labelColor={textColor}
-          name="idNumber"
-          value={formData.idNumber}
-          onChange={handleChange}
-          isReadOnly={readOnly}
-          errorText={fieldErrors.idNumber}
-        />
+          </>
+        )}
+        {isExisting ? (
+          <>
+            <FormInput label="Mã nhân khẩu" labelColor={textColor} showRequired type="number" name="residentId" value={formData.residentId} onChange={handleChange} errorText={fieldErrors.residentId} />
+            <FormInput label="Ngày chuyển đến" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
+            <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} />
+          </>
+        ) : (
+          <>
+            <FormInput label="Họ và tên" labelColor={textColor} showRequired={!readOnly} name="fullName" value={formData.fullName} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.fullName} />
+            <FormInput label="Ngày sinh" labelColor={textColor} showRequired={!readOnly} type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.dateOfBirth} />
+            {readOnly ? (
+              <FormInput label="Giới tính" labelColor={textColor} name="gender" value={formatEnumLabel(formData.gender)} isReadOnly />
+            ) : (
+              <FormSelect label="Giới tính" labelColor={textColor} showRequired name="gender" value={formData.gender} onChange={handleChange} errorText={fieldErrors.gender}>
+                <option value="">Chọn giới tính</option>
+                {GENDER_VALUES.map((value) => (
+                  <option key={value} value={value}>{formatEnumLabel(value)}</option>
+                ))}
+              </FormSelect>
+            )}
+            <FormInput label="Số CCCD/Định danh" labelColor={textColor} name="idNumber" value={formData.idNumber} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.idNumber} />
+            {isCreate && (
+              <>
+                <FormSelect label="Loại chuyển đến" labelColor={textColor} name="changeType" value={formData.changeType} onChange={handleChange}>
+                  <option value="BIRTH">Sinh</option>
+                  <option value="MOVE_IN">Chuyển đến</option>
+                </FormSelect>
+                {formData.changeType === 'MOVE_IN' && (
+                  <FormInput label="Ngày chuyển đến" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
+                )}
+                <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} />
+              </>
+            )}
+          </>
+        )}
         <FormSelect
           label="Quan hệ với chủ hộ"
           labelColor={textColor}
@@ -273,32 +352,33 @@ const ResidentModal = ({
           isDisabled={readOnly}
           errorText={fieldErrors.relationToHead}
         >
-          {RELATION_VALUES.map((value) => (
+          {(isCreate ? NON_HEAD_RELATION_VALUES : RELATION_VALUES).map((value) => (
             <option key={value} value={value}>
               {formatEnumLabel(value)}
             </option>
           ))}
         </FormSelect>
-        <FormSelect
-          label="Loại cư trú"
-          labelColor={textColor}
-          showRequired={!readOnly}
-          name="residenceType"
-          value={formData.residenceType}
-          onChange={handleChange}
-          isDisabled={readOnly}
-          errorText={fieldErrors.residenceType}
-        >
-          {RESIDENCE_TYPE_VALUES.map((value) => (
-            <option key={value} value={value}>
-              {formatEnumLabel(value)}
-            </option>
-          ))}
-        </FormSelect>
+        {isCreate ? (
+          <>
+            <FormSelect label="Loại cư trú" labelColor={textColor} showRequired name="residenceType" value={formData.residenceType} onChange={handleChange} errorText={fieldErrors.residenceType}>
+              {RESIDENCE_TYPE_VALUES.map((value) => (
+                <option key={value} value={value}>{formatEnumLabel(value)}</option>
+              ))}
+            </FormSelect>
+            {showTemp && tempFields}
+          </>
+        ) : (
+          readOnly && (
+            <Box>
+              <Text fontSize="sm">Mã hộ gia đình: {residentData?.householdId ?? ''}</Text>
+              <Text fontSize="sm">Mã căn hộ: {residentData?.apartmentCode ?? ''}</Text>
+              <Text fontSize="sm">Loại cư trú: {formatEnumLabel(residentData?.residenceType)}</Text>
+            </Box>
+          )
+        )}
         {readOnly && (
           <Box>
-            <Text fontSize="sm">Mã hộ gia đình: {residentData?.householdId ?? ''}</Text>
-            <Text fontSize="sm">Trạng thái: {formatEnumLabel(residentData?.status)}</Text>
+            <Text fontSize="sm">Trạng thái: {formatEnumLabel(residentData?.status, RESIDENT_LABELS)}</Text>
             <Text fontSize="sm" fontWeight="700" mt="12px" mb="4px">
               Thay đổi cư trú
             </Text>
@@ -327,17 +407,17 @@ const ResidentModal = ({
 };
 
 const emptyChange = {
-  type: 'MOVE_IN',
-  householdId: '',
-  fromHouseholdId: '',
-  previousHeadId: '',
+  type: 'MOVE_OUT',
+  toHouseholdId: '',
   relationToHead: '',
   changeDate: '',
   note: '',
-  newHeadId: '',
+  newHeadResidentId: '',
+  newHeadRelations: [],
+  relations: [],
 };
 
-export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }) {
+export function ResidenceChangeModal({ isOpen, onClose, residentData, householdOptions = [], members = [], onSubmit }) {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [formData, setFormData] = React.useState(emptyChange);
   const [fieldErrors, setFieldErrors] = React.useState({});
@@ -346,10 +426,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
 
   React.useEffect(() => {
     if (!isOpen) return;
-    setFormData({
-      ...emptyChange,
-      householdId: residentData?.householdId ?? '',
-    });
+    setFormData(emptyChange);
     setFieldErrors({});
     setSummary(null);
     setIsSubmitting(false);
@@ -383,10 +460,10 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
   };
 
   const type = formData.type;
-  const showRelation =
-    type === 'BIRTH' || type === 'MOVE_IN' || type === 'TRANSFER';
-  const showFrom = type === 'TRANSFER';
-  const showPreviousHead = type === 'HEAD_CHANGE';
+  const showNewHead = ['DEATH', 'MOVE_OUT', 'TRANSFER'].includes(type);
+  const memberOptions = members.length > 0 ? members : [];
+  // HEAD_CHANGE candidates: ACTIVE members who are not the current head.
+  const newHeadCandidates = memberOptions.filter((m) => m.relationToHead !== 'HEAD');
 
   return (
     <BaseModal
@@ -411,100 +488,61 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, onSubmit }
         <Text fontSize="sm">
           Nhân khẩu: {residentData?.fullName || residentData?.id || ''}
         </Text>
-        <FormSelect
-          label="Loại thay đổi"
-          labelColor={textColor}
-          showRequired
-          name="type"
-          value={formData.type}
-          onChange={handleChange}
-          errorText={fieldErrors.type}
-        >
+        <FormSelect label="Loại thay đổi" labelColor={textColor} showRequired name="type" value={formData.type} onChange={handleChange} errorText={fieldErrors.type}>
           {RESIDENCE_CHANGE_TYPES.map((value) => (
             <option key={value} value={value}>
               {formatEnumLabel(value, RESIDENCE_CHANGE_LABELS)}
             </option>
           ))}
         </FormSelect>
-        <FormInput
-          label={type === 'TRANSFER' ? 'Mã hộ gia đình đích' : 'Mã hộ gia đình'}
-          labelColor={textColor}
-          showRequired
-          type="number"
-          name="householdId"
-          value={formData.householdId}
-          onChange={handleChange}
-          errorText={fieldErrors.householdId}
-        />
-        {showFrom && (
-          <FormInput
-            label="Mã hộ gia đình nguồn"
-            labelColor={textColor}
-            showRequired
-            type="number"
-            name="fromHouseholdId"
-            value={formData.fromHouseholdId}
-            onChange={handleChange}
-            errorText={fieldErrors.fromHouseholdId}
-          />
+        {type === 'TRANSFER' && (
+          <>
+            <FormInput label="Mã hộ gia đình đích" labelColor={textColor} showRequired type="number" name="toHouseholdId" value={formData.toHouseholdId} onChange={handleChange} errorText={fieldErrors.toHouseholdId} />
+            <FormSelect label="Quan hệ với chủ hộ" labelColor={textColor} showRequired name="relationToHead" value={formData.relationToHead} onChange={handleChange} errorText={fieldErrors.relationToHead}>
+              <option value="">Chọn quan hệ</option>
+              {NON_HEAD_RELATION_VALUES.map((value) => (
+                <option key={value} value={value}>{formatEnumLabel(value)}</option>
+              ))}
+            </FormSelect>
+          </>
         )}
-        {showPreviousHead && (
-          <FormInput
-            label="Mã chủ hộ trước"
-            labelColor={textColor}
-            showRequired
-            type="number"
-            name="previousHeadId"
-            value={formData.previousHeadId}
-            onChange={handleChange}
-            errorText={fieldErrors.previousHeadId}
-          />
+        <FormInput label="Ngày thay đổi" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
+        <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} />
+        {showNewHead && (
+          <>
+            <FormInput label="Mã chủ hộ mới (khi chủ hộ rời hộ)" labelColor={textColor} type="number" name="newHeadResidentId" value={formData.newHeadResidentId} onChange={handleChange} errorText={fieldErrors.newHeadResidentId} />
+            <RelationsEditor
+              label="Quan hệ của các nhân khẩu còn lại với chủ hộ mới"
+              members={memberOptions}
+              rows={formData.newHeadRelations}
+              onChange={(rows) => setFormData((p) => ({ ...p, newHeadRelations: rows }))}
+              textColor={textColor}
+            />
+            {fieldErrors.newHeadRelations && <Text color="red.500" fontSize="sm">{fieldErrors.newHeadRelations}</Text>}
+          </>
         )}
-        {showRelation && (
-          <FormSelect
-            label="Quan hệ với chủ hộ"
-            labelColor={textColor}
-            showRequired
-            name="relationToHead"
-            value={formData.relationToHead}
-            onChange={handleChange}
-            errorText={fieldErrors.relationToHead}
-          >
-            <option value="">Chọn quan hệ</option>
-            {RELATION_VALUES.map((value) => (
-              <option key={value} value={value}>
-                {formatEnumLabel(value)}
-              </option>
-            ))}
-          </FormSelect>
+        {type === 'HEAD_CHANGE' && (
+          <>
+            {newHeadCandidates.length > 0 ? (
+              <FormSelect label="Chủ hộ mới" labelColor={textColor} showRequired name="newHeadResidentId" value={String(formData.newHeadResidentId)} onChange={handleChange} errorText={fieldErrors.newHeadResidentId}>
+                <option value="">Chọn chủ hộ mới</option>
+                {newHeadCandidates.map((m) => (
+                  <option key={m.id} value={String(m.id)}>{m.fullName}</option>
+                ))}
+              </FormSelect>
+            ) : (
+              <FormInput label="Mã chủ hộ mới" labelColor={textColor} showRequired type="number" name="newHeadResidentId" value={formData.newHeadResidentId} onChange={handleChange} errorText={fieldErrors.newHeadResidentId} />
+            )}
+            <RelationsEditor
+              label="Quan hệ của mọi nhân khẩu còn lại (bắt buộc đủ, trừ chủ hộ mới)"
+              members={memberOptions.filter((m) => String(m.id) !== String(formData.newHeadResidentId || ''))}
+              rows={formData.relations}
+              onChange={(rows) => setFormData((p) => ({ ...p, relations: rows }))}
+              textColor={textColor}
+            />
+            {fieldErrors.relations && <Text color="red.500" fontSize="sm">{fieldErrors.relations}</Text>}
+          </>
         )}
-        <FormInput
-          label="Ngày thay đổi"
-          labelColor={textColor}
-          showRequired
-          type="date"
-          name="changeDate"
-          value={formData.changeDate}
-          onChange={handleChange}
-          errorText={fieldErrors.changeDate}
-        />
-        <FormInput
-          label="Mã chủ hộ mới"
-          labelColor={textColor}
-          type="number"
-          name="newHeadId"
-          value={formData.newHeadId}
-          onChange={handleChange}
-          errorText={fieldErrors.newHeadId}
-        />
-        <FormInput
-          label="Ghi chú"
-          labelColor={textColor}
-          name="note"
-          value={formData.note}
-          onChange={handleChange}
-          errorText={fieldErrors.note}
-        />
       </Flex>
     </BaseModal>
   );

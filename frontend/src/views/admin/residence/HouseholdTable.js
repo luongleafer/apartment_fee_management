@@ -15,8 +15,19 @@ function cellValue(household, accessor) {
   if (accessor === 'moveInDate' || accessor === 'moveOutDate') {
     return household[accessor] ? formatDate(household[accessor]) : '—';
   }
+  if (accessor === 'head') return household.head?.fullName ?? '—';
+  if (accessor === 'apartmentCode') return household.apartmentCode ?? household.apartmentId ?? '';
   return household[accessor] ?? '';
 }
+
+const tempInput = (formData, prefix) =>
+  formData[`${prefix}TempToDate`]
+    ? {
+        ...(formData[`${prefix}TempFromDate`] ? { fromDate: formData[`${prefix}TempFromDate`] } : {}),
+        toDate: formData[`${prefix}TempToDate`],
+        ...(formData[`${prefix}TempReason`]?.trim() ? { reason: formData[`${prefix}TempReason`].trim() } : {}),
+      }
+    : undefined;
 
 export default function HouseholdTable({
   columnsConfig = [],
@@ -50,6 +61,7 @@ export default function HouseholdTable({
     onFilterChange?.({
       keyword: filters.keyword || '',
       apartmentId: filters.apartmentId || '',
+      active: filters.active === 'None' || filters.active === '' || filters.active === undefined ? '' : filters.active,
       page: 0,
     });
   };
@@ -83,26 +95,45 @@ export default function HouseholdTable({
   const handleSubmit = async (formData) => {
     try {
       if (mode === 'create') {
+        const head = formData.headMode === 'existing'
+          ? {
+              residentId: Number(formData.headExistingResidentId),
+              ...(formData.headExistingResidenceType ? { residenceType: formData.headExistingResidenceType } : {}),
+              ...(formData.headExistingResidenceType === 'TEMPORARY' && tempInput(formData, 'head')
+                ? { temporaryResidence: tempInput(formData, 'head') }
+                : {}),
+              ...(formData.newHeadResidentId?.trim()
+                ? {
+                    newHead: {
+                      residentId: Number(formData.newHeadResidentId),
+                      relations: (formData.newHeadRelations || []).map((r) => ({
+                        residentId: Number(r.residentId),
+                        relationToHead: r.relationToHead,
+                      })),
+                    },
+                  }
+                : {}),
+            }
+          : {
+              fullName: formData.headFullName?.trim(),
+              dateOfBirth: formData.headDateOfBirth,
+              gender: formData.headGender,
+              idNumber: formData.headIdNumber?.trim() || '',
+              residenceType: formData.headResidenceType,
+              ...(formData.headResidenceType === 'TEMPORARY' && tempInput(formData, 'head')
+                ? { temporaryResidence: tempInput(formData, 'head') }
+                : {}),
+            };
         await mutations.createHousehold.mutateAsync({
           apartmentId: formData.apartmentId,
           moveInDate: formData.moveInDate,
-          headResident: {
-            fullName: formData.headFullName?.trim(),
-            dateOfBirth: formData.headDateOfBirth,
-            gender: formData.headGender?.trim(),
-            idNumber: formData.headIdNumber?.trim() || '',
-            relationToHead: 'HEAD',
-            residenceType: formData.headResidenceType,
-          },
+          ...(formData.note?.trim() ? { note: formData.note.trim() } : {}),
+          head,
         });
       } else if (mode === 'edit') {
         await mutations.updateHousehold.mutateAsync({
           id: selected.id,
-          payload: {
-            apartmentId: formData.apartmentId,
-            moveInDate: formData.moveInDate,
-            moveOutDate: formData.moveOutDate || null,
-          },
+          payload: { moveInDate: formData.moveInDate },
         });
       }
       return null;
@@ -111,11 +142,11 @@ export default function HouseholdTable({
     }
   };
 
-  const handleMoveOut = async ({ moveOutDate }) => {
+  const handleMoveOut = async ({ moveOutDate, note }) => {
     try {
       await mutations.moveOutHousehold.mutateAsync({
         id: selected.id,
-        payload: { moveOutDate },
+        payload: { moveOutDate, ...(note ? { note } : {}) },
       });
       return null;
     } catch (error) {
@@ -186,6 +217,7 @@ export default function HouseholdTable({
         initialValues={{
           keyword: currentFilters.keyword || '',
           apartmentId: currentFilters.apartmentId || '',
+          active: currentFilters.active === true || currentFilters.active === 'true' ? 'true' : currentFilters.active === false || currentFilters.active === 'false' ? 'false' : 'None',
         }}
       />
     </>

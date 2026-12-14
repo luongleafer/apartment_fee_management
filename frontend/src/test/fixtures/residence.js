@@ -1,15 +1,6 @@
-// Residence fixtures built from the documented schema in
-// docs/knowledge-base/modules/residence.md data tables (aligned 2026-12-13
-// to ADR 0006/0007: no household headResidentId/status, resident status is
-// the lifecycle enum ACTIVE|MOVED_OUT|DECEASED and residenceType is
-// PERMANENT|TEMPORARY).
-//
-// Request/response examples are still TODO in residence.md, so these are
-// shape fixtures, not a frozen integration contract. ASSUMPTION (pending
-// the owner's POST /households example): createHouseholdRequest below uses
-// {apartmentId, moveInDate, headResident:{fullName,dateOfBirth,gender,
-// idNumber,relationToHead:'HEAD',residenceType}} — kept in this fixture
-// and in services/residenceApi.js:createHousehold only.
+// Residence fixtures follow NEW_residence.md DTOs (HouseholdResponse,
+// ResidentResponse, ResidenceChangeResponse, Temp*Response) and request
+// bodies. gender is MALE|FEMALE; household head is {id,fullName}.
 
 export const apartment = {
   id: 1,
@@ -92,8 +83,41 @@ export const updateApartmentOwnerRequest = {
 export const household = {
   id: 12,
   apartmentId: 1,
+  apartmentCode: '1203',
   moveInDate: '2024-02-01',
   moveOutDate: null,
+  head: { id: 101, fullName: 'Nguyễn Văn A' },
+  activeMemberCount: 3,
+};
+
+export const householdDetail = {
+  ...household,
+  members: [
+    {
+      id: 101,
+      householdId: 12,
+      apartmentCode: '1203',
+      fullName: 'Nguyễn Văn A',
+      dateOfBirth: '1985-05-20',
+      gender: 'MALE',
+      idNumber: '001085000001',
+      relationToHead: 'HEAD',
+      residenceType: 'PERMANENT',
+      status: 'ACTIVE',
+    },
+    {
+      id: 102,
+      householdId: 12,
+      apartmentCode: '1203',
+      fullName: 'Trần Thị B',
+      dateOfBirth: '1988-06-15',
+      gender: 'FEMALE',
+      idNumber: '001088000002',
+      relationToHead: 'SPOUSE',
+      residenceType: 'PERMANENT',
+      status: 'ACTIVE',
+    },
+  ],
 };
 
 export const householdPage = {
@@ -107,14 +131,19 @@ export const householdPage = {
 export const createHouseholdRequest = {
   apartmentId: 1,
   moveInDate: '2024-02-01',
-  headResident: {
+  head: {
     fullName: 'Nguyễn Văn A',
     dateOfBirth: '1985-05-20',
-    gender: 'Nam',
+    gender: 'MALE',
     idNumber: '001085000001',
-    relationToHead: 'HEAD',
     residenceType: 'PERMANENT',
   },
+};
+
+export const createHouseholdExistingHeadRequest = {
+  apartmentId: 1,
+  moveInDate: '2024-02-01',
+  head: { residentId: 101 },
 };
 
 export const moveOutHouseholdRequest = {
@@ -124,9 +153,10 @@ export const moveOutHouseholdRequest = {
 export const resident = {
   id: 101,
   householdId: 12,
+  apartmentCode: '1203',
   fullName: 'Nguyễn Văn A',
   dateOfBirth: '1985-05-20',
-  gender: 'Nam',
+  gender: 'MALE',
   idNumber: '001085000001',
   relationToHead: 'HEAD',
   residenceType: 'PERMANENT',
@@ -144,37 +174,64 @@ export const residentPage = {
 export const createResidentRequest = {
   fullName: 'Nguyễn Văn B',
   dateOfBirth: '2015-05-20',
-  gender: 'Nam',
+  gender: 'MALE',
   idNumber: null,
   relationToHead: 'CHILD',
   residenceType: 'PERMANENT',
+  changeType: 'BIRTH',
+};
+
+export const createResidentMoveInRequest = {
+  fullName: 'Nguyễn Văn C',
+  dateOfBirth: '1990-01-01',
+  gender: 'FEMALE',
+  idNumber: '001090000002',
+  relationToHead: 'SPOUSE',
+  residenceType: 'PERMANENT',
+  changeType: 'MOVE_IN',
+  changeDate: '2024-03-01',
+  note: 'Chuyển đến',
+};
+
+export const reactivateResidentRequest = {
+  residentId: 555,
+  relationToHead: 'CHILD',
+  residenceType: 'PERMANENT',
+  changeType: 'MOVE_IN',
+  changeDate: '2024-03-01',
+};
+
+export const updateResidentRequest = {
+  fullName: 'Nguyễn Văn B',
+  dateOfBirth: '2015-05-20',
+  gender: 'MALE',
+  idNumber: null,
+  relationToHead: 'CHILD',
 };
 
 export const residenceChange = {
-  id: 900,
+  id: 7,
+  type: 'TRANSFER',
   residentId: 101,
-  type: 'MOVE_IN',
-  householdId: 12,
-  fromHouseholdId: null,
+  householdId: 13,
+  fromHouseholdId: 12,
   previousHeadId: null,
-  relationToHead: 'HEAD',
-  changeDate: '2024-02-01',
-  note: 'Chuyển đến từ căn hộ 1105',
-  recordedBy: 1,
-  createdAt: '2024-02-01T09:00:00',
-};
-
-export const residenceChangePage = {
-  content: [residenceChange],
-  page: 0,
-  size: 20,
-  totalElements: 1,
-  totalPages: 1,
+  relationToHead: 'CHILD_IN_LAW',
+  changeDate: '2026-12-12',
+  note: null,
+  recordedBy: { id: 2, fullName: 'Nguyễn Thị Thu' },
+  createdAt: '2026-12-14T09:30:00',
+  originalChangeDate: null,
+  correctedAt: null,
+  correctedBy: null,
 };
 
 export const tempResidence = {
-  id: 1,
+  id: 5,
   residentId: 101,
+  residentFullName: 'Nguyễn Văn A',
+  householdId: 12,
+  apartmentCode: '1203',
   fromDate: '2026-01-10',
   toDate: '2026-01-20',
   reason: 'Công tác',
@@ -189,8 +246,11 @@ export const tempResidencePage = {
 };
 
 export const tempAbsence = {
-  id: 1,
+  id: 8,
   residentId: 101,
+  residentFullName: 'Nguyễn Văn A',
+  householdId: 12,
+  apartmentCode: '1203',
   fromDate: '2026-02-01',
   toDate: '2026-02-15',
   destination: 'Đà Nẵng',

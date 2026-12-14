@@ -15,7 +15,6 @@ const PAGES = {
   'fee.feeTypePage': fee.feeTypePage,
   'fee.periodPage': fee.periodPage,
   'billing.obligationPage': billing.obligationPage,
-  'billing.paymentPage': billing.paymentPage,
 };
 
 const ERROR_FIXTURES = {
@@ -30,17 +29,27 @@ const ERROR_FIXTURES = {
   selfModificationError: errors.selfModificationError,
   lastAdminError: errors.lastAdminError,
   overpaymentError: errors.overpaymentError,
-  conflictObligationIdError: errors.conflictObligationIdError,
   periodPublishedError: errors.periodPublishedError,
   cannotPublishError: errors.cannotPublishError,
   unpublishedPeriodError: errors.unpublishedPeriodError,
   periodClosedError: errors.periodClosedError,
-  invalidAmountError: errors.invalidAmountError,
-  alreadyPublishedPeriodError: errors.alreadyPublishedPeriodError,
+  periodClosedCancelError: errors.periodClosedCancelError,
+  emptyPeriodError: errors.emptyPeriodError,
+  periodNotOpenError: errors.periodNotOpenError,
+  conflictPaymentError: errors.conflictPaymentError,
+  paymentCancelledError: errors.paymentCancelledError,
+  conflictPeriodFeeError: errors.conflictPeriodFeeError,
+  invalidCalcMethodError: errors.invalidCalcMethodError,
+  householdMovedOutError: errors.householdMovedOutError,
+  householdEndedError: errors.householdEndedError,
+  residentInactiveError: errors.residentInactiveError,
+  newHeadRequiredError: errors.newHeadRequiredError,
+  invalidRelationsError: errors.invalidRelationsError,
   feeTypeExistsError: errors.feeTypeExistsError,
   usedFeeTypeError: errors.usedFeeTypeError,
   unmodifiableFieldError: errors.unmodifiableFieldError,
   inactiveFeeTypeError: errors.inactiveFeeTypeError,
+  inactiveFeeTypePublishError: errors.inactiveFeeTypePublishError,
   invalidDueDateError: errors.invalidDueDateError,
   invalidPrimaryOwnerError: errors.invalidPrimaryOwnerError,
   ownerEndedError: errors.ownerEndedError,
@@ -123,42 +132,31 @@ describe('fixture contract', () => {
   });
 
   it('uses apartment scope and flat single-payment fixtures', () => {
-    expect(billing.obligation.apartmentId).toBe(2);
-    expect(billing.payment.apartmentId).toBe(2);
-    expect(billing.payment.householdId).toBe(12);
-    expect(billing.payment.payerName).toBe('Nguyễn Văn A');
-    // POST /payments body carries apartmentId (billing.md:342), never householdId.
-    expect(billing.paymentRequest).toEqual({
-      apartmentId: 2,
-      method: 'CASH',
-      note: 'Nộp tại văn phòng BQT',
-      obligationId: 501,
-      periodId: 7,
-      feeTypeId: 4,
-      amount: 525000,
-    });
+    // POST /payments body carries apartmentId, never householdId/items.
     expect(billing.paymentRequest).not.toHaveProperty('householdId');
-    expect(billing.paymentRequest).not.toHaveProperty('payerName');
     expect(billing.paymentRequest).not.toHaveProperty('items');
-    expect(billing.partialPaymentRequest).toEqual({
-      apartmentId: 2,
-      method: 'TRANSFER',
-      note: null,
-      obligationId: 501,
-      periodId: 7,
-      feeTypeId: 4,
-      amount: 300000,
-    });
+    expect(billing.paymentRequest.amount).toBe(525000);
     expect(billing.partialPaymentRequest).not.toHaveProperty('householdId');
-    expect(billing.partialPaymentRequest).not.toHaveProperty('payerName');
     expect(billing.partialPaymentRequest).not.toHaveProperty('items');
-    // Documented payment-detail shape (billing.md:413-433).
+    expect(billing.voluntaryPaymentRequest).not.toHaveProperty('obligationId');
+    expect(billing.payment).toBeUndefined();
+    expect(billing.paymentPage).toBeUndefined();
+    // NEW payment-detail shape.
     expect(billing.paymentDetail.payerName).toBe('Nguyễn Văn A');
+    expect(billing.paymentDetail.cancelReason).toBeNull();
+    expect(billing.paymentDetail).not.toHaveProperty('apartmentId');
+    expect(billing.paymentDetail).not.toHaveProperty('householdId');
     expect(billing.paymentDetail.paidFor.obligation.amountDue).toBe(525000);
     expect(billing.paymentDetail.paidFor.obligation).not.toHaveProperty('total');
-    expect(billing.paymentDetail.paidFor.apartment).toEqual(expect.objectContaining({ id: 2, code: 'A-101' }));
+    expect(billing.paymentDetail.paidFor.apartment).toEqual({ id: 2, code: 'A-101' });
     expect(billing.paymentDetail.paidFor.householdId).toBe(12);
+    // NEW obligation detail shape.
     expect(billing.obligation.apartment).toEqual({ id: 2, code: 'A-101' });
+    expect(billing.obligation.collectionPeriod).toEqual(expect.objectContaining({ id: 7, name: 'Đợt tháng 12/2026', type: 'MONTHLY', paymentDueDate: '2027-01-05' }));
+    expect(billing.obligation.feeType).toEqual({ id: 4, name: 'Phí quản lý' });
+    expect(billing.obligation).not.toHaveProperty('apartmentId');
+    expect(billing.obligation).not.toHaveProperty('periodId');
+    expect(billing.obligation).not.toHaveProperty('feeTypeId');
   });
 
   it('uses enum values that have Vietnamese labels', () => {

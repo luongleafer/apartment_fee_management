@@ -3,7 +3,8 @@ import { Button, Textarea, VStack } from '@chakra-ui/react';
 import BaseModal from 'components/modals/BaseModal';
 import FormErrors from 'components/errors/FormErrors';
 
-// M4-12 boilerplate: ADMIN-only via canCancel prop (M4-16). Mandatory reason.
+// ADMIN-only via canCancel prop; mandatory reason. Wired by
+// PaymentDetailLookup to POST /payments/{id}/cancel (M4-12).
 export default function PaymentCancelModal({
   isOpen,
   onClose,
@@ -36,7 +37,7 @@ export default function PaymentCancelModal({
       }
     >
       <VStack align="stretch" spacing={3}>
-        {serverError && <FormErrors errors={serverError.errors || serverError.message || serverError} />}
+        {serverError && <FormErrors errors={(serverError.errors && serverError.errors.length > 0) ? serverError.errors : (serverError.message || serverError)} />}
         {payment && <div>Thanh toán {payment.id ?? payment.paymentId ?? ''}</div>}
         <Textarea aria-label="Lý do hủy" placeholder="Lý do hủy" value={reason} onChange={(e) => setReason(e.target.value)} />
       </VStack>

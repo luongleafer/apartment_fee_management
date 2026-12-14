@@ -11,10 +11,14 @@ jest.mock('./ObligationsList', () => ({
   __esModule: true,
   default: () => <div>Danh sách công nợ</div>,
 }));
-jest.mock('./PaymentsList', () => ({
+jest.mock('./PaymentForm', () => ({
   __esModule: true,
-  default: ({ canPrintReceipt }) => (
-    <div data-testid="payments-can-print">{String(canPrintReceipt)}</div>
+  default: () => <div data-testid="payment-form">Ghi nhận thanh toán</div>,
+}));
+jest.mock('./PaymentDetailLookup', () => ({
+  __esModule: true,
+  default: ({ canCancel }) => (
+    <div data-testid="payment-lookup" data-can-cancel={String(canCancel)}>Tra cứu thanh toán</div>
   ),
 }));
 
@@ -30,21 +34,30 @@ describe('BillingPage', () => {
     expect(billingRoute.component.type).toBe(BillingPage);
   });
 
-  it('keeps the not-yet-implemented payment submission explicit and renders both billing sections', () => {
+  it('renders both billing sections without the removed decision-7 alert', () => {
     renderWithProviders(<BillingPage />);
     expect(screen.getByText('Danh sách công nợ')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Thanh toán' }));
-    expect(screen.getByText(/chưa được triển khai gửi yêu cầu/i)).toBeInTheDocument();
+    expect(screen.queryByText(/chưa được triển khai gửi yêu cầu/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('payment-form')).toBeInTheDocument();
+    expect(screen.getByTestId('payment-lookup')).toBeInTheDocument();
   });
 
   it.each([
-    [ROLES.ADMIN, 'true'],
-    [ROLES.ACCOUNTANT, 'true'],
-    [ROLES.STAFF, 'false'],
-  ])('threads canPrintReceipt for role %s', (role, expected) => {
+    [ROLES.ADMIN, true, 'true'],
+    [ROLES.ACCOUNTANT, true, 'false'],
+    [ROLES.STAFF, false, 'false'],
+  ])('role %s: payment form visible=%s, lookup always visible, canCancel=%s', (role, formVisible, cancelExpected) => {
     useMeQuery.mockReturnValue({ data: { role } });
     renderWithProviders(<BillingPage />);
     fireEvent.click(screen.getByRole('tab', { name: 'Thanh toán' }));
-    expect(screen.getByTestId('payments-can-print')).toHaveTextContent(expected);
+    // Receipt lookup is role=all (BILLING_READ) — STAFF can lookup too.
+    expect(screen.getByTestId('payment-lookup')).toBeInTheDocument();
+    expect(screen.getByTestId('payment-lookup')).toHaveAttribute('data-can-cancel', cancelExpected);
+    if (formVisible) {
+      expect(screen.getByTestId('payment-form')).toBeInTheDocument();
+    } else {
+      expect(screen.queryByTestId('payment-form')).not.toBeInTheDocument();
+    }
   });
 });

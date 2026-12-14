@@ -42,12 +42,12 @@ wrapper around a caller-supplied blob-export request, not server state.
 - `useAdminFee.js` — fee-type/period list and detail queries plus create,
   update, deactivation, and period-fee mutations; keys are centralized in
   `services/adminKeys.js`.
-- `useAdminBilling.js` — obligations/payment list and obligation/receipt/notice
-  detail queries; publish and close mutations (`useBillingMutations`) invalidate
-  the shared period, obligation, and payment roots. There is no cancel mutation
-  and payment submission is not yet implemented (M4-06/M4-12, pending
-  implementation; the contracts are documented 🟡 — cancel is
-  `POST /payments/{id}/cancel`, billing.md:541).
+- `useAdminBilling.js` — obligation list/detail + household-obligations
+  queries, receipt-by-id query (`GET /payments/{id}`, role=all), and the
+  period-notices query (periodId + params); `useBillingMutations` provides
+  publish/close, `createPayment`, and `cancelPayment`, invalidating the
+  shared period, obligation, and payment roots (plus the payment receipt
+  detail). There is no payments-list query (no such endpoint in NEW_billing).
 - `useAdminUsers.js` — `useUsersQuery(params)` + `useUserMutations()`
   (`create`, `update({ id, payload })`, `changeRole`, `changeStatus`,
   `resetPassword`) via `services/identityApi.js` (`listAdminUsers`/
@@ -67,8 +67,8 @@ wrapper around a caller-supplied blob-export request, not server state.
   via `services/residenceApi.js`; mutations invalidate the relevant
   `adminKeys.households`/`residents`/`tempResidences`/`tempAbsences` roots
   (household create/move-out and changes invalidate households+residents).
-  The residence backend endpoints are 🟡 planned (not yet implemented) — this
-  hook is contract/mock-verified only. Detail/changes are fetched directly via
+  The residence backend endpoints are 🟢 per NEW_residence.md PR2/PR3 —
+  this hook is mock-verified against those contracts. Detail/changes are fetched directly via
   `residenceApi.getHousehold`/`getResident`/`listResidenceChanges` in the
   residence tables (view/edit prefill + change history).
 

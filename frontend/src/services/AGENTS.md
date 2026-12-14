@@ -107,23 +107,27 @@ Fee transport per [fee.md](../../../docs/knowledge-base/modules/fee.md)
 `listPeriods`/`getPeriod`/`getPeriodFees`/`createPeriod`/`updatePeriod`/
 `updatePeriodFees` (PATCH `/periods/{id}/fees` with
 `{ feeTypeId, overrideUnitPrice, action }`). Billing transport per
-[billing.md](../../../docs/knowledge-base/modules/billing.md) (🟡 planned):
-`listObligations` (filters `periodId`/`apartmentId`/`feeTypeId`/`status`
-per billing.md:285-295)/`getObligation`, `publishPeriod`/`closePeriod`,
-`listPayments` (flagged undocumented-assumption: `GET /payments` list is
-absent from billing.md), `getReceipt` (`GET /payments/{id}` — both the
-endpoint table (billing.md:145) and the detail section (billing.md:394)
-document it; PROGRESS decision 9 resolved), `getPeriodNotices`. There is
-no `POST /payments` submit and no cancel transport yet — unwired pending
-implementation (M4-06/M4-12); both contracts are documented 🟡
-(`POST /payments` with `apartmentId`, billing.md:336-366; cancel
-`POST /payments/{id}/cancel`, billing.md:541). Lists use
-`buildPageQuery`/`normalizePageResponse`; query keys live in `adminKeys.js`.
+[`NEW_billing.md`](../../../NEW_billing.md) (🟢 except notices/
+utility-bills 🟡): `listObligations` (filters
+`periodId`/`apartmentId`/`feeTypeId`/`status`)/`getObligation`,
+`listHouseholdObligations(householdId, params)` (no apartmentId),
+`publishPeriod` (200 `{periodId,publishedObligations}`)/`closePeriod`,
+`createPayment` (flat whitelist `{apartmentId,method,note?,obligationId?,
+periodId,feeTypeId,payerName?,amount}` — never `householdId`, optionals
+omitted), `cancelPayment(id,{reason})` → `POST /payments/{id}/cancel`,
+`getReceipt` (`GET /payments/{id}`, role=all — no BILLING_PRINT gate),
+`getPeriodNotices(periodId,{apartmentId,onlyUnpaid,page,size,sort})`
+(BILLING_PRINT ADMIN/ACCOUNTANT; 🟡 planned), `createUtilityBill`
+(transport-only, v2 🟡). There is NO `GET /payments` list endpoint.
+Lists use `buildPageQuery`/`normalizePageResponse`; query keys live in
+`adminKeys.js`.
 
 ### `residenceApi.js`
 
-Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
-(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; apartments/owners 🟢 implemented per residence.md API table :301-306, :309-311 — mock-verified and live-smoked 2026-12-14 (recorded H2 smoke; see PROGRESS M2 evidence); households/residents/temp + exports remain 🟡 planned/mock-only — mock-verified only): apartments
+Residence transport per [`NEW_residence.md`](../../../NEW_residence.md)
+(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; all 🟢 per NEW PR1/PR2/PR3 —
+apartments/owners also live-smoked 2026-12-14; households/residents/temp +
+exports mock-verified against the NEW 🟢 contracts): apartments
 `listApartments`/`getApartment`/`createApartment`/`updateApartment`/`deleteApartment`/
 `listApartmentFloors`, owners `listApartmentOwners`/`createApartmentOwner`/`updateApartmentOwner`
 (no delete — transfers close `toDate`, ADR 0008), then `listHouseholds`/`getHousehold`/
@@ -137,13 +141,18 @@ via `buildQueryParams` — no `page`/`size`; returns `{blob, filename}`). Helper
 paths/quotes) and `parseExportError(error)` (async; reads the JSON error out of a blob
 response body, delegates to `parseApiError` otherwise, never throws). Lists use `buildPageQuery`/`normalizePageResponse`
 like `identityApi.listAdminUsers`; payloads are whitelisted by destructuring (update
-household sends exactly `{apartmentId,moveInDate,moveOutDate}`; resident update never
-sends `householdId` — transfers go via changes; empty `idNumber` is sent as `null`).
-**Assumption (still planned PR2)**: create-household body
-`{apartmentId,moveInDate,headResident:{fullName,dateOfBirth,gender,idNumber,relationToHead:'HEAD',residenceType}}`
-(rule 5: head in the same transaction), move-out body `{moveOutDate}`, and the change body
-(required fields per type are documented; undefined/null fields omitted).
-Apartment/owner shapes are documented in the [residence.md Contract section :332-431](../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu) (apartment_owner columns :99-111, ADR 0008); the remaining TODO (residence.md:330) is scoped to households/residents/temp:
+household sends `{moveInDate}` ONLY; resident update sends exactly
+`{fullName,dateOfBirth,gender,idNumber,relationToHead}` — never `residenceType`/
+`householdId`; empty `idNumber` is sent as `null`; sort fields are guarded per
+endpoint and dropped client-side when outside the NEW allow-list).
+**NEW PR2/PR3 bodies**: create-household `{apartmentId,moveInDate,note?,head}`
+(head = new person or existing `{residentId,...,newHead?}`), move-out
+`{moveOutDate,note?}`, resident create BIRTH (no `changeDate`)/MOVE_IN/
+reactivation shapes, change bodies ONLY DEATH/MOVE_OUT/TRANSFER
+(`toHouseholdId`)/HEAD_CHANGE (`relations`) with `newHead={residentId,relations}`;
+`listResidenceChanges` is a bare array; temp lists take
+`householdId`/`current` with sort `fromDate|toDate` (default `fromDate,desc`).
+Apartment/owner shapes are documented in the [residence.md Contract section :332-431](../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu) (apartment_owner columns :99-111, ADR 0008); households/residents/temp shapes come from NEW_residence.md PR2/PR3:
 list filter params `keyword`/`type`/`status`/`floor` (only in `listApartments`, with a
 sort whitelist `code|floor|areaM2`), floors is a plain `number[]`, apartment create body
 exactly `{code,floor,areaM2,type,owners:[{fullName,idNumber,phone,isPrimary,fromDate}]}`,

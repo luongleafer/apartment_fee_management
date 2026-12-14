@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from 'test/renderWithProviders';
-import { fee } from 'test/fixtures';
+import { billing, fee } from 'test/fixtures';
 import {
   createPeriod,
   getPeriod,
@@ -52,7 +52,7 @@ describe('PeriodList state rules', () => {
     });
     getPeriod.mockImplementation((id) => Promise.resolve(id === openPeriod.id ? openPeriod : fee.period));
     getPeriodFees.mockResolvedValue([{ ...fee.feeType, unitPrice: 8000 }]);
-    getPeriodNotices.mockResolvedValue({ notices: [{ apartmentId: 2, amountDue: 8000 }] });
+    getPeriodNotices.mockResolvedValue(billing.periodNoticePage);
   });
 
   it('allows full edit only for DRAFT, limited edit for OPEN, and read-only CLOSED', async () => {
@@ -116,6 +116,10 @@ describe('PeriodList state rules', () => {
     fireEvent.click(await screen.findByRole('button', { name: openPeriod.name }));
     fireEvent.click(await screen.findByRole('button', { name: /in thông báo thu tiền/i }));
     expect(await screen.findByText('Thông báo thu tiền')).toBeInTheDocument();
-    expect(getPeriodNotices).toHaveBeenCalledWith(openPeriod.id);
+    expect(getPeriodNotices).toHaveBeenCalledWith(openPeriod.id, expect.objectContaining({ onlyUnpaid: true, sort: 'apartmentId,asc', page: 0, size: 20 }));
+    // Documented paginated rendering, not a raw dump.
+    expect(await screen.findByText(/nguyễn văn a/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/chỉ hiển thị căn hộ còn nợ/i)).toBeChecked();
+    expect(screen.getByLabelText(/mã căn hộ thông báo/i)).toBeInTheDocument();
   });
 });

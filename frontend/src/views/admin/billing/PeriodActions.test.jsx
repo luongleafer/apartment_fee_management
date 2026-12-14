@@ -41,9 +41,21 @@ describe('PeriodActions', () => {
     expect(screen.queryByRole('button', { name: /phát hành|đóng đợt/i })).not.toBeInTheDocument();
   });
 
+  it('publish success shows publishedObligations count', async () => {
+    const mutation = jest.fn().mockResolvedValue({ periodId: 7, publishedObligations: 12 });
+    mockMutations({ publishImpl: mutation });
+    renderWithProviders(<PeriodActions period={{ id: 7, status: 'DRAFT' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^phát hành$/i }));
+    const buttons = await screen.findAllByRole('button', { name: /^phát hành$/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(await screen.findByText(/tạo 12 khoản phải nộp/i)).toBeInTheDocument();
+  });
+
   it.each([
     ['publish', 409, errors.periodPublishedError],
     ['publish', 422, errors.cannotPublishError],
+    ['publish', 422, errors.emptyPeriodError],
+    ['publish', 422, errors.inactiveFeeTypePublishError],
     ['close', 409, errors.unpublishedPeriodError],
     ['close', 409, errors.periodClosedError],
   ])('shows the server message for %s error %s', async (action, status, fixture) => {

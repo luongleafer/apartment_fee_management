@@ -15,8 +15,8 @@ import {
   updateResident,
 } from 'services/residenceApi';
 
-// Residence hooks (M2-06..M2-12). The residence backend endpoints are
-// planned (mock-verified only); transport lives in services/residenceApi.js.
+// Residence hooks (M2-06..M2-12). Endpoints are 🟢 per NEW_residence.md
+// PR2/PR3 (mock-verified); transport lives in services/residenceApi.js.
 
 export function useHouseholdsQuery(params) {
   return useQuery({

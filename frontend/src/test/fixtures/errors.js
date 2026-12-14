@@ -78,14 +78,7 @@ export const lastAdminError = {
 
 export const overpaymentError = {
   code: 'OVERPAYMENT',
-  message: 'Số tiền nộp vượt quá số còn nợ',
-  errors: [],
-  timestamp,
-};
-
-export const conflictObligationIdError = {
-  code: 'CONFLICT_OBLIGATION_ID',
-  message: 'Mã công nợ mâu thuẫn với mã đợt thu và mã loại phí',
+  message: 'Không được nộp quá số tiền cần nộp của công nợ',
   errors: [],
   timestamp,
 };
@@ -118,16 +111,87 @@ export const periodClosedError = {
   timestamp,
 };
 
-export const invalidAmountError = {
-  code: 'INVALID_AMOUNT',
-  message: 'Không thể nhập khoản phí âm',
+// Cancel context: same PERIOD_CLOSED code, different NEW message (409).
+export const periodClosedCancelError = {
+  code: 'PERIOD_CLOSED',
+  message: 'Không thể hủy khoản nộp trong đợt thu đã chốt',
   errors: [],
   timestamp,
 };
 
-export const alreadyPublishedPeriodError = {
-  code: 'ALREADY_PUBLISHED_PERIOD',
-  message: 'Không thể nhập khoản phí cho đợt thu đã phát hành',
+export const emptyPeriodError = {
+  code: 'EMPTY_PERIOD',
+  message: 'Đợt thu phí chưa được thêm loại phí nào.',
+  errors: [],
+  timestamp,
+};
+
+export const periodNotOpenError = {
+  code: 'PERIOD_NOT_OPEN',
+  message: 'Không thể nộp khoản tiền cho đợt thu chưa phát hành hoặc đã đóng.',
+  errors: [],
+  timestamp,
+};
+
+export const conflictPaymentError = {
+  code: 'CONFLICT_PAYMENT',
+  message: 'Xung đột dữ liệu khoản nộp',
+  errors: [],
+  timestamp,
+};
+
+export const paymentCancelledError = {
+  code: 'PAYMENT_CANCELLED',
+  message: 'Không thể hủy khoản nộp đã bị hủy',
+  errors: [],
+  timestamp,
+};
+
+export const conflictPeriodFeeError = {
+  code: 'CONFLICT_PERIOD_FEE',
+  message: 'Không tìm thấy loại phí tương ứng với đợt thu.',
+  errors: [],
+  timestamp,
+};
+
+export const invalidCalcMethodError = {
+  code: 'INVALID_CALC_METHOD',
+  message: 'Loại phí này không áp dụng hình thức nhập hóa đơn bên ngoài.',
+  errors: [],
+  timestamp,
+};
+
+export const householdMovedOutError = {
+  code: 'HOUSEHOLD_MOVED_OUT',
+  message: 'Không thể nhập khoản phí cho hộ dân không còn sinh sống / đã chuyển đi',
+  errors: [],
+  timestamp,
+};
+
+export const householdEndedError = {
+  code: 'HOUSEHOLD_ENDED',
+  message: 'Hộ đã chuyển đi, không thể thay đổi',
+  errors: [],
+  timestamp,
+};
+
+export const residentInactiveError = {
+  code: 'RESIDENT_INACTIVE',
+  message: 'Nhân khẩu không còn ở BlueMoon, không thể thay đổi',
+  errors: [],
+  timestamp,
+};
+
+export const newHeadRequiredError = {
+  code: 'NEW_HEAD_REQUIRED',
+  message: 'Hộ còn nhân khẩu, hãy chọn chủ hộ mới',
+  errors: [],
+  timestamp,
+};
+
+export const invalidRelationsError = {
+  code: 'INVALID_RELATIONS',
+  message: 'Danh sách quan hệ phải gồm đúng các nhân khẩu còn lại của hộ',
   errors: [],
   timestamp,
 };
@@ -156,6 +220,14 @@ export const unmodifiableFieldError = {
 export const inactiveFeeTypeError = {
   code: 'INACTIVE_FEE_TYPE',
   message: 'Không thể thêm loại phí với mã {id} do đã ngừng thu',
+  errors: [],
+  timestamp,
+};
+
+// Publish context (NEW_billing publish table): distinct message.
+export const inactiveFeeTypePublishError = {
+  code: 'INACTIVE_FEE_TYPE',
+  message: 'Đợt thu phí chứa loại phí không hợp lệ.',
   errors: [],
   timestamp,
 };

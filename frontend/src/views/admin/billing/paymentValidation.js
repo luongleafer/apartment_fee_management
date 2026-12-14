@@ -1,5 +1,5 @@
-// Pure payment-item validation (M4-08 boilerplate). No React, no I/O.
-// Money is integer VND; amounts must be positive integers (no float math).
+// Pure single-payment validation. No React, no I/O.
+// Money is integer VND; amount must be a positive integer.
 
 export function remainingForObligation(obligation) {
   if (!obligation) return 0;
@@ -9,100 +9,61 @@ export function remainingForObligation(obligation) {
   return Number.isInteger(remaining) && remaining > 0 ? remaining : 0;
 }
 
-// Non-integer ids (e.g. 'abc') become null so shape validation flags them
-// as missing instead of a NaN id leaking into a request body.
-const toId = (v) => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isInteger(n) ? n : null;
+const toPositiveInt = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-/** Coerce items to integer VND; invalid amounts become NaN for validation to flag. */
-export function normalizePaymentItems(items) {
-  if (!Array.isArray(items)) return [];
-  return items.map((item) => {
-    const out = { ...item };
-    const amt = item?.amount === '' || item?.amount === null || item?.amount === undefined
-      ? NaN
-      : Number(item.amount);
-    out.amount = Number.isInteger(amt) ? amt : NaN;
-    ['obligationId', 'periodId', 'feeTypeId'].forEach((k) => {
-      if (item && item[k] !== undefined) out[k] = toId(item[k]);
-    });
-    return out;
-  });
-}
-
 /**
- * Validate payment items. Returns [{index?, obligationId?, code?, message}].
- * Obligation items: obligationId (periodId/feeTypeId may co-exist per
- * billing.md:361-366 — when present they must correspond to the obligation
- * and its apartment; correspondence is enforced server-side with
- * 409 CONFLICT_PAYMENT (billing.md:385-392), so co-presence alone is not
- * invalid here). Voluntary items: periodId+feeTypeId, no obligationId, uncapped. Duplicate
- * obligationIds are summed and checked against remaining -> OVERPAYMENT.
- * Unknown-obligation cap: only when obligationsById is non-empty (a map was
- * actually provided) does an obligationId absent from it yield
- * UNKNOWN_OBLIGATION; with an empty/absent map no cap check runs (legacy
- * callers validating shape only keep working).
+ * Validate a single flat payment {apartmentId, periodId, feeTypeId,
+ * obligationId?, payerName?, method, note?, amount}.
+ * Returns [{field, code, message}]. obligationId is optional (voluntary
+ * contributions omit it); when present and obligationsById is provided,
+ * unknown/overpayment checks run client-side (server remains authoritative).
  */
-export function validatePaymentItems(items, obligationsById = {}) {
+export function validateSinglePayment(payment = {}, obligationsById = {}) {
   const errors = [];
-  if (!Array.isArray(items) || items.length === 0) {
-    return [{ code: 'EMPTY_ITEMS', message: 'Cần ít nhất một mục thanh toán.' }];
+  if (!toPositiveInt(payment.apartmentId)) {
+    errors.push({ field: 'apartmentId', code: 'REQUIRED', message: 'Mã căn hộ là bắt buộc.' });
   }
-  const normalized = normalizePaymentItems(items);
-  const sums = new Map();
-
-  normalized.forEach((item, index) => {
-    if (!Number.isInteger(item.amount) || Number.isNaN(item.amount)) {
-      errors.push({ index, code: 'INVALID_AMOUNT', message: `Mục ${index + 1}: số tiền phải là số nguyên VND.` });
-    } else if (item.amount <= 0) {
-      errors.push({ index, code: 'INVALID_AMOUNT', message: `Mục ${index + 1}: số tiền phải lớn hơn 0.` });
-    }
-
-    const hasObligation = item.obligationId !== null && item.obligationId !== undefined;
-    const hasPeriod = item.periodId !== null && item.periodId !== undefined;
-    const hasFeeType = item.feeTypeId !== null && item.feeTypeId !== undefined;
-
-    if (hasObligation) {
-      if (Object.keys(obligationsById).length > 0 && !(item.obligationId in obligationsById)) {
-        errors.push({ index, obligationId: item.obligationId, code: 'UNKNOWN_OBLIGATION', message: `Mục ${index + 1}: khoản phải nộp ${item.obligationId} không tồn tại.` });
-      }
-      if (Number.isInteger(item.amount) && item.amount > 0) {
-        sums.set(item.obligationId, (sums.get(item.obligationId) || 0) + item.amount);
-      }
-    } else if (hasPeriod || hasFeeType) {
-      if (!hasPeriod || !hasFeeType) {
-        errors.push({ index, code: 'INVALID_ITEM_SHAPE', message: `Mục ${index + 1}: mục tự nguyện cần cả mã đợt thu và mã loại phí.` });
-      }
-    } else {
-      errors.push({ index, code: 'INVALID_ITEM_SHAPE', message: `Mục ${index + 1}: hãy nhập mã khoản phải nộp hoặc mã đợt thu + mã loại phí.` });
-    }
-  });
-
-  sums.forEach((sum, obligationId) => {
+  if (!toPositiveInt(payment.periodId)) {
+    errors.push({ field: 'periodId', code: 'REQUIRED', message: 'Mã đợt thu là bắt buộc.' });
+  }
+  if (!toPositiveInt(payment.feeTypeId)) {
+    errors.push({ field: 'feeTypeId', code: 'REQUIRED', message: 'Mã loại phí là bắt buộc.' });
+  }
+  if (payment.method !== 'CASH' && payment.method !== 'TRANSFER') {
+    errors.push({ field: 'method', code: 'REQUIRED', message: 'Phương thức là bắt buộc.' });
+  }
+  const amount = payment.amount === '' || payment.amount === null || payment.amount === undefined
+    ? NaN
+    : Number(payment.amount);
+  if (!Number.isInteger(amount)) {
+    errors.push({ field: 'amount', code: 'INVALID_PAYMENT_AMOUNT', message: 'Số tiền phải là số nguyên VND.' });
+  } else if (amount <= 0) {
+    errors.push({ field: 'amount', code: 'INVALID_PAYMENT_AMOUNT', message: 'Số tiền phải lớn hơn 0.' });
+  }
+  const obligationId = toPositiveInt(payment.obligationId);
+  if (payment.obligationId !== undefined && payment.obligationId !== null && payment.obligationId !== '' && !obligationId) {
+    errors.push({ field: 'obligationId', code: 'REQUIRED', message: 'Mã khoản phải nộp không hợp lệ.' });
+  } else if (obligationId && Object.keys(obligationsById).length > 0) {
     const obligation = obligationsById[obligationId];
-    if (obligation) {
-      const remaining = remainingForObligation(obligation);
-      if (sum > remaining) {
-        // Find first index for this obligation for message context.
-        const index = normalized.findIndex((i) => i.obligationId === obligationId);
-        errors.push({
-          index,
-          obligationId,
-          code: 'OVERPAYMENT',
-          message: `Nộp thừa: số tiền vượt quá số còn phải nộp (${remaining} VND) cho khoản phải nộp ${obligationId}.`,
-        });
-      }
+    if (!obligation) {
+      errors.push({ field: 'obligationId', code: 'UNKNOWN_OBLIGATION', message: `Khoản phải nộp ${obligationId} không tồn tại.` });
+    } else if (Number.isInteger(amount) && amount > remainingForObligation(obligation)) {
+      errors.push({
+        field: 'amount',
+        obligationId,
+        code: 'OVERPAYMENT',
+        message: `Nộp thừa: số tiền vượt quá số còn phải nộp (${remainingForObligation(obligation)} VND) cho khoản phải nộp ${obligationId}.`,
+      });
     }
-  });
-
+  }
   return errors;
 }
 
-/** Convenience wrapper: first error message or null. */
-export function validatePaymentForm({ items, obligationsById } = {}) {
-  const errors = validatePaymentItems(items, obligationsById);
+export function validatePaymentForm(payment = {}) {
+  const errors = validateSinglePayment(payment);
   return errors.length > 0 ? errors[0].message : null;
 }

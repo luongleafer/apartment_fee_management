@@ -2,122 +2,138 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Box, Button, FormControl, FormLabel, HStack, Input, Select, Text, VStack } from '@chakra-ui/react';
 import FormErrors from 'components/errors/FormErrors';
 import { API_ERROR_CODES, parseApiError } from 'services/apiErrors';
+import { useBillingMutations } from 'hooks/admin/useAdminBilling';
 import { formatEnumLabel, formatVnd } from 'utils/formatters';
-import { remainingForObligation, validatePaymentItems } from './paymentValidation';
+import { remainingForObligation, validateSinglePayment } from './paymentValidation';
 
-// Staged (M4-06): the POST /payments contract is documented
-// (apartmentId, billing.md:342,361-366) but still planned (yellow);
-// the submit path is simply not implemented yet. This component must
-// not submit or build a request.
-export default function PaymentForm({ obligations = [], serverError }) {
+// Single flat payment per NEW_billing POST /payments (no items[]).
+// obligationId is optional: empty means a voluntary contribution.
+export default function PaymentForm({ obligations = [], serverError, onSubmit, onCreated }) {
+  const mutations = useBillingMutations();
   const obligationsById = useMemo(
     () => Object.fromEntries(obligations.map((o) => [o.id, o])),
     [obligations],
   );
-  const [method, setMethod] = useState('CASH');
-  const [note, setNote] = useState('');
-  const [items, setItems] = useState(() => (
-    obligations.length > 0
-      ? [{ kind: 'obligation', obligationId: obligations[0].id, periodId: '', feeTypeId: '', amount: '' }]
-      : [{ kind: 'obligation', obligationId: '', periodId: '', feeTypeId: '', amount: '' }]
-  ));
-  // Reseed-on-async-arrival (derived state, as in FeeTypeModal): obligations
-  // seeded only on first render go stale when they load after mount. If the
-  // single default obligation row is still untouched (empty obligationId),
-  // reseed it to the first loaded obligation once they appear.
-  const firstObligationId = obligations[0]?.id;
-  const [seededFor, setSeededFor] = useState(firstObligationId ?? null);
-  if (firstObligationId !== undefined && firstObligationId !== null && firstObligationId !== seededFor) {
-    setSeededFor(firstObligationId);
-    setItems((prev) => (
-      prev.length === 1 && prev[0].kind === 'obligation' && (prev[0].obligationId === '' || prev[0].obligationId === null || prev[0].obligationId === undefined)
-        ? [{ ...prev[0], obligationId: firstObligationId }]
-        : prev
-    ));
+  const [form, setForm] = useState({
+    apartmentId: obligations[0]?.apartment?.id ?? '',
+    periodId: '',
+    feeTypeId: obligations[0]?.feeType?.id ?? '',
+    obligationId: obligations[0]?.id ?? '',
+    payerName: '',
+    method: 'CASH',
+    note: '',
+    amount: '',
+  });
+  const [clientErrors, setClientErrors] = useState([]);
+  const [submitError, setSubmitError] = useState(null);
+  const [created, setCreated] = useState(null);
+
+  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const payload = () => ({
+    apartmentId: form.apartmentId === '' ? form.apartmentId : Number(form.apartmentId),
+    method: form.method,
+    periodId: form.periodId === '' ? form.periodId : Number(form.periodId),
+    feeTypeId: form.feeTypeId === '' ? form.feeTypeId : Number(form.feeTypeId),
+    amount: form.amount === '' ? form.amount : Number(form.amount),
+    ...((form.obligationId !== '' && form.obligationId !== null && form.obligationId !== undefined)
+      ? { obligationId: Number(form.obligationId) } : {}),
+    ...(form.payerName.trim() ? { payerName: form.payerName.trim() } : {}),
+    ...(form.note.trim() ? { note: form.note.trim() } : {}),
+  });
+
+  const shownServerError = submitError || serverError;
+  let serverMessage = null;
+  if (shownServerError) {
+    const parsed = parseApiError(shownServerError);
+    serverMessage = parsed.code === API_ERROR_CODES.OVERPAYMENT
+      ? `Nộp thừa: ${parsed.message}`
+      : parsed.message;
   }
 
-  const validationItems = items.map((it) => (
-    it.kind === 'voluntary'
-      ? { periodId: it.periodId, feeTypeId: it.feeTypeId, amount: it.amount }
-      : { obligationId: it.obligationId, amount: it.amount }
-  ));
-  const errors = validatePaymentItems(validationItems, obligationsById);
+  const selectedObligation = obligationsById[Number(form.obligationId)];
 
-  const serverMessage = serverError
-    ? (parseApiError(serverError).code === API_ERROR_CODES.OVERPAYMENT
-      ? `Nộp thừa: ${parseApiError(serverError).message}`
-      : parseApiError(serverError).message)
-    : null;
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
+    setSubmitError(null);
+    setCreated(null);
+    const errs = validateSinglePayment(form, obligationsById);
+    setClientErrors(errs);
+    if (errs.length > 0) return;
+    const body = payload();
+    try {
+      const detail = onSubmit ? await onSubmit(body) : await mutations.createPayment.mutateAsync(body);
+      if (detail && typeof detail === 'object' && ('message' in detail || 'code' in detail) && !('id' in detail)) {
+        setSubmitError(detail);
+        return;
+      }
+      setCreated(detail || null);
+      onCreated?.(detail);
+      // Reset so the same (e.g. voluntary) payment cannot be resent by a
+      // second click on the still-mounted form.
+      setForm({
+        apartmentId: '', periodId: '', feeTypeId: '', obligationId: '',
+        payerName: '', method: 'CASH', note: '', amount: '',
+      });
+    } catch (error) {
+      setSubmitError(error);
+    }
+  };
 
-  const setItem = (idx, key) => (e) => setItems((rows) => rows.map((r, i) => (i === idx ? { ...r, [key]: e.target.value } : r)));
+  const isSubmitting = !onSubmit && mutations.createPayment.isPending;
 
   return (
     <Box>
-      <VStack align="stretch" spacing={4}>
-        <Alert status="info">
-          Chưa thể ghi nhận thanh toán vì chức năng gửi yêu cầu chưa được triển khai.
-        </Alert>
-        <FormErrors errors={serverMessage ? [serverMessage] : undefined} />
-        {errors.map((err, i) => <Text key={i} color="red.500" fontSize="sm">{err.message}</Text>)}
-        <FormControl>
-          <FormLabel htmlFor="payment-method">Phương thức</FormLabel>
-          <Select id="payment-method" aria-label="Phương thức" value={method} onChange={(e) => setMethod(e.target.value)}>
-            <option value="CASH">{formatEnumLabel('CASH')}</option>
-            <option value="TRANSFER">{formatEnumLabel('TRANSFER')}</option>
-          </Select>
-        </FormControl>
-        <FormControl>
-          <FormLabel htmlFor="payment-note">Ghi chú</FormLabel>
-          <Input id="payment-note" aria-label="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú" />
-        </FormControl>
-
-        {items.map((item, idx) => {
-          const obligation = obligationsById[Number(item.obligationId)];
-          return (
-            <Box key={idx}>
-              <HStack spacing={2} align="end">
-                <FormControl>
-                  <FormLabel htmlFor={`item-kind-${idx}`}>Loại mục {idx + 1}</FormLabel>
-                  <Select id={`item-kind-${idx}`} aria-label={`Loại mục ${idx + 1}`} value={item.kind} onChange={setItem(idx, 'kind')}>
-                    <option value="obligation">Khoản phải nộp</option>
-                    <option value="voluntary">Tự nguyện</option>
-                  </Select>
-                </FormControl>
-                {item.kind === 'obligation' ? (
-                  <FormControl>
-                    <FormLabel htmlFor={`obligation-${idx}`}>Mã khoản phải nộp</FormLabel>
-                    <Input id={`obligation-${idx}`} aria-label={`Mã khoản phải nộp ${idx + 1}`} type="number" value={item.obligationId} onChange={setItem(idx, 'obligationId')} placeholder="Mã khoản phải nộp" />
-                  </FormControl>
-                ) : (
-                  <>
-                    <FormControl>
-                      <FormLabel htmlFor={`period-${idx}`}>Mã đợt thu</FormLabel>
-                      <Input id={`period-${idx}`} aria-label={`Mã đợt thu ${idx + 1}`} type="number" value={item.periodId} onChange={setItem(idx, 'periodId')} placeholder="Mã đợt thu" />
-                    </FormControl>
-                    <FormControl>
-                      <FormLabel htmlFor={`fee-type-${idx}`}>Mã loại phí</FormLabel>
-                      <Input id={`fee-type-${idx}`} aria-label={`Mã loại phí ${idx + 1}`} type="number" value={item.feeTypeId} onChange={setItem(idx, 'feeTypeId')} placeholder="Mã loại phí" />
-                    </FormControl>
-                  </>
-                )}
-                <FormControl>
-                  <FormLabel htmlFor={`amount-${idx}`}>Số tiền</FormLabel>
-                  <Input id={`amount-${idx}`} aria-label={`Số tiền ${idx + 1}`} type="number" value={item.amount} onChange={setItem(idx, 'amount')} placeholder="Số tiền" />
-                </FormControl>
-                <Button size="sm" onClick={() => setItems((r) => r.filter((_, i) => i !== idx))}>Xóa</Button>
-              </HStack>
-              {item.kind === 'obligation' && obligation && (
-                <Text fontSize="sm" mt={1}>Còn lại: {formatVnd(remainingForObligation(obligation))}</Text>
-              )}
-            </Box>
-          );
-        })}
-
-        <HStack>
-          <Button size="sm" type="button" onClick={() => setItems((r) => [...r, { kind: 'obligation', obligationId: '', periodId: '', feeTypeId: '', amount: '' }])}>Thêm mục</Button>
-          <Button type="button" isDisabled>Ghi nhận thanh toán</Button>
-        </HStack>
-      </VStack>
+      <form onSubmit={handleSubmit}>
+        <VStack align="stretch" spacing={4}>
+          {serverMessage && <FormErrors errors={[serverMessage]} />}
+          {created && (
+            <Alert status="success">Đã ghi nhận thanh toán{created.id !== undefined ? ` ${created.id}` : ''}.</Alert>
+          )}
+          {clientErrors.map((err, i) => <Text key={i} color="red.500" fontSize="sm">{err.message}</Text>)}
+          <FormControl isRequired>
+            <FormLabel htmlFor="payment-apartment-id">Mã căn hộ</FormLabel>
+            <Input id="payment-apartment-id" aria-label="Mã căn hộ" type="number" value={form.apartmentId} onChange={set('apartmentId')} placeholder="Mã căn hộ" />
+          </FormControl>
+          <FormControl isRequired>
+            <FormLabel htmlFor="payment-period-id">Mã đợt thu</FormLabel>
+            <Input id="payment-period-id" aria-label="Mã đợt thu" type="number" value={form.periodId} onChange={set('periodId')} placeholder="Mã đợt thu" />
+          </FormControl>
+          <FormControl isRequired>
+            <FormLabel htmlFor="payment-fee-type-id">Mã loại phí</FormLabel>
+            <Input id="payment-fee-type-id" aria-label="Mã loại phí" type="number" value={form.feeTypeId} onChange={set('feeTypeId')} placeholder="Mã loại phí" />
+          </FormControl>
+          <FormControl>
+            <FormLabel htmlFor="payment-obligation-id">Mã khoản phải nộp (tùy chọn)</FormLabel>
+            <Input id="payment-obligation-id" aria-label="Mã khoản phải nộp" type="number" value={form.obligationId} onChange={set('obligationId')} placeholder="Để trống nếu tự nguyện" />
+          </FormControl>
+          {selectedObligation && (
+            <Text fontSize="sm">Còn lại: {formatVnd(remainingForObligation(selectedObligation))}</Text>
+          )}
+          <FormControl>
+            <FormLabel htmlFor="payment-payer-name">Người nộp tiền (tùy chọn)</FormLabel>
+            <Input id="payment-payer-name" aria-label="Người nộp tiền" value={form.payerName} onChange={set('payerName')} placeholder="Người nộp tiền" />
+          </FormControl>
+          <FormControl>
+            <FormLabel htmlFor="payment-method">Phương thức</FormLabel>
+            <Select id="payment-method" aria-label="Phương thức" value={form.method} onChange={set('method')}>
+              <option value="CASH">{formatEnumLabel('CASH')}</option>
+              <option value="TRANSFER">{formatEnumLabel('TRANSFER')}</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel htmlFor="payment-note">Ghi chú</FormLabel>
+            <Input id="payment-note" aria-label="Ghi chú" value={form.note} onChange={set('note')} placeholder="Ghi chú" />
+          </FormControl>
+          <FormControl isRequired>
+            <FormLabel htmlFor="payment-amount">Số tiền</FormLabel>
+            <Input id="payment-amount" aria-label="Số tiền" type="number" value={form.amount} onChange={set('amount')} placeholder="Số tiền" />
+          </FormControl>
+          <HStack>
+            <Button type="submit" isLoading={isSubmitting}>Ghi nhận thanh toán</Button>
+          </HStack>
+        </VStack>
+      </form>
     </Box>
   );
 }

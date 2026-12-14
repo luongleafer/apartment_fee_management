@@ -5,11 +5,12 @@ import { useResidenceMutations } from 'hooks/admin/useAdminResidence';
 import { useBlobExport } from 'hooks/useBlobExport';
 import {
   exportResidents,
+  getHousehold,
   getResident,
   listResidenceChanges,
 } from 'services/residenceApi';
 import { parseApiError } from 'services/apiErrors';
-import { formatDate, formatEnumLabel } from 'utils/formatters';
+import { formatDate, formatEnumLabel, RESIDENT_LABELS } from 'utils/formatters';
 import ServerTable, { toFormError } from 'components/tables/ServerTable';
 import ResidentModal, { ResidenceChangeModal } from './ResidentModal';
 import { ResidentFilterModal } from './FilterModal';
@@ -20,11 +21,8 @@ function cellValue(resident, accessor) {
   if (accessor === 'dateOfBirth') {
     return resident[accessor] ? formatDate(resident[accessor]) : '';
   }
-  if (
-    accessor === 'relationToHead' ||
-    accessor === 'residenceType' ||
-    accessor === 'status'
-  ) {
+  if (accessor === 'status') return formatEnumLabel(resident[accessor], RESIDENT_LABELS);
+  if (accessor === 'relationToHead' || accessor === 'residenceType') {
     return formatEnumLabel(resident[accessor]);
   }
   return resident[accessor] ?? '';
@@ -72,8 +70,9 @@ export default function ResidentTable({
     onFilterChange?.({
       keyword: filters.keyword || '',
       householdId: filters.householdId || '',
-      status: filters.status || '',
-      residenceType: filters.residenceType || '',
+      apartmentId: filters.apartmentId || '',
+      status: filters.status === 'None' ? '' : filters.status || '',
+      residenceType: filters.residenceType === 'None' ? '' : filters.residenceType || '',
       page: 0,
     });
   };
@@ -118,29 +117,58 @@ export default function ResidentTable({
   const handleExport = () =>
     runBlobExport(() => exportResidents(currentFilters));
 
-  const residentPayload = (formData) => ({
-    fullName: formData.fullName?.trim(),
-    dateOfBirth: formData.dateOfBirth,
-    gender: formData.gender?.trim(),
-    // Empty idNumber stays '' here; residenceApi sends it as null.
-    idNumber: formData.idNumber?.trim() || '',
-    relationToHead: formData.relationToHead,
-    residenceType: formData.residenceType,
-  });
+  const tempInput = (formData) =>
+    formData.tempToDate
+      ? {
+          ...(formData.tempFromDate ? { fromDate: formData.tempFromDate } : {}),
+          toDate: formData.tempToDate,
+          ...(formData.tempReason?.trim() ? { reason: formData.tempReason.trim() } : {}),
+        }
+      : undefined;
 
   const handleSubmit = async (formData) => {
     try {
       if (mode === 'create') {
+        let payload;
+        if (formData.createMode === 'existing') {
+          payload = {
+            residentId: Number(formData.residentId),
+            relationToHead: formData.relationToHead,
+            residenceType: formData.residenceType,
+            changeType: 'MOVE_IN',
+            changeDate: formData.changeDate,
+            ...(formData.note?.trim() ? { note: formData.note.trim() } : {}),
+            ...(formData.residenceType === 'TEMPORARY' && tempInput(formData) ? { temporaryResidence: tempInput(formData) } : {}),
+          };
+        } else {
+          payload = {
+            fullName: formData.fullName?.trim(),
+            dateOfBirth: formData.dateOfBirth,
+            gender: formData.gender,
+            idNumber: formData.idNumber?.trim() || '',
+            relationToHead: formData.relationToHead,
+            residenceType: formData.residenceType,
+            changeType: formData.changeType,
+            ...(formData.changeType === 'MOVE_IN' ? { changeDate: formData.changeDate } : {}),
+            ...(formData.note?.trim() ? { note: formData.note.trim() } : {}),
+            ...(formData.residenceType === 'TEMPORARY' && tempInput(formData) ? { temporaryResidence: tempInput(formData) } : {}),
+          };
+        }
         await mutations.createResident.mutateAsync({
           householdId: toNumberOrUndefined(formData.householdId),
-          payload: residentPayload(formData),
+          payload,
         });
       } else if (mode === 'edit') {
-        // householdId is deliberately NOT included (transfer via changes);
-        // residenceApi.updateResident whitelists it out as well.
+        // Exactly 5 fields; residenceType/householdId NEVER sent.
         await mutations.updateResident.mutateAsync({
           id: selected.id,
-          payload: residentPayload(formData),
+          payload: {
+            fullName: formData.fullName?.trim(),
+            dateOfBirth: formData.dateOfBirth,
+            gender: formData.gender,
+            idNumber: formData.idNumber?.trim() || '',
+            relationToHead: formData.relationToHead,
+          },
         });
       }
       return null;
@@ -151,20 +179,38 @@ export default function ResidentTable({
 
   const reopenDetailRef = React.useRef(false);
 
+  const [householdMembers, setHouseholdMembers] = React.useState([]);
+
   const handleChangeSubmit = async (formData) => {
     try {
+      const relationsOf = (rows) => (rows || []).map((r) => ({
+        residentId: toNumberOrUndefined(r.residentId),
+        relationToHead: r.relationToHead,
+      }));
+      const payload = {
+        type: formData.type,
+        changeDate: formData.changeDate,
+        ...(formData.note?.trim() ? { note: formData.note.trim() } : {}),
+      };
+      if (formData.type === 'TRANSFER') {
+        payload.toHouseholdId = toNumberOrUndefined(formData.toHouseholdId);
+        payload.relationToHead = formData.relationToHead || undefined;
+      }
+      if (formData.type === 'HEAD_CHANGE') {
+        payload.relations = relationsOf(formData.relations);
+      } else if (formData.newHeadResidentId) {
+        payload.newHead = {
+          residentId: toNumberOrUndefined(formData.newHeadResidentId),
+          relations: relationsOf(formData.newHeadRelations),
+        };
+      }
       await mutations.createChange.mutateAsync({
-        residentId: selected.id,
-        payload: {
-          type: formData.type,
-          householdId: toNumberOrUndefined(formData.householdId),
-          fromHouseholdId: toNumberOrUndefined(formData.fromHouseholdId),
-          previousHeadId: toNumberOrUndefined(formData.previousHeadId),
-          relationToHead: formData.relationToHead || undefined,
-          changeDate: formData.changeDate,
-          note: formData.note?.trim() || undefined,
-          newHeadId: toNumberOrUndefined(formData.newHeadId),
-        },
+        // HEAD_CHANGE: path id is the NEW head (NEW contract); other types
+        // post against the selected resident.
+        residentId: formData.type === 'HEAD_CHANGE'
+          ? toNumberOrUndefined(formData.newHeadResidentId)
+          : selected.id,
+        payload,
       });
       // Reopen the resident detail (with refreshed history) once the
       // change modal closes — avoids stacked modals.
@@ -175,7 +221,18 @@ export default function ResidentTable({
     }
   };
 
-  const openAddChange = () => {
+  const openAddChange = async () => {
+    // Relations editors are built from the current household members.
+    try {
+      if (selected?.householdId) {
+        const detail = await getHousehold(selected.householdId);
+        setHouseholdMembers(Array.isArray(detail?.members) ? detail.members : []);
+      } else {
+        setHouseholdMembers([]);
+      }
+    } catch {
+      setHouseholdMembers([]);
+    }
     residentModal.onClose();
     changeModal.onOpen();
   };
@@ -244,6 +301,8 @@ export default function ResidentTable({
         isOpen={changeModal.isOpen}
         onClose={handleChangeClose}
         residentData={selected || EMPTY_RESIDENT}
+        householdOptions={householdOptions}
+        members={householdMembers}
         onSubmit={handleChangeSubmit}
       />
       <ResidentFilterModal
@@ -254,8 +313,9 @@ export default function ResidentTable({
         initialValues={{
           keyword: currentFilters.keyword || '',
           householdId: currentFilters.householdId || '',
-          status: currentFilters.status || '',
-          residenceType: currentFilters.residenceType || '',
+          apartmentId: currentFilters.apartmentId || '',
+          status: currentFilters.status || 'None',
+          residenceType: currentFilters.residenceType || 'None',
         }}
       />
     </>

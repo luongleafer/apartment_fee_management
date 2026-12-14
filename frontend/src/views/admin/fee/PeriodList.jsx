@@ -73,10 +73,18 @@ export default function PeriodList({
   const [pendingCreatedPeriodId, setPendingCreatedPeriodId] = useState(null);
   const [formError, setFormError] = useState(null);
   const [noticesOpen, setNoticesOpen] = useState(false);
+  const [noticeParams, setNoticeParams] = useState({
+    apartmentId: '',
+    onlyUnpaid: true,
+    page: 0,
+    size: 20,
+    sort: 'apartmentId,asc',
+  });
   const query = usePeriodsQuery(params);
   const detail = usePeriodQuery(selectedId);
   const detailFees = usePeriodFeesQuery(selectedId);
-  const notices = usePeriodNoticesQuery(selectedId, noticesOpen);
+  const notices = usePeriodNoticesQuery(selectedId, noticeParams, noticesOpen);
+  const noticePageRange = getPageRange(notices.data || noticeParams);
   const mutations = usePeriodMutations();
   const rows = query.data?.content || [];
   const pageRange = getPageRange(query.data || { page: params.page, size: params.size });
@@ -311,12 +319,37 @@ export default function PeriodList({
           title="Thông báo thu tiền"
           size="xl"
         >
+          <HStack mb={3} wrap="wrap">
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Chỉ hiển thị căn hộ còn nợ"
+                checked={noticeParams.onlyUnpaid}
+                onChange={(event) => setNoticeParams((p) => ({ ...p, onlyUnpaid: event.target.checked, page: 0 }))}
+              />{' '}
+              Chỉ căn còn nợ
+            </label>
+            <input
+              aria-label="Mã căn hộ thông báo"
+              type="number"
+              placeholder="Mã căn hộ (tùy chọn)"
+              value={noticeParams.apartmentId}
+              onChange={(event) => setNoticeParams((p) => ({ ...p, apartmentId: event.target.value, page: 0 }))}
+            />
+          </HStack>
           {notices.isLoading ? (
             <Spinner aria-label="Đang tải thông báo thu tiền" />
           ) : notices.isError ? (
             <Alert status="error">{parseApiError(notices.error).message || 'Không tải được thông báo thu tiền.'}</Alert>
           ) : (
-            <PeriodNoticePrintView period={currentPeriod} noticeData={notices.data} />
+            <>
+              <PeriodNoticePrintView period={currentPeriod} noticeData={notices.data} />
+              <HStack mt={3}>
+                <Button size="sm" isDisabled={noticeParams.page === 0} onClick={() => setNoticeParams((p) => ({ ...p, page: p.page - 1 }))}>Trước</Button>
+                <Text aria-live="polite">{noticePageRange.from}–{noticePageRange.to} / {notices.data?.totalElements || 0}</Text>
+                <Button size="sm" isDisabled={(notices.data?.totalPages || 0) <= noticeParams.page + 1} onClick={() => setNoticeParams((p) => ({ ...p, page: p.page + 1 }))}>Sau</Button>
+              </HStack>
+            </>
           )}
         </BaseModal>
       )}

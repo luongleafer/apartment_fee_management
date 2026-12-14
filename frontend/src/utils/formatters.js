@@ -67,6 +67,8 @@ export const ENUM_LABELS = Object.freeze({
   STANDARD: 'Tiêu chuẩn',
   PENTHOUSE: 'Penthouse',
   // Household / resident
+  MALE: 'Nam',
+  FEMALE: 'Nữ',
   MOVED_OUT: 'Đã chuyển đi',
   PERMANENT: 'Thường trú',
   TEMPORARY: 'Tạm trú',
@@ -109,6 +111,8 @@ export const ENUM_LABELS = Object.freeze({
   TRANSFER: 'Chuyển khoản',
   VALID: 'Hợp lệ',
   CANCELLED: 'Đã hủy',
+  HOUSEHOLD_HEAD: 'Chủ hộ',
+  PRIMARY_OWNER: 'Chủ sở hữu đại diện',
   PENDING: 'Chờ xử lý',
   IN_PROGRESS: 'Đang thực hiện',
   OVERDUE: 'Quá hạn',
@@ -123,6 +127,13 @@ export const ENUM_LABELS = Object.freeze({
 export const RESIDENCE_CHANGE_LABELS = Object.freeze({
   ...ENUM_LABELS,
   TRANSFER: 'Chuyển hộ',
+});
+
+// Resident lifecycle ACTIVE means "living in the building" ('Đang ở' per
+// NEW_residence ResidenceLabels), unlike account ACTIVE ('Đang hoạt động').
+export const RESIDENT_LABELS = Object.freeze({
+  ...ENUM_LABELS,
+  ACTIVE: 'Đang ở',
 });
 
 /**

@@ -1,18 +1,22 @@
 import React from 'react';
 import { Box, Button, Heading, Text, VStack } from '@chakra-ui/react';
-import { formatDate } from 'utils/formatters';
+import { formatDate, formatEnumLabel, formatVnd } from 'utils/formatters';
 
-function serializedNoticeData(data) {
-  if (data === undefined) return 'Không có dữ liệu thông báo.';
-  try {
-    return JSON.stringify(data, null, 2);
-  } catch {
-    return String(data);
-  }
+// Renders the documented paginated NEW notices payload:
+// { content: [{ collectionPeriod, apartment, householdId, recipient,
+//   items: [{obligationId, feeType, unitPrice, quantity, amountDue,
+//   amountPaid, amountRemaining, status}], totalAmountDue, totalAmountPaid,
+//   totalAmountRemaining }], page, size, totalElements, totalPages }
+function noticeRows(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.content)) return data.content;
+  return [];
 }
 
 export default function PeriodNoticePrintView({ period, notices, noticeData }) {
-  const noticePayload = noticeData === undefined ? notices : noticeData;
+  const payload = noticeData === undefined ? notices : noticeData;
+  const rows = noticeRows(payload);
+  const headerPeriod = rows[0]?.collectionPeriod || period;
   const handlePrint = () => {
     if (typeof window !== 'undefined' && window.print) window.print();
   };
@@ -21,12 +25,30 @@ export default function PeriodNoticePrintView({ period, notices, noticeData }) {
     <Box className="period-notice-print-view">
       <Heading size="md">Thông báo thu tiền</Heading>
       <VStack align="stretch" spacing={2} mt={3}>
-        {period?.name && <Text>Đợt thu: {period.name}</Text>}
-        {period?.paymentDueDate && <Text>Hạn nộp: {formatDate(period.paymentDueDate)}</Text>}
-        <Text fontWeight="semibold">Dữ liệu thông báo từ máy chủ</Text>
-        <Box as="pre" whiteSpace="pre-wrap" overflowWrap="anywhere" fontSize="sm">
-          {serializedNoticeData(noticePayload)}
-        </Box>
+        {headerPeriod?.name && <Text>Đợt thu: {headerPeriod.name}</Text>}
+        {headerPeriod?.paymentDueDate && <Text>Hạn nộp: {formatDate(headerPeriod.paymentDueDate)}</Text>}
+        {headerPeriod?.type && <Text>Loại đợt thu: {formatEnumLabel(headerPeriod.type)}</Text>}
+        {rows.length === 0 ? (
+          <Text>Chưa có thông báo thu tiền nào.</Text>
+        ) : (
+          rows.map((row, index) => (
+            <Box key={row.householdId ?? row.apartment?.id ?? index} borderWidth="1px" borderRadius="md" p={3}>
+              <Text fontWeight="semibold">
+                Căn hộ: {row.apartment?.code ?? row.apartment?.id ?? ''}
+                {row.recipient?.fullName ? ` — Người nhận: ${row.recipient.fullName}` : ''}
+              </Text>
+              {(row.items || []).map((item) => (
+                <Text key={item.obligationId} fontSize="sm">
+                  {item.feeType?.name || ''}: {formatVnd(item.amountDue)} (đã nộp {formatVnd(item.amountPaid)}, còn lại {formatVnd(item.amountRemaining)})
+                  {item.status ? ` — ${formatEnumLabel(item.status)}` : ''}
+                </Text>
+              ))}
+              <Text fontSize="sm" fontWeight="semibold">
+                Tổng phải nộp: {formatVnd(row.totalAmountDue)} · Đã nộp: {formatVnd(row.totalAmountPaid)} · Còn lại: {formatVnd(row.totalAmountRemaining)}
+              </Text>
+            </Box>
+          ))
+        )}
       </VStack>
       <Button mt={4} onClick={handlePrint}>In</Button>
     </Box>
