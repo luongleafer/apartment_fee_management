@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 /**
@@ -19,6 +20,12 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     boolean existsByApartmentId(Long apartmentId);
 
     boolean existsByApartmentIdAndMoveOutDateIsNull(Long apartmentId);
+
+    @Query("""
+            select max(h.moveOutDate) from Household h
+            where h.apartment.id = :apartmentId and h.moveOutDate is not null
+            """)
+    Optional<LocalDate> findLatestMoveOutDateByApartmentId(@Param("apartmentId") Long apartmentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from Household h where h.id = :id")

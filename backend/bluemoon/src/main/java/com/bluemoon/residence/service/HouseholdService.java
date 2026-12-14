@@ -145,6 +145,7 @@ public class HouseholdService {
         Apartment apartment = requireVacantApartment(request.apartmentId());
 
         eventWriter.requireNotBefore(request.moveInDate(), head.dateOfBirth());
+        eventWriter.requireNotBeforeLatestMoveOut(apartment.getId(), request.moveInDate());
         if (head.residenceType() == ResidenceType.TEMPORARY) {
             eventWriter.validateTemporaryResidenceDates(head.temporaryResidence(), request.moveInDate());
         }
@@ -226,6 +227,7 @@ public class HouseholdService {
 
             Apartment apartment = requireVacantApartment(request.apartmentId());
             eventWriter.requireNotBeforeLatestChange(resident.getId(), request.moveInDate());
+            eventWriter.requireNotBeforeLatestMoveOut(apartment.getId(), request.moveInDate());
 
             Household household = new Household();
             household.setApartment(apartment);
@@ -269,6 +271,7 @@ public class HouseholdService {
         Apartment apartment = requireVacantApartment(request.apartmentId());
         eventWriter.requireNotBefore(request.moveInDate(), resident.getDateOfBirth());
         eventWriter.requireNotBeforeLatestChange(resident.getId(), request.moveInDate());
+        eventWriter.requireNotBeforeLatestMoveOut(apartment.getId(), request.moveInDate());
         if (head.residenceType() == ResidenceType.TEMPORARY) {
             eventWriter.validateTemporaryResidenceDates(head.temporaryResidence(), request.moveInDate());
         }

@@ -573,6 +573,8 @@ class HouseholdServiceTest {
         when(householdRepository.findWithLockById(10L)).thenReturn(Optional.of(household));
         when(residenceChangeRepository.findFirstByHouseholdIdOrderByIdAsc(10L))
                 .thenReturn(Optional.of(foundingRow));
+        when(householdRepository.findLatestMoveOutDateByApartmentId(1L))
+                .thenReturn(Optional.empty());
         when(residenceChangeRepository.findEarliestChangeDateInHouseholdExcluding(10L, 50L))
                 .thenReturn(Optional.of(LocalDate.of(2026, 12, 11)));
         when(residenceChangeRepository.findLatestChangeDateOfResidentBefore(100L, 50L))
@@ -602,6 +604,7 @@ class HouseholdServiceTest {
         );
         inOrder.verify(householdRepository).findWithLockById(10L);
         inOrder.verify(residenceChangeRepository).findFirstByHouseholdIdOrderByIdAsc(10L);
+        inOrder.verify(householdRepository).findLatestMoveOutDateByApartmentId(1L);
         inOrder.verify(residenceChangeRepository).findEarliestChangeDateInHouseholdExcluding(10L, 50L);
         inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResidentBefore(100L, 50L);
         inOrder.verify(tempResidenceRepository)
@@ -617,5 +620,213 @@ class HouseholdServiceTest {
                 residenceChangeRepository,
                 tempResidenceRepository
         );
+    }
+
+    @Test
+    void createWithNewHeadBeforePreviousHouseholdMoveOutRejectsBeforeSavingHousehold() {
+        HouseholdRepository householdRepository = mock(HouseholdRepository.class);
+        ResidentRepository residentRepository = mock(ResidentRepository.class);
+        ResidenceChangeRepository residenceChangeRepository = mock(ResidenceChangeRepository.class);
+        TempResidenceRepository tempResidenceRepository = mock(TempResidenceRepository.class);
+        ApartmentRepository apartmentRepository = mock(ApartmentRepository.class);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-14T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+
+        ResidenceEventWriter eventWriter = new ResidenceEventWriter(
+                householdRepository,
+                residentRepository,
+                residenceChangeRepository,
+                tempResidenceRepository,
+                fixedClock
+        );
+        HouseholdService service = new HouseholdService(
+                householdRepository,
+                residentRepository,
+                apartmentRepository,
+                eventWriter
+        );
+
+        Apartment apartment = new Apartment();
+        apartment.setId(1L);
+        apartment.setCode("1203");
+        apartment.setStatus(ApartmentStatus.VACANT);
+
+        when(apartmentRepository.findById(1L)).thenReturn(Optional.of(apartment));
+        when(householdRepository.existsByApartmentIdAndMoveOutDateIsNull(1L)).thenReturn(false);
+        when(householdRepository.findLatestMoveOutDateByApartmentId(1L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 12, 5)));
+
+        CreateHouseholdRequest request = new CreateHouseholdRequest(
+                1L,
+                LocalDate.of(2026, 12, 4),
+                null,
+                new HeadRequest(
+                        null,
+                        "Trần Văn A",
+                        LocalDate.of(1985, 3, 2),
+                        Gender.MALE,
+                        "001085000001",
+                        ResidenceType.PERMANENT,
+                        null,
+                        null
+                )
+        );
+
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> service.create(request));
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatus());
+        assertEquals("INVALID_DATE_RANGE", ex.getCode());
+        assertEquals("Ngày không hợp lệ so với các biến đổi trước đó", ex.getMessage());
+
+        verify(householdRepository, never()).saveAndFlush(any());
+        verify(residentRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(residenceChangeRepository, tempResidenceRepository);
+        assertEquals(ApartmentStatus.VACANT, apartment.getStatus());
+    }
+
+    @Test
+    void createWithExistingActiveHeadBeforePreviousHouseholdMoveOutRejectsBeforeSavingHousehold() {
+        HouseholdRepository householdRepository = mock(HouseholdRepository.class);
+        ResidentRepository residentRepository = mock(ResidentRepository.class);
+        ResidenceChangeRepository residenceChangeRepository = mock(ResidenceChangeRepository.class);
+        TempResidenceRepository tempResidenceRepository = mock(TempResidenceRepository.class);
+        ApartmentRepository apartmentRepository = mock(ApartmentRepository.class);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-14T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+
+        ResidenceEventWriter eventWriter = new ResidenceEventWriter(
+                householdRepository,
+                residentRepository,
+                residenceChangeRepository,
+                tempResidenceRepository,
+                fixedClock
+        );
+        HouseholdService service = new HouseholdService(
+                householdRepository,
+                residentRepository,
+                apartmentRepository,
+                eventWriter
+        );
+
+        Apartment oldApartment = new Apartment();
+        oldApartment.setId(1L);
+        oldApartment.setCode("601");
+        oldApartment.setStatus(ApartmentStatus.OCCUPIED);
+
+        Household oldHousehold = new Household();
+        oldHousehold.setId(10L);
+        oldHousehold.setApartment(oldApartment);
+        oldHousehold.setMoveInDate(LocalDate.of(2026, 1, 1));
+
+        Resident child = new Resident();
+        child.setId(100L);
+        child.setHousehold(oldHousehold);
+        child.setFullName("Nguyễn Văn C");
+        child.setDateOfBirth(LocalDate.of(2000, 6, 15));
+        child.setGender(Gender.MALE);
+        child.setRelationToHead(RelationToHead.CHILD);
+        child.setResidenceType(ResidenceType.PERMANENT);
+        child.setStatus(ResidentStatus.ACTIVE);
+
+        Apartment newApartment = new Apartment();
+        newApartment.setId(2L);
+        newApartment.setCode("702");
+        newApartment.setStatus(ApartmentStatus.VACANT);
+
+        when(residentRepository.findHouseholdIdById(100L)).thenReturn(Optional.of(10L));
+        when(householdRepository.findWithLockById(10L)).thenReturn(Optional.of(oldHousehold));
+        when(residentRepository.findWithLockById(100L)).thenReturn(Optional.of(child));
+        when(apartmentRepository.findById(2L)).thenReturn(Optional.of(newApartment));
+        when(householdRepository.existsByApartmentIdAndMoveOutDateIsNull(2L)).thenReturn(false);
+        when(residenceChangeRepository.findLatestChangeDateOfResident(100L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 1, 1)));
+        when(householdRepository.findLatestMoveOutDateByApartmentId(2L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 12, 5)));
+
+        CreateHouseholdRequest request = new CreateHouseholdRequest(
+                2L,
+                LocalDate.of(2026, 12, 4),
+                null,
+                new HeadRequest(100L, null, null, null, null, null, null, null)
+        );
+
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> service.create(request));
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatus());
+        assertEquals("INVALID_DATE_RANGE", ex.getCode());
+        assertEquals("Ngày không hợp lệ so với các biến đổi trước đó", ex.getMessage());
+
+        verify(householdRepository, never()).saveAndFlush(any());
+        verify(residentRepository, never()).flush();
+        verify(residenceChangeRepository, never()).save(any());
+        assertEquals(ApartmentStatus.VACANT, newApartment.getStatus());
+    }
+
+    @Test
+    void createWithExistingMovedOutHeadBeforePreviousHouseholdMoveOutRejectsBeforeSavingHousehold() {
+        HouseholdRepository householdRepository = mock(HouseholdRepository.class);
+        ResidentRepository residentRepository = mock(ResidentRepository.class);
+        ResidenceChangeRepository residenceChangeRepository = mock(ResidenceChangeRepository.class);
+        TempResidenceRepository tempResidenceRepository = mock(TempResidenceRepository.class);
+        ApartmentRepository apartmentRepository = mock(ApartmentRepository.class);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-14T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+
+        ResidenceEventWriter eventWriter = new ResidenceEventWriter(
+                householdRepository,
+                residentRepository,
+                residenceChangeRepository,
+                tempResidenceRepository,
+                fixedClock
+        );
+        HouseholdService service = new HouseholdService(
+                householdRepository,
+                residentRepository,
+                apartmentRepository,
+                eventWriter
+        );
+
+        Household endedHousehold = new Household();
+        endedHousehold.setId(10L);
+        endedHousehold.setMoveInDate(LocalDate.of(2025, 1, 1));
+        endedHousehold.setMoveOutDate(LocalDate.of(2026, 6, 1));
+
+        Resident former = new Resident();
+        former.setId(100L);
+        former.setHousehold(endedHousehold);
+        former.setFullName("Hoàng Văn Q");
+        former.setDateOfBirth(LocalDate.of(1988, 8, 8));
+        former.setGender(Gender.MALE);
+        former.setRelationToHead(RelationToHead.HEAD);
+        former.setResidenceType(ResidenceType.PERMANENT);
+        former.setStatus(ResidentStatus.MOVED_OUT);
+
+        Apartment newApartment = new Apartment();
+        newApartment.setId(2L);
+        newApartment.setCode("702");
+        newApartment.setStatus(ApartmentStatus.VACANT);
+
+        when(residentRepository.findHouseholdIdById(100L)).thenReturn(Optional.of(10L));
+        when(householdRepository.findWithLockById(10L)).thenReturn(Optional.of(endedHousehold));
+        when(residentRepository.findWithLockById(100L)).thenReturn(Optional.of(former));
+        when(apartmentRepository.findById(2L)).thenReturn(Optional.of(newApartment));
+        when(householdRepository.existsByApartmentIdAndMoveOutDateIsNull(2L)).thenReturn(false);
+        when(residenceChangeRepository.findLatestChangeDateOfResident(100L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 6, 1)));
+        when(householdRepository.findLatestMoveOutDateByApartmentId(2L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 12, 5)));
+
+        CreateHouseholdRequest request = new CreateHouseholdRequest(
+                2L,
+                LocalDate.of(2026, 12, 4),
+                null,
+                new HeadRequest(100L, null, null, null, null, ResidenceType.PERMANENT, null, null)
+        );
+
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> service.create(request));
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatus());
+        assertEquals("INVALID_DATE_RANGE", ex.getCode());
+        assertEquals("Ngày không hợp lệ so với các biến đổi trước đó", ex.getMessage());
+
+        verify(householdRepository, never()).saveAndFlush(any());
+        verify(residentRepository, never()).flush();
+        verify(residenceChangeRepository, never()).save(any());
+        assertEquals(ResidentStatus.MOVED_OUT, former.getStatus());
+        assertEquals(ApartmentStatus.VACANT, newApartment.getStatus());
     }
 }

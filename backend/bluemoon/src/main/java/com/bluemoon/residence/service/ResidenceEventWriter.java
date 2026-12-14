@@ -202,6 +202,8 @@ public class ResidenceEventWriter {
             );
         }
 
+        requireNotBeforeLatestMoveOut(household.getApartment().getId(), newMoveInDate);
+
         if (foundingRow != null) {
             LocalDate earliestOtherChange = residenceChangeRepository
                     .findEarliestChangeDateInHouseholdExcluding(household.getId(), foundingRow.getId())
@@ -552,6 +554,13 @@ public class ResidenceEventWriter {
                 .findLatestChangeDateOfResident(residentId)
                 .orElse(null);
         requireNotBefore(date, latestChange);
+    }
+
+    void requireNotBeforeLatestMoveOut(Long apartmentId, LocalDate moveInDate) {
+        LocalDate latestMoveOut = householdRepository
+                .findLatestMoveOutDateByApartmentId(apartmentId)
+                .orElse(null);
+        requireNotBefore(moveInDate, latestMoveOut);
     }
 
     private Map<Long, Resident> indexById(List<Resident> residents) {

@@ -750,4 +750,74 @@ class HouseholdControllerTest {
                 jdbcTemplate.queryForObject("SELECT status FROM apartment WHERE id = ?", String.class, targetApt)
         );
     }
+
+    @Test
+    void createHouseholdBeforePreviousHouseholdMoveOutRejected() throws Exception {
+        long aptId = residenceTestData.apartment("1219");
+        residenceTestData.household(aptId, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30));
+        residenceTestData.household(aptId, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 5));
+
+        String overlappingBody = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-04",
+                  "note": null,
+                  "head": {
+                    "fullName": "Trần Văn Chồng Ngày",
+                    "dateOfBirth": "1986-04-05",
+                    "gender": "MALE",
+                    "idNumber": "001086000019",
+                    "residenceType": "PERMANENT"
+                  }
+                }
+                """.formatted(aptId);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(overlappingBody))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
+                .andExpect(jsonPath("$.message").value("Ngày không hợp lệ so với các biến đổi trước đó"));
+
+        assertEquals(2, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM household", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM resident", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM residence_change", Integer.class));
+        assertEquals(
+                "VACANT",
+                jdbcTemplate.queryForObject("SELECT status FROM apartment WHERE id = ?", String.class, aptId)
+        );
+
+        // Boundary: equal to latest previous move_out_date (2026-12-05) is allowed
+        String sameDayBody = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-05",
+                  "note": null,
+                  "head": {
+                    "fullName": "Trần Văn Cùng Ngày",
+                    "dateOfBirth": "1986-04-05",
+                    "gender": "MALE",
+                    "idNumber": "001086000019",
+                    "residenceType": "PERMANENT"
+                  }
+                }
+                """.formatted(aptId);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(sameDayBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.apartmentId").value(aptId))
+                .andExpect(jsonPath("$.moveInDate").value("2026-12-05"));
+
+        assertEquals(3, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM household", Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM resident", Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM residence_change", Integer.class));
+        assertEquals(
+                "OCCUPIED",
+                jdbcTemplate.queryForObject("SELECT status FROM apartment WHERE id = ?", String.class, aptId)
+        );
+    }
 }

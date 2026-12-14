@@ -457,7 +457,7 @@ Chốt 2026-12-14 (PR 2). Lý do và phương án đã cân nhắc:
 | Người đã có | Gửi `residentId` thay cho thông tin người. `ACTIVE` ở hộ khác → `TRANSFER`; `MOVED_OUT` → kích hoạt lại + `MOVE_IN`; `DECEASED` → `422` |
 | Tạm trú lúc tạo | `residenceType = TEMPORARY` bắt buộc kèm `temporaryResidence {fromDate?, toDate, reason?}`; ghi `temp_residence` cùng transaction. `fromDate` `null` → `change_date` của sự kiện vào hộ. Không gửi `residentId` trong đó |
 | `relations` khi đổi chủ hộ | **Bắt buộc đủ**: đúng tập nhân khẩu `ACTIVE` còn lại của hộ sau sự kiện, trừ chủ hộ mới (với `HEAD_CHANGE`: gồm cả chủ hộ cũ). Không trùng, không `HEAD` |
-| Thứ tự ngày | Ngày sự kiện không ở tương lai (không có chuyển đi hẹn trước). `changeDate` ≥ `change_date` mới nhất của người đó (và của chủ hộ mới khi có `newHead`; `HEAD_CHANGE`: của cả chủ hộ cũ); `BIRTH`: `dateOfBirth` ≥ `moveInDate` của hộ; `MOVE_IN`: ≥ `dateOfBirth` và ≥ `moveInDate` của hộ; `TRANSFER`: ≥ `moveInDate` hộ đích; hộ kết thúc (move-out cả hộ hoặc người cuối rời hộ): ngày kết thúc ≥ `moveInDate` và ≥ `change_date` mới nhất của mọi dòng xảy ra ở hộ hoặc rời khỏi hộ (`household_id` hoặc `from_household_id` là hộ); `temporaryResidence`: `change_date ≤ fromDate ≤ toDate` |
+| Thứ tự ngày | Ngày sự kiện không ở tương lai (không có chuyển đi hẹn trước). `moveInDate` của một hộ ≥ `move_out_date` lớn nhất của các hộ đã kết thúc trong cùng căn (hai hộ của cùng một căn không chồng thời gian; được phép bằng nhau khi hộ trước đi và hộ sau đến cùng ngày). `changeDate` ≥ `change_date` mới nhất của người đó (và của chủ hộ mới khi có `newHead`; `HEAD_CHANGE`: của cả chủ hộ cũ); `BIRTH`: `dateOfBirth` ≥ `moveInDate` của hộ; `MOVE_IN`: ≥ `dateOfBirth` và ≥ `moveInDate` của hộ; `TRANSFER`: ≥ `moveInDate` hộ đích; hộ kết thúc (move-out cả hộ hoặc người cuối rời hộ): ngày kết thúc ≥ `moveInDate` và ≥ `change_date` mới nhất của mọi dòng xảy ra ở hộ hoặc rời khỏi hộ (`household_id` hoặc `from_household_id` là hộ); `temporaryResidence`: `change_date ≤ fromDate ≤ toDate` |
 | Sửa ngày nhập nhầm | Chỉ `moveInDate` (`PUT /households/{id}`) và `dateOfBirth` (`PUT /residents/{id}`). Cập nhật luôn `change_date` của dòng lập hộ (dòng `id` nhỏ nhất của hộ) / dòng `BIRTH`; lần sửa đầu gán `original_change_date`; luôn gán `corrected_at`, `corrected_by`; ngày không đổi thì không ghi (`200`, kể cả hộ lập bằng `TRANSFER`). Dòng lập hộ là `TRANSFER` → không sửa được `moveInDate` (`422` khi đổi ngày). `temp_residence.from_date` không đi theo |
 | `apartment.status` | Hộ vào căn → `OCCUPIED`; hộ kết thúc → `VACANT`; cùng transaction |
 | Ghi trên hộ/người | Chỉ hộ đang ở và nhân khẩu `ACTIVE` (trừ kích hoạt lại người `MOVED_OUT`) |
@@ -568,7 +568,8 @@ quan hệ `HEAD`, `change_date = moveInDate`) **hoặc người đã có**
 - `MOVED_OUT`: kích hoạt lại (`ACTIVE`, hộ mới, `HEAD`, `residenceType` bắt buộc), ghi `MOVE_IN`.
 - `moveInDate` ≥ `change_date` mới nhất của người đó.
 
-Căn → `OCCUPIED`.
+Với mọi nhánh (chủ hộ mới hoặc người đã có), `moveInDate` ≥ `move_out_date` lớn nhất của các hộ đã kết
+thúc trong cùng căn (nếu có). Căn → `OCCUPIED`.
 
 **`POST /households/{id}/residents`**: hộ đang ở.
 
@@ -582,7 +583,8 @@ Căn → `OCCUPIED`.
 
 **`PUT /households/{id}`**: chỉ sửa `moveInDate` nhập nhầm của hộ đang ở (không sửa căn,
 `moveOutDate`). `moveInDate` không đổi → `200`, không ghi gì (kể cả hộ lập bằng `TRANSFER`);
-`422 BUSINESS_RULE_VIOLATION` chỉ khi đổi ngày. Khi đổi ngày, `moveInDate` mới không sau `change_date`
+`422 BUSINESS_RULE_VIOLATION` chỉ khi đổi ngày. Khi đổi ngày, `moveInDate` mới không trước
+`move_out_date` lớn nhất của các hộ đã kết thúc trong cùng căn (nếu có), không sau `change_date`
 **sớm nhất** của các dòng khác trong hộ, không trước `dateOfBirth` của chủ hộ đầu tiên và `change_date`
 liền trước của người đó (người được kích hoạt lại), không sau `from_date` của mọi `temp_residence` của
 chủ hộ đầu tiên có `from_date` ≥ `moveInDate` cũ.
@@ -631,7 +633,7 @@ Kết quả: A `DECEASED`, W `HEAD`, C `CHILD`; log `DEATH` (A, giữ `note` c�
 | 422 | `NEW_HEAD_REQUIRED` | `Hộ còn nhân khẩu, hãy chọn chủ hộ mới` | chủ hộ rời hộ còn người mà không có `newHead` |
 | 422 | `INVALID_RELATIONS` | `Danh sách quan hệ phải gồm đúng các nhân khẩu còn lại của hộ` | `relations` thiếu/thừa/trùng/có `HEAD`, id không phải nhân khẩu `ACTIVE` của hộ |
 | 422 | `INVALID_RELATIONS` | `Đổi chủ hộ phải dùng thao tác đổi chủ hộ` | thêm người, `TRANSFER`, hoặc `PUT /residents/{id}` với `relationToHead` sang/từ `HEAD` |
-| 422 | `INVALID_DATE_RANGE` | `Ngày không hợp lệ so với các biến đổi trước đó` | vi phạm "Thứ tự ngày" |
+| 422 | `INVALID_DATE_RANGE` | `Ngày không hợp lệ so với các biến đổi trước đó` | vi phạm "Thứ tự ngày" (kể cả `moveInDate` trước `move_out_date` lớn nhất của các hộ đã kết thúc cùng căn) |
 | 422 | `INVALID_DATE_RANGE` | `Thời hạn tạm trú không hợp lệ` | `temporaryResidence` sai thứ tự ngày |
 | 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu đang ở hộ này` | `TRANSFER` vào chính hộ hiện tại |
 | 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu đã là chủ hộ` | `HEAD_CHANGE` vào chủ hộ hiện tại |

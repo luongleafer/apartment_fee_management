@@ -1305,4 +1305,77 @@ class ResidenceCorrectionControllerTest {
                 .andExpect(jsonPath("$.moveInDate").value("2026-12-08"))
                 .andExpect(jsonPath("$.head.id").value(spouseId));
     }
+
+    @Test
+    void moveInDateBeforePreviousHouseholdMoveOutRejected() throws Exception {
+        HouseholdFixture previous = createHouseholdViaApi(
+                "1221",
+                LocalDate.of(2026, 10, 1),
+                LocalDate.of(1980, 1, 1),
+                "001080000221",
+                ResidenceType.PERMANENT,
+                null
+        );
+        mockMvc.perform(post("/api/households/{id}/move-out", previous.householdId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("moveOutDate", "2026-12-05"))))
+                .andExpect(status().isOk());
+
+        Map<String, Object> secondBody = Map.of(
+                "apartmentId", previous.apartmentId(),
+                "moveInDate", "2026-12-06",
+                "head", Map.of(
+                        "fullName", "Nguyễn Văn Mới",
+                        "dateOfBirth", "1985-03-02",
+                        "gender", "MALE",
+                        "idNumber", "001085000221",
+                        "residenceType", "PERMANENT"
+                )
+        );
+        MvcResult createResult = mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(secondBody)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long currentHouseholdId = objectMapper.readTree(createResult.getResponse().getContentAsString())
+                .get("id").asLong();
+        Long currentFoundingId = jdbcTemplate.queryForObject(
+                "SELECT id FROM residence_change WHERE household_id = ? ORDER BY id ASC LIMIT 1",
+                Long.class,
+                currentHouseholdId
+        );
+        assertNotNull(currentFoundingId);
+
+        mockMvc.perform(put("/api/households/{id}", currentHouseholdId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("moveInDate", "2026-12-04"))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
+                .andExpect(jsonPath("$.message").value("Ngày không hợp lệ so với các biến đổi trước đó"));
+
+        assertEquals(LocalDate.of(2026, 12, 6), householdMoveInDate(currentHouseholdId));
+        Map<String, Object> unchangedRow = changeRow(currentFoundingId);
+        assertEquals(LocalDate.of(2026, 12, 6), ((Date) unchangedRow.get("change_date")).toLocalDate());
+        assertNull(unchangedRow.get("original_change_date"));
+        assertNull(unchangedRow.get("corrected_at"));
+        assertNull(unchangedRow.get("corrected_by"));
+
+        // Boundary: equal to previous household's move_out_date (2026-12-05) is allowed
+        mockMvc.perform(put("/api/households/{id}", currentHouseholdId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("moveInDate", "2026-12-05"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moveInDate").value("2026-12-05"));
+
+        assertEquals(LocalDate.of(2026, 12, 5), householdMoveInDate(currentHouseholdId));
+        Map<String, Object> updatedRow = changeRow(currentFoundingId);
+        assertEquals(LocalDate.of(2026, 12, 5), ((Date) updatedRow.get("change_date")).toLocalDate());
+        assertEquals(LocalDate.of(2026, 12, 6), ((Date) updatedRow.get("original_change_date")).toLocalDate());
+        assertNotNull(updatedRow.get("corrected_at"));
+        assertEquals(staff.getId(), ((Number) updatedRow.get("corrected_by")).longValue());
+    }
 }

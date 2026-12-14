@@ -380,6 +380,26 @@ class ResidenceRepositoryTest {
         assertEquals(tr2.getId(), foundTemp.get(0).getId());
     }
 
+    @Test
+    void findLatestMoveOutDateByApartmentIdReturnsMaxEndedDate() {
+        Apartment aptWithHistory = saveApartment("D-402", 4);
+        Apartment aptWithoutEnded = saveApartment("D-403", 4);
+
+        saveHousehold(aptWithHistory, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 6, 30));
+        saveHousehold(aptWithHistory, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 5));
+        saveHousehold(aptWithHistory, LocalDate.of(2026, 12, 6), null);
+        saveHousehold(aptWithoutEnded, LocalDate.of(2026, 1, 1), null);
+
+        assertEquals(
+                Optional.of(LocalDate.of(2026, 12, 5)),
+                householdRepository.findLatestMoveOutDateByApartmentId(aptWithHistory.getId())
+        );
+        assertEquals(
+                Optional.empty(),
+                householdRepository.findLatestMoveOutDateByApartmentId(aptWithoutEnded.getId())
+        );
+    }
+
     private UserAccount createStaff(String username) {
         return testUsers.create(username, Role.STAFF, AccountStatus.ACTIVE, false);
     }
