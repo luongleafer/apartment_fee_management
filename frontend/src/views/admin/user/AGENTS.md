@@ -13,8 +13,8 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > Contract shapes: [identity.md#api](../../../../../docs/knowledge-base/modules/identity.md#api)
 > (identity.md:260-330) — this screen keeps the edit body of exactly
 > `{fullName,email,phone}` per that contract. Resident fields and delete/batch/notify flows were removed
-> (locking replaces deletion); `NotifModal.js` is orphaned and untouched
-> (removal is M5-02).
+> (locking replaces deletion); the legacy notification composer file has
+> been removed (remaining notification removal is tracked as M5-02).
 
 ## Files
 
@@ -50,10 +50,6 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   lock/demote are disabled for the current user and the sole active ADMIN,
   reset-password only for the current user (an ADMIN changes their own
   password through `PUT /me/password`).
-- `NotifModal.js` — orphaned legacy notification composer, not mounted here;
-  it keeps a hardcoded `admin` name filter
-  (`user.name.toLowerCase() !== 'admin'`, `NotifModal.js:53`).
-
 ## Protections
 
 Self-modification (`422 SELF_MODIFICATION_NOT_ALLOWED`) and last-admin

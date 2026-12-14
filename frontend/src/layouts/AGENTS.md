@@ -2,7 +2,7 @@
 
 Parent rules: [../../AGENTS.md](../../AGENTS.md).
 
-Layouts compose navigation chrome (`Sidebar`, `Navbar`, `Footer`,
+Layouts compose navigation chrome (`Sidebar`, `Navbar`,
 `SidebarContext.Provider`) and a `<Routes>` block built from `src/routes.js`. Do
 not put page business logic here.
 

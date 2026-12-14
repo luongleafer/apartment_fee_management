@@ -25,8 +25,6 @@ preserve `default` exports.
   per-field server errors), `FormSelect.js`. `showRequired` controls
   the red asterisk independently of `isRequired`; pass `name` for controlled
   forms.
-- `footer/Footer.js` — centered copyright (`variant="admin"` padded vs
-  `variant="auth"` unpadded).
 - `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`, `PaginatedTableModal`
   (see [modals/AGENTS.md](modals/AGENTS.md)).
 - `tables/ServerTable.js` — shared server-rendered (server-paginated)

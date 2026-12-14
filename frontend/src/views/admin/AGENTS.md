@@ -25,7 +25,8 @@ create/edit/delete/owner-write) are ADMIN/STAFF only via
 - Account administration is ADMIN-only via `constants/policy.js`
   (`ACTIONS.ACCOUNT_MANAGE` on `/admin/resident` in `routes.js`); self/last-admin
   guards are by account id in [user/guards.js](user/guards.js) (see
-  [user/AGENTS.md](user/AGENTS.md) for the orphaned `NotifModal.js` note — M5-02).
+  [user/AGENTS.md](user/AGENTS.md) — the legacy notification composer was
+  removed; remaining notification removal is tracked as M5-02).
 - `OCCUPIED` is current (`VACANT`|`OCCUPIED` per residence.md:91), not legacy.
   Legacy spellings (`RENT`, `PENDING`, `THUONGTRU`, `TAMTRU`, …) survive only
   in not-yet-migrated screens (e.g. `PENDING` in bill) — do not add them to
