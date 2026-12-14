@@ -83,7 +83,7 @@ class SecurityPipelineTest {
 
     @BeforeEach
     void setUp() {
-        userAccountRepository.deleteAll();
+        testUsers.deleteAll();
     }
 
     @Test

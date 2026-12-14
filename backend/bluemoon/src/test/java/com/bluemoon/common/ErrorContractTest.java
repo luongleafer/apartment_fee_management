@@ -56,7 +56,7 @@ class ErrorContractTest {
 
     @BeforeEach
     void setUp() {
-        userAccountRepository.deleteAll();
+        testUsers.deleteAll();
     }
 
     @Test

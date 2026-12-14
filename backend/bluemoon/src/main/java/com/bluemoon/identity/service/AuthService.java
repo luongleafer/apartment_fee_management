@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -59,7 +60,8 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", BAD_CREDENTIALS_MESSAGE);
         }
 
-        UserAccount account = userAccountRepository.findByUsername(request.username()).orElse(null);
+        String normalizedUsername = request.username().trim().toLowerCase(Locale.ROOT);
+        UserAccount account = userAccountRepository.findByUsername(normalizedUsername).orElse(null);
         if (account == null) {
             passwordEncoder.matches(request.password(), dummyPasswordHash);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", BAD_CREDENTIALS_MESSAGE);

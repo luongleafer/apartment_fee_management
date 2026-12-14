@@ -1,6 +1,10 @@
 package com.bluemoon.common;
 
+import com.bluemoon.common.validation.ValidPassword;
 import com.bluemoon.common.validation.ValidPasswordValidator;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -47,5 +51,24 @@ class ValidPasswordValidatorTest {
         assertEquals(96, vietnameseOver72Bytes.getBytes(StandardCharsets.UTF_8).length);
         assertTrue(ValidPasswordValidator.exceedsMaxBytes(vietnameseOver72Bytes));
         assertFalse(validator.isValid(vietnameseOver72Bytes, null));
+    }
+
+    @Test
+    void optionalAcceptsNullButStillChecksValues() {
+        record OptionalPasswordHolder(@ValidPassword(optional = true) String password) {
+        }
+        record RequiredPasswordHolder(@ValidPassword String password) {
+        }
+
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator beanValidator = factory.getValidator();
+
+            assertTrue(beanValidator.validate(new OptionalPasswordHolder(null)).isEmpty());
+            assertFalse(beanValidator.validate(new OptionalPasswordHolder("abcdefgh")).isEmpty());
+            assertTrue(beanValidator.validate(new OptionalPasswordHolder("Abcdefg1")).isEmpty());
+
+            assertFalse(beanValidator.validate(new RequiredPasswordHolder(null)).isEmpty());
+            assertTrue(beanValidator.validate(new RequiredPasswordHolder("Abcdefg1")).isEmpty());
+        }
     }
 }
