@@ -97,6 +97,9 @@ erDiagram
         varchar note
         bigint recorded_by FK
         datetime created_at "MỚI - lúc nhập vào hệ thống"
+        date original_change_date "MỚI 2026-12-14 - ngày gốc, chỉ khi đã sửa ngày"
+        datetime corrected_at "MỚI 2026-12-14 - lần sửa ngày gần nhất"
+        bigint corrected_by FK "MỚI 2026-12-14 - người sửa ngày gần nhất"
     }
 
     temp_residence {
@@ -242,6 +245,7 @@ căn trống tự bị bỏ qua; điện nước nhập từ `utility_bill` củ
 | `resident` | `relation_to_head` thành enum có `HEAD`, `NOT NULL`; thêm `head_of_household_id` (generated) | Chủ hộ thuộc chính hộ của mình, tối đa một chủ hộ (ADR 0006) |
 | `resident` | Tách `status` cũ thành `residence_type` + `status`; bỏ `TEMPORARILY_ABSENT` | Không mất loại cư trú khi rời đi; tạm vắng tính từ `temp_absence` (ADR 0007) |
 | `residence_change` | Thêm `TRANSFER`, `HEAD_CHANGE`; thêm `household_id`, `from_household_id`, `previous_head_id`, `relation_to_head`, `created_at` | Lịch sử chuyển hộ và đổi chủ hộ (ADR 0007) |
+| `residence_change` (2026-12-14) | Thêm `original_change_date`, `corrected_at`, `corrected_by` | Sửa ngày nhập nhầm của dòng lập hộ / dòng `BIRTH` vẫn để lại dấu vết ([residence.md](modules/residence.md), quy tắc 8) |
 | `fee_type` | Khoá `calc_method` khi đã dùng trong đợt đã phát hành | Tránh đổi cách tính của loại phí đã sinh công nợ (ADR 0009) |
 | `fee_obligation`, `payment` | Thêm `apartment_id` NOT NULL; `household_id` thành snapshot nullable; `payment` thêm `payer_name` | Mọi công nợ gắn với căn, không chỉ định ai đóng (không có `paid_by`); căn trống vẫn có công nợ (ADR 0009) |
 

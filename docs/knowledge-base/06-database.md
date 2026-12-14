@@ -118,7 +118,8 @@ residence (PR đầu tiên có bảng cần dữ liệu).
 
   | File | Người phụ trách | Nội dung |
   |---|---|---|
-  | `R__10_residence_seed.sql` | Sơn | Căn hộ, chủ sở hữu, hộ, nhân khẩu, tạm trú/tạm vắng |
+  | `R__10_residence_seed.sql` | Sơn | Căn hộ, chủ sở hữu |
+  | `R__20_residence_household_seed.sql` | Sơn | Hộ gia đình, nhân khẩu, lịch sử biến đổi vào/ra hộ, tạm trú |
   | `R__20_fee_seed.sql` | Lượng | Loại phí, đợt thu |
   | `R__30_billing_seed.sql` | Lượng | Công nợ, thanh toán mẫu |
 
@@ -130,6 +131,11 @@ residence (PR đầu tiên có bảng cần dữ liệu).
   Không dùng dữ liệu người thật, kể cả của người trong team: repo đang public.
 - **Không seed tài khoản đăng nhập.** Tài khoản `admin` do app tạo lúc khởi động từ
   `ADMIN_INIT_PASSWORD`; tài khoản khác tạo qua giao diện quản trị.
+- **Giới hạn `R__20_residence_household_seed.sql` trên DB mới chưa có `ADMIN`:** dòng
+  `residence_change` cần `recorded_by` trỏ tới tài khoản `ADMIN`, nên toàn bộ lệnh chèn của file này
+  chỉ chạy khi `user_account` đã có `ADMIN` (tránh lỗi khóa ngoại khi Flyway chạy trước
+  `AdminBootstrap`). Với DB mới tinh, chạy app một lần để tạo `admin`, xóa dòng
+  `R__20_residence_household_seed.sql` khỏi bảng `flyway_schema_history` rồi chạy lại để nạp seed hộ.
 
 ## Reset DB trên máy mình
 
