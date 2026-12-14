@@ -15,12 +15,9 @@
 - Tạm trú, tạm vắng.
 - Xuất thông tin dân cư cho cơ quan chức năng.
 - (v2) Phương tiện của hộ.
-- Cung cấp dữ liệu hộ cho `billing` qua `HouseholdQueryService`
-  ([02-architecture.md](../02-architecture.md#điểm-nối-giữa-residence-và-billing)) — đã có interface
-  `HouseholdQueryService` và `BillingHouseholdDTO` ở `residence/api/`, chưa có implementation.
-  Theo [ADR 0009](../decisions/0009-billing-by-apartment.md), v1 thay bằng truy vấn theo căn
-  `getApartmentsForBilling()` trả `BillingApartmentDTO(apartmentId, apartmentCode, areaM2,
-  activeHouseholdId)`; làm cùng implementation ở nhánh residence.
+- Cung cấp danh sách căn cho `billing` phát hành công nợ qua `ApartmentQueryService`
+  ([API nội bộ](#api-nội-bộ-cho-module-khác),
+  [02-architecture.md](../02-architecture.md#điểm-nối-giữa-residence-và-billing)).
 
 ## Dữ liệu
 
@@ -273,6 +270,20 @@ kiểm tra khi thêm, vi phạm trả `409 CONFLICT`.
     không quy định ai nộp ([ADR 0009](../decisions/0009-billing-by-apartment.md)).
 11. Không xóa căn hộ, hộ, nhân khẩu hoặc chủ sở hữu đã có lịch sử (công nợ, biến đổi nhân
     khẩu).
+
+## API nội bộ (cho module khác)
+
+Không phải REST endpoint: là interface Java trong `com.bluemoon.residence.api`, module khác inject và
+gọi trực tiếp. Đây là cách duy nhất module khác được đọc dữ liệu residence (trừ `reporting` đọc bằng
+query, [02-architecture.md](../02-architecture.md#quy-tắc-phụ-thuộc-giữa-module)).
+
+| Method | Trả về | Dùng bởi | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| `ApartmentQueryService.getApartmentsForBilling()` | `List<BillingApartmentDTO>` | `billing` (phát hành công nợ) | 🟡 chỉ có interface | Mọi căn, kể cả căn trống, sắp theo mã căn ([ADR 0009](../decisions/0009-billing-by-apartment.md)) |
+
+`BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2, Long activeHouseholdId)`.
+`activeHouseholdId` là hộ đang ở (`household.move_out_date IS NULL`) lúc gọi, `null` nếu căn trống.
+Số xe cho phí gửi xe thêm khi làm v2. Thêm trường thì sửa ở residence và cập nhật bảng này.
 
 ## API (nháp)
 
