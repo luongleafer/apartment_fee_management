@@ -12,11 +12,12 @@
   điểm phát hành, để đổi diện tích hoặc đơn giá sau này không làm sai lịch sử.
 - Không xóa dữ liệu tiền: thanh toán chỉ hủy (`status = CANCELLED` + lý do), không `DELETE`.
 - Biến đổi nhân khẩu, tạm trú, tạm vắng lưu thành **lịch sử**, không ghi đè.
-- **"Tối đa một X đang hiệu lực"** chặn bằng cột generated `STORED` + `UNIQUE`: cột chỉ có giá
-  trị khi dòng đang hiệu lực, các dòng khác là `NULL` (`UNIQUE` cho phép nhiều `NULL`). Dùng cho
-  chủ hộ, chủ sở hữu đại diện và hộ đang ở. Cột generated không được dùng `CURDATE()`, nên
-  "đang hiệu lực" phải dựa vào `to_date IS NULL` / `move_out_date IS NULL` / `status`.
-  "Ít nhất một" thì DB không chặn được, service chặn.
+- **"Tối đa một X đang hiệu lực"** chặn bằng cột generated ảo
+  (`GENERATED ALWAYS AS (CASE WHEN ... THEN ... END)`) + `UNIQUE`: cột chỉ có giá trị khi dòng
+  đang hiệu lực, các dòng khác là `NULL` (`UNIQUE` cho phép nhiều `NULL`). Dùng cho chủ hộ,
+  chủ sở hữu đại diện và hộ đang ở. Cột generated không được dùng `CURDATE()`, nên "đang hiệu
+  lực" phải dựa vào `to_date IS NULL` / `move_out_date IS NULL` / `status`. "Ít nhất một" thì
+  DB không chặn được, service chặn.
 - Mỗi người là **một** dòng `resident`; chủ hộ là quan hệ `HEAD` của nhân khẩu, không phải cột
   trên `household` ([ADR 0006](decisions/0006-head-of-household-as-resident-relation.md)).
 - Schema do Flyway quản lý (`ddl-auto=validate`).
@@ -60,6 +61,7 @@ erDiagram
         date from_date "MỚI - bắt đầu sở hữu"
         date to_date "MỚI - NULL = đang sở hữu; chỉ ghi khi đã kết thúc"
         bigint primary_owner_apartment_id UK "MỚI, generated - apartment_id nếu is_primary và to_date NULL; chặn 2 đại diện"
+        bigint version "MỚI - NOT NULL, DEFAULT 0; khóa lạc quan (@Version) chặn lost update"
     }
 
     household {
@@ -125,8 +127,7 @@ erDiagram
     fee_type {
         bigint id PK
         varchar name
-        varchar category "MANDATORY | VOLUNTARY"
-        varchar calc_method "PER_M2 | FIXED | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã dùng trong đợt đã phát hành"
+        varchar calc_method "PER_M2 | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã gán vào bất kỳ đợt thu nào; VOLUNTARY = phí tự nguyện"
         bigint unit_price
         boolean active
     }
@@ -137,7 +138,7 @@ erDiagram
         varchar type "MONTHLY | CAMPAIGN"
         date start_date
         date end_date
-        date due_date
+        date payment_due_date
         varchar status "DRAFT | OPEN | CLOSED"
     }
 
@@ -157,7 +158,6 @@ erDiagram
         bigint unit_price
         bigint amount_due
         bigint amount_paid
-        varchar status "UNPAID | PARTIAL | PAID"
     }
 
     payment {
@@ -255,3 +255,4 @@ Mỗi module ghi bảng của mình (cột, kiểu, ràng buộc, ý nghĩa) tro
 | `apartment`, `apartment_owner`, `household`, `resident`, `residence_change`, `temp_residence`, `temp_absence`, `vehicle` | [residence](modules/residence.md) |
 | `fee_type`, `collection_period`, `period_fee` | [fee](modules/fee.md) |
 | `fee_obligation`, `payment`, `utility_bill` | [billing](modules/billing.md) |
+ 

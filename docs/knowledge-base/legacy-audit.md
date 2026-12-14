@@ -22,18 +22,18 @@ vụ và mô hình dữ liệu cần viết lại.
 
 ## Bảo mật
 
-| Vấn đề | Vị trí |
-|---|---|
-| `@PreAuthorize` không có tác dụng vì thiếu `@EnableMethodSecurity` | `AdminBillController.java:71`, `ApartmentAPIController.java:184` |
-| Người dùng thường đánh dấu "đã trả" hoặc xóa hóa đơn được | `BillAPIController.java:162`, `:175` |
-| `GET /admin/home` trả `List<User>` kèm password hash, chỉ cần đăng nhập | `AdminController.java:30` |
-| Đổi mật khẩu lấy `userId` từ body (IDOR) | `UserController.java:55`, `AdminController.java:41` |
-| JWT secret hard-code và commit; `@Value` bị bỏ qua; hạn token hard-code | `JwtService.java:25`, `application.properties:36` |
-| Mật khẩu admin khởi tạo hard-code `1234567890` | `AdminUserInitializer.java:36` |
-| Mật khẩu DB commit | `application.properties:15` |
-| Token sai chỉ in log rồi cho qua; không có entry point → trả 403 thay vì 401 | `JwtAuthenticationFilter.java` |
-| Đăng ký tự kích hoạt ngay với role `USER`; giới hạn số lần gửi OTP đọc/ghi khác khóa | `User.java:30`, `OTPService.java` |
-| `/user/**`, `/api/contribution-types/**` để `permitAll` | `HomeSecurity.java` |
+| Vấn đề                                                                               | Vị trí                                                           |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `@PreAuthorize` không có tác dụng vì thiếu `@EnableMethodSecurity`                   | `AdminBillController.java:71`, `ApartmentAPIController.java:184` |
+| Người dùng thường đánh dấu "đã trả" hoặc xóa hóa đơn được                            | `BillAPIController.java:162`, `:175`                             |
+| `GET /admin/home` trả `List<User>` kèm password hash, chỉ cần đăng nhập              | `AdminController.java:30`                                        |
+| Đổi mật khẩu lấy `userId` từ body (IDOR)                                             | `UserController.java:55`, `AdminController.java:41`              |
+| JWT secret hard-code và commit; `@Value` bị bỏ qua; hạn token hard-code              | `JwtService.java:25`, `application.properties:36`                |
+| Mật khẩu admin khởi tạo hard-code `1234567890`                                       | `AdminUserInitializer.java:36`                                   |
+| Mật khẩu DB commit                                                                   | `application.properties:15`                                      |
+| Token sai chỉ in log rồi cho qua; không có entry point → trả 403 thay vì 401         | `JwtAuthenticationFilter.java`                                   |
+| Đăng ký tự kích hoạt ngay với role `USER`; giới hạn số lần gửi OTP đọc/ghi khác khóa | `User.java:30`, `OTPService.java`                                |
+| `/user/**`, `/api/contribution-types/**` để `permitAll`                              | `HomeSecurity.java`                                              |
 
 Điểm làm đúng: mật khẩu người dùng băm bằng BCrypt (`HomeSecurity.java:62`,
 `UserService.java:49,65,145,149`).
