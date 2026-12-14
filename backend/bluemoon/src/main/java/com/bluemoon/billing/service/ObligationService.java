@@ -11,7 +11,7 @@ import com.bluemoon.fee.api.FeeQueryService;
 import com.bluemoon.fee.api.FeeTypeInfo;
 import com.bluemoon.fee.api.PeriodInfo;
 import com.bluemoon.residence.api.ApartmentQueryService;
-import com.bluemoon.residence.api.BillingApartmentDTO;
+import com.bluemoon.residence.api.ApartmentSummaryDTO;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -62,8 +62,10 @@ public class ObligationService {
                 .orElseThrow(() -> obligationNotFound(id));
         PeriodInfo period = feeQueryService.getPeriod(obligation.getPeriodId());
         FeeTypeInfo feeType = feeQueryService.getFeeType(obligation.getFeeTypeId());
-        Map<Long, String> apartmentCodes = resolveApartmentCodes();
-        return toResponse(obligation, period, feeType, apartmentCodes.get(obligation.getApartmentId()));
+        ApartmentSummaryDTO apartment = apartmentQueryService
+                .getApartmentSummaries(List.of(obligation.getApartmentId()))
+                .get(obligation.getApartmentId());
+        return toResponse(obligation, period, feeType, apartment != null ? apartment.code() : null);
     }
 
     @Transactional(readOnly = true)
@@ -115,18 +117,24 @@ public class ObligationService {
         Set<Long> feeTypeIds = content.stream()
                 .map(FeeObligation::getFeeTypeId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Long> apartmentIds = content.stream()
+                .map(FeeObligation::getApartmentId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         Map<Long, PeriodInfo> periodsById = feeQueryService.getPeriods(periodIds);
         Map<Long, FeeTypeInfo> feeTypesById = feeQueryService.getFeeTypes(feeTypeIds);
-        Map<Long, String> apartmentCodes = resolveApartmentCodes();
+        Map<Long, ApartmentSummaryDTO> apartmentsById = apartmentQueryService.getApartmentSummaries(apartmentIds);
 
         List<ObligationResponse> items = content.stream()
-                .map(obligation -> toResponse(
-                        obligation,
-                        periodsById.get(obligation.getPeriodId()),
-                        feeTypesById.get(obligation.getFeeTypeId()),
-                        apartmentCodes.get(obligation.getApartmentId())
-                ))
+                .map(obligation -> {
+                    ApartmentSummaryDTO apartment = apartmentsById.get(obligation.getApartmentId());
+                    return toResponse(
+                            obligation,
+                            periodsById.get(obligation.getPeriodId()),
+                            feeTypesById.get(obligation.getFeeTypeId()),
+                            apartment != null ? apartment.code() : null
+                    );
+                })
                 .toList();
 
         return new PageResponse<>(
@@ -136,16 +144,6 @@ public class ObligationService {
                 page.getTotalElements(),
                 page.getTotalPages()
         );
-    }
-
-    private Map<Long, String> resolveApartmentCodes() {
-        // TODO: replace with a batch lookup by apartmentId list once residence/api/ exposes it
-        // (see docs/knowledge-base/modules/billing.md).
-        return apartmentQueryService.getApartmentsForBilling().stream()
-                .collect(Collectors.toMap(
-                        BillingApartmentDTO::apartmentId,
-                        BillingApartmentDTO::apartmentCode
-                ));
     }
 
     private static Specification<FeeObligation> buildSpec(

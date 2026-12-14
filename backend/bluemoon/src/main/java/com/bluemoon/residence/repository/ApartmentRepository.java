@@ -1,5 +1,6 @@
 package com.bluemoon.residence.repository;
 
+import com.bluemoon.residence.api.ApartmentSummaryDTO;
 import com.bluemoon.residence.api.BillingApartmentDTO;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.ApartmentStatus;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -26,6 +28,13 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
             order by a.code asc
             """)
     List<BillingApartmentDTO> findAllForBilling();
+
+    @Query("""
+            select new com.bluemoon.residence.api.ApartmentSummaryDTO(a.id, a.code)
+            from Apartment a
+            where a.id in :ids
+            """)
+    List<ApartmentSummaryDTO> findSummariesByIds(@Param("ids") Collection<Long> ids);
 
     @Query("""
             select a from Apartment a
