@@ -3,6 +3,7 @@ package com.bluemoon.billing;
 import com.bluemoon.billing.entity.FeeObligation;
 import com.bluemoon.billing.entity.ObligationStatus;
 import com.bluemoon.billing.entity.Payment;
+import com.bluemoon.billing.entity.PaymentMethod;
 import com.bluemoon.billing.entity.PaymentStatus;
 import com.bluemoon.billing.repository.FeeObligationRepository;
 import com.bluemoon.billing.repository.PaymentRepository;
@@ -33,8 +34,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -617,6 +620,183 @@ class PaymentControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PERIOD_CLOSED"))
                 .andExpect(jsonPath("$.message").value("Không thể hủy khoản nộp trong đợt thu đã chốt"));
+    }
+
+    @Test
+    void listPaymentsSupportsFiltersSortingPaginationAndValidation() throws Exception {
+        CollectionPeriod campaignPeriod = support.createPeriod(
+                "Chiến dịch vì người nghèo",
+                PeriodType.CAMPAIGN,
+                LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 20),
+                LocalDate.of(2026, 12, 25),
+                PeriodStatus.OPEN
+        );
+        support.attachFee(campaignPeriod, voluntaryFee, 0L);
+
+        Payment p1 = savePayment(
+                ob1.getId(), openPeriod.getId(), serviceFee.getId(), apt1.getId(), hh1.getId(),
+                300000L, PaymentMethod.CASH, "Ghi chú 1", "Người A",
+                LocalDateTime.of(2026, 12, 5, 10, 0, 0), accountant.getId(), PaymentStatus.VALID, null
+        );
+        Payment p2 = savePayment(
+                null, campaignPeriod.getId(), voluntaryFee.getId(), aptVacant.getId(), null,
+                500000L, PaymentMethod.TRANSFER, "Ủng hộ", "Người B",
+                LocalDateTime.of(2026, 12, 10, 14, 30, 0), admin.getId(), PaymentStatus.VALID, null
+        );
+        Payment p3 = savePayment(
+                obVacant.getId(), openPeriod.getId(), serviceFee.getId(), aptVacant.getId(), null,
+                150000L, PaymentMethod.CASH, "Đã hủy", null,
+                LocalDateTime.of(2026, 12, 15, 9, 15, 0), accountant.getId(), PaymentStatus.CANCELLED, "Nhập nhầm"
+        );
+
+        // Default list (all authenticated roles, default sort id asc)
+        mockMvc.perform(get("/api/payments")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(3)))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(p1.getId()))
+                .andExpect(jsonPath("$.content[0].paidFor.obligation.id").value(ob1.getId()))
+                .andExpect(jsonPath("$.content[0].paidFor.apartment.code").value("1501"))
+                .andExpect(jsonPath("$.content[0].collectedBy.fullName").value("User pay_accountant"))
+                .andExpect(jsonPath("$.content[1].id").value(p2.getId()))
+                .andExpect(jsonPath("$.content[1].paidFor.obligation").value(nullValue()))
+                .andExpect(jsonPath("$.content[1].paidFor.collectionPeriod.name").value("Chiến dịch vì người nghèo"))
+                .andExpect(jsonPath("$.content[2].id").value(p3.getId()))
+                .andExpect(jsonPath("$.content[2].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.content[2].cancelReason").value("Nhập nhầm"));
+
+        // Filter by periodType (case-insensitive)
+        mockMvc.perform(get("/api/payments")
+                        .param("periodType", "campaign")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(p2.getId()));
+
+        // Filter by periodType + conflicting periodId -> empty
+        mockMvc.perform(get("/api/payments")
+                        .param("periodType", "CAMPAIGN")
+                        .param("periodId", openPeriod.getId().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Filter by feeTypeCalcMethod (case-insensitive)
+        mockMvc.perform(get("/api/payments")
+                        .param("feeTypeCalcMethod", "per_m2")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(p1.getId()))
+                .andExpect(jsonPath("$.content[1].id").value(p3.getId()));
+
+        // Filter by feeTypeCalcMethod + conflicting feeTypeId -> empty
+        mockMvc.perform(get("/api/payments")
+                        .param("feeTypeCalcMethod", "VOLUNTARY")
+                        .param("feeTypeId", serviceFee.getId().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)));
+
+        // Filter by paidFrom & paidTo (inclusive boundaries)
+        mockMvc.perform(get("/api/payments")
+                        .param("paidFrom", "2026-12-05T10:00:00")
+                        .param("paidTo", "2026-12-10T14:30:00")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(p1.getId()))
+                .andExpect(jsonPath("$.content[1].id").value(p2.getId()));
+
+        // Filter by apartmentId + sort by amount desc + pagination
+        mockMvc.perform(get("/api/payments")
+                        .param("apartmentId", aptVacant.getId().toString())
+                        .param("sort", "amount,desc")
+                        .param("page", "0")
+                        .param("size", "1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(p2.getId()))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        // Sort by paidAt desc
+        mockMvc.perform(get("/api/payments")
+                        .param("sort", "paidAt,desc")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(p3.getId()))
+                .andExpect(jsonPath("$.content[1].id").value(p2.getId()))
+                .andExpect(jsonPath("$.content[2].id").value(p1.getId()));
+
+        // Invalid sort field -> 400
+        mockMvc.perform(get("/api/payments")
+                        .param("sort", "apartmentId,asc")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // Invalid enum & timestamp -> 400
+        mockMvc.perform(get("/api/payments")
+                        .param("periodType", "INVALID")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(get("/api/payments")
+                        .param("feeTypeCalcMethod", "INVALID")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(get("/api/payments")
+                        .param("paidFrom", "not-a-timestamp")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // Unauthenticated -> 401
+        mockMvc.perform(get("/api/payments"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private Payment savePayment(
+            Long obligationId,
+            Long periodId,
+            Long feeTypeId,
+            Long apartmentId,
+            Long householdId,
+            long amount,
+            PaymentMethod method,
+            String note,
+            String payerName,
+            LocalDateTime paidAt,
+            Long collectedBy,
+            PaymentStatus status,
+            String cancelReason
+    ) {
+        Payment payment = new Payment();
+        payment.setObligationId(obligationId);
+        payment.setPeriodId(periodId);
+        payment.setFeeTypeId(feeTypeId);
+        payment.setApartmentId(apartmentId);
+        payment.setHouseholdId(householdId);
+        payment.setAmount(amount);
+        payment.setMethod(method);
+        payment.setNote(note);
+        payment.setPayerName(payerName);
+        payment.setPaidAt(paidAt);
+        payment.setCollectedBy(collectedBy);
+        payment.setStatus(status);
+        payment.setCancelReason(cancelReason);
+        return paymentRepository.save(payment);
     }
 
     private FeeObligation saveObligation(

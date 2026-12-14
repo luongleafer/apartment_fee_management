@@ -1,13 +1,14 @@
 package com.bluemoon.fee.service;
 
 import com.bluemoon.common.exception.ConflictException;
-import com.bluemoon.common.exception.NotFoundException;
+import com.bluemoon.fee.api.CalcMethod;
 import com.bluemoon.fee.api.FeeQueryService;
 import com.bluemoon.fee.api.FeeTypeInfo;
 import com.bluemoon.fee.api.PeriodFeeInfo;
 import com.bluemoon.fee.api.PeriodInfo;
 import com.bluemoon.fee.api.PeriodLifecycleService;
 import com.bluemoon.fee.api.PeriodStatus;
+import com.bluemoon.fee.api.PeriodType;
 import com.bluemoon.fee.entity.CollectionPeriod;
 import com.bluemoon.fee.entity.FeeType;
 import com.bluemoon.fee.entity.PeriodFee;
@@ -70,6 +71,15 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
 
     @Override
     @Transactional(readOnly = true)
+    public Set<Long> findFeeTypeIdsByCalcMethod(CalcMethod calcMethod) {
+        if (calcMethod == null) {
+            return Set.of();
+        }
+        return new LinkedHashSet<>(feeTypeRepository.findIdsByCalcMethod(calcMethod));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public PeriodInfo getPeriod(Long periodId) {
         CollectionPeriod period = collectionPeriodRepository.findById(periodId)
                 .orElseThrow(() -> CollectionPeriodService.periodNotFound(periodId));
@@ -86,6 +96,15 @@ public class FeeModuleApiService implements FeeQueryService, PeriodLifecycleServ
         return collectionPeriodRepository.findAllById(uniqueIds).stream()
                 .map(FeeModuleApiService::toPeriodInfo)
                 .collect(Collectors.toMap(PeriodInfo::id, Function.identity()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> findPeriodIdsByType(PeriodType type) {
+        if (type == null) {
+            return Set.of();
+        }
+        return new LinkedHashSet<>(collectionPeriodRepository.findIdsByType(type));
     }
 
     @Override
