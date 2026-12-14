@@ -137,8 +137,8 @@ Mỗi người là **đúng một dòng** và thuộc **đúng một hộ** tron
 | `household_id` | BIGINT | FK → `household.id`, NOT NULL | | Hộ hiện tại. Bị ghi đè khi chuyển hộ; lịch sử nằm ở `residence_change` |
 | `full_name` | VARCHAR(100) | NOT NULL | | |
 | `date_of_birth` | DATE | NOT NULL | | |
-| `gender` | VARCHAR(10) | NOT NULL | | |
-| `id_number` | VARCHAR(12) | UNIQUE, NULL | | CCCD. Nullable vì trẻ em có thể chưa có (chờ chốt) |
+| `gender` | VARCHAR(10) | NOT NULL | | `MALE` \| `FEMALE` |
+| `id_number` | VARCHAR(12) | UNIQUE, NULL | | CCCD/mã định danh, đúng 12 chữ số. Tùy chọn vì trẻ em có thể chưa có. `UNIQUE` trên mọi `status` |
 | `relation_to_head` | VARCHAR(20) | NOT NULL | Đổi | `HEAD` \| `SPOUSE` \| `CHILD` \| `PARENT` \| `SIBLING` \| `GRANDPARENT` \| `GRANDCHILD` \| `CHILD_IN_LAW` \| `OTHER`. Chủ hộ là `HEAD` |
 | `residence_type` | VARCHAR(20) | NOT NULL | Mới | `PERMANENT` (thường trú) \| `TEMPORARY` (tạm trú) ở hộ hiện tại |
 | `status` | VARCHAR(20) | NOT NULL | Đổi | `ACTIVE` \| `MOVED_OUT` \| `DECEASED`. Vòng đời trong BlueMoon. Đang tạm vắng vẫn là `ACTIVE` |
@@ -174,6 +174,9 @@ cơ quan chức năng. Tạm trú, tạm vắng **không** ghi ở đây, vì đ
 | `note` | VARCHAR(255) | NULL | | Vd chuyển đến từ đâu, chuyển đi đâu |
 | `recorded_by` | BIGINT | FK → `user_account.id`, NOT NULL | | Lấy từ tài khoản đang đăng nhập |
 | `created_at` | DATETIME | NOT NULL | Mới | Lúc nhập vào hệ thống |
+| `original_change_date` | DATE | NULL | Mới (2026-12-14) | `change_date` lúc ghi lần đầu, chỉ có khi dòng đã bị sửa ngày. `NULL` = chưa sửa |
+| `corrected_at` | DATETIME | NULL | Mới (2026-12-14) | Lần sửa ngày gần nhất |
+| `corrected_by` | BIGINT | FK → `user_account.id`, NULL | Mới (2026-12-14) | Người sửa ngày gần nhất |
 
 `type` mới:
 
@@ -197,7 +200,7 @@ Ghi một biến đổi cập nhật luôn `resident` (và `household` nếu c�
 
 | `type` | Cập nhật |
 |---|---|
-| `BIRTH`, `MOVE_IN` | Tạo `resident` với `status = ACTIVE`, `household_id`, `relation_to_head`, `residence_type`. Tạm trú thì thêm dòng `temp_residence` |
+| `BIRTH`, `MOVE_IN` | Ghi qua `POST /households` (chủ hộ) hoặc `POST /households/{id}/residents`, không qua `/residents/{id}/changes`. Tạo `resident` với `status = ACTIVE`, `household_id`, `relation_to_head`, `residence_type`; người đã `MOVED_OUT` quay lại (`MOVE_IN` kèm `residentId`) thì kích hoạt lại dòng cũ. Tạm trú thì thêm dòng `temp_residence` |
 | `MOVE_OUT` | `status = MOVED_OUT` |
 | `DEATH` | `status = DECEASED` |
 | `TRANSFER` | `household_id` = hộ đích, `relation_to_head` mới |
@@ -257,17 +260,23 @@ kiểm tra khi thêm, vi phạm trả `409 CONFLICT`.
    Không cho sửa tay.
 3. Mỗi hộ đang ở có **đúng một** chủ hộ (`relation_to_head = HEAD`, `status = ACTIVE`), và chủ
    hộ là nhân khẩu của chính hộ đó. DB chặn "tối đa một", service chặn "ít nhất một".
-4. Mỗi người là một dòng `resident` và thuộc đúng một hộ trong BlueMoon. Thêm nhân khẩu có CCCD
-   đã thuộc một hộ khác thì từ chối (`409 CONFLICT`); phải dùng `TRANSFER`.
-5. Tạo hộ (`POST /households`) phải kèm chủ hộ, tạo cả hai trong một transaction. Không có hộ
-   rỗng.
-6. Chủ hộ rời hộ (`TRANSFER`, `MOVE_OUT`, `DEATH`) khi hộ còn nhân khẩu `ACTIVE` khác thì
-   request phải kèm `newHeadId` (một nhân khẩu `ACTIVE` của hộ). Sự kiện chính, `HEAD_CHANGE`
-   và quan hệ của những người còn lại ghi trong **một transaction**.
+4. Mỗi người là một dòng `resident` và thuộc đúng một hộ trong BlueMoon. Thêm người mới có CCCD
+   trùng với nhân khẩu đã có (mọi `status`) thì từ chối (`409 CONFLICT`). Người đã có thì dùng
+   `residentId`: đang ở hộ khác → `TRANSFER` (hoặc làm chủ hộ mới qua `POST /households`), đã
+   chuyển đi → kích hoạt lại bằng `MOVE_IN`.
+5. Tạo hộ (`POST /households`) phải kèm chủ hộ (người mới hoặc người đã có), tạo trong một
+   transaction. Không có hộ rỗng.
+6. Chủ hộ rời hộ (`TRANSFER`, `MOVE_OUT`, `DEATH`, hoặc làm chủ hộ mới ở căn khác) khi hộ còn
+   nhân khẩu `ACTIVE` khác thì request phải kèm `newHead` (chủ hộ mới và quan hệ **đủ** của mọi
+   người còn lại, [ADR 0006](../decisions/0006-head-of-household-as-resident-relation.md)). Sự
+   kiện chính, `HEAD_CHANGE` và quan hệ của những người còn lại ghi trong **một transaction**.
 7. Hộ kết thúc **khi và chỉ khi** không còn nhân khẩu `ACTIVE`: người cuối cùng rời hộ thì đặt
    `move_out_date`. Cả hộ chuyển đi (`POST /households/{id}/move-out`) ghi `MOVE_OUT` cho từng
    người còn ở rồi đặt `move_out_date`.
-8. Biến đổi nhân khẩu, tạm trú, tạm vắng chỉ **thêm bản ghi lịch sử**, không ghi đè.
+8. Biến đổi nhân khẩu, tạm trú, tạm vắng chỉ **thêm bản ghi lịch sử**, không ghi đè. Ngoại lệ
+   duy nhất: sửa `moveInDate` của hộ hoặc `dateOfBirth` của người (nhập nhầm) cập nhật luôn
+   `change_date` của dòng lập hộ / dòng `BIRTH`, giữ `original_change_date` và ghi
+   `corrected_at`, `corrected_by`.
 9. Mỗi căn có ít nhất một chủ sở hữu đang hiệu lực và **đúng một** đại diện (`is_primary`).
    Sang tên: đóng `to_date` của chủ cũ, thêm dòng chủ mới.
 10. Phí theo m² do **chủ sở hữu** đóng, kể cả khi căn trống
@@ -311,17 +320,17 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | GET | `/apartments/{id}/owners` | 🟢 implemented | — (mới, ADR 0008; `?current=true` chỉ lấy chủ đang sở hữu) |
 | POST | `/apartments/{id}/owners` | 🟢 implemented | — (mới: thêm chủ sở hữu hoặc đồng sở hữu) |
 | PUT | `/apartment-owners/{id}` | 🟢 implemented | — (mới: sửa thông tin, đổi đại diện, đóng `to_date` khi sang tên) |
-| GET | `/households` | 🟡 planned | `GET /api/admin/apartment-list/residents/{apartmentId}` |
-| GET | `/households/{id}` | 🟡 planned | — |
-| POST | `/households` | 🟡 planned | — |
-| PUT | `/households/{id}` | 🟡 planned | — |
-| POST | `/households/{id}/move-out` | 🟡 planned | — |
-| GET | `/residents` | 🟡 planned | `GET /api/residents/filter`, `GET /api/residents/admin/filter` |
-| GET | `/residents/{id}` | 🟡 planned | — |
-| POST | `/households/{id}/residents` | 🟡 planned | — |
-| PUT | `/residents/{id}` | 🟡 planned | — |
-| GET | `/residents/{id}/changes` | 🟡 planned | — |
-| POST | `/residents/{id}/changes` | 🟡 planned | — (body theo `type`; `TRANSFER` kèm hộ đích, `HEAD_CHANGE` và chủ hộ rời hộ kèm `newHeadId`) |
+| GET | `/households` | 🟢 implemented | `GET /api/admin/apartment-list/residents/{apartmentId}` |
+| GET | `/households/{id}` | 🟢 implemented | — |
+| POST | `/households` | 🟢 implemented | — |
+| PUT | `/households/{id}` | 🟢 implemented | — |
+| POST | `/households/{id}/move-out` | 🟢 implemented | — |
+| GET | `/residents` | 🟢 implemented | `GET /api/residents/filter`, `GET /api/residents/admin/filter` |
+| GET | `/residents/{id}` | 🟢 implemented | — |
+| POST | `/households/{id}/residents` | 🟢 implemented | — |
+| PUT | `/residents/{id}` | 🟢 implemented | — |
+| GET | `/residents/{id}/changes` | 🟢 implemented | — |
+| POST | `/residents/{id}/changes` | 🟢 implemented | — (body theo `type`; `TRANSFER` kèm hộ đích, chủ hộ rời hộ kèm `newHead`, `HEAD_CHANGE` kèm `relations`) |
 | GET | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
 | POST | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
 | GET | `/residents/export` | 🟡 planned | `GET /api/export/users` (chưa từng có ở backend) |
@@ -329,7 +338,9 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | POST | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
 | PUT | `/vehicles/{id}` (v2) | 🟡 planned | — |
 
-> TODO (Sơn): bổ sung contract cho các endpoint hộ, nhân khẩu, tạm trú/tạm vắng ở PR 2.
+Contract hộ, nhân khẩu, biến đổi nhân khẩu (PR 2): [mục bên dưới](#contract-hộ-nhân-khẩu-biến-đổi-nhân-khẩu).
+
+> TODO (Sơn): bổ sung contract tạm trú/tạm vắng, chuyển tạm trú ↔ thường trú và export ở PR 3.
 
 ### Contract: căn hộ và chủ sở hữu
 
@@ -343,7 +354,7 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | `areaM2` | `> 0`, tối đa 6 chữ số phần nguyên, 2 chữ số thập phân |
 | `idNumber` (chủ sở hữu) | Tùy chọn, đúng 12 chữ số. **Được trùng** giữa các dòng (một người sở hữu nhiều căn) |
 | `phone` | Tùy chọn, `^0\d{9}$` |
-| `residentId` của chủ sở hữu | PR 1 không nhận trong request; response luôn có trường này (`null`). PR 2 mở |
+| `residentId` của chủ sở hữu | Hiện chưa nhận trong request; response luôn trả `null` (hoãn liên kết sang PR sau, chưa mở ở PR 2) |
 | `status` của căn | Tạo mới luôn `VACANT`; không có trong request nào (suy ra từ hộ, PR 2 cập nhật) |
 | Tạo căn | Bắt buộc kèm danh sách chủ sở hữu ban đầu (ADR 0008: căn luôn có chủ), **đúng một** `isPrimary = true`. Cùng một transaction |
 | Sửa căn (`PUT`) | Gửi đủ `code`, `floor`, `areaM2`, `type`. Không sửa chủ sở hữu ở đây |
@@ -432,10 +443,240 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | `isPrimary` | `@NotNull` | `Không được để trống` |
 | `fromDate` (cả `OwnerRequest` lẫn `UpdateOwnerRequest`) | `@NotNull` | `Không được để trống` |
 
+### Contract: hộ, nhân khẩu, biến đổi nhân khẩu
+
+Chốt 2026-12-14 (PR 2). Lý do và phương án đã cân nhắc:
+[design](../../superpowers/specs/2026-12-14-be-residence-pr2-contract-design.md).
+
+#### Quyết định
+
+| Điểm | Quyết định |
+|---|---|
+| Chuẩn hóa chuỗi | Như phần căn hộ: mọi `String` trim, rỗng → `null` |
+| Trường không thuộc trường hợp | `400 VALIDATION_ERROR`, không bỏ qua (vd `toHouseholdId` với `DEATH`, `newHead` với `HEAD_CHANGE`, `changeDate` với `BIRTH`, `temporaryResidence` với `PERMANENT`, trường thông tin người khi đã gửi `residentId`) |
+| `BIRTH`/`MOVE_IN` | Ghi bởi endpoint tạo người (`POST /households`, `POST /households/{id}/residents`). `/residents/{id}/changes` chỉ nhận `DEATH`, `MOVE_OUT`, `TRANSFER`, `HEAD_CHANGE` |
+| Server tự suy ra | `fromHouseholdId` (hộ hiện tại), `previousHeadId` (chủ hộ hiện tại), `recorded_by` (`SecurityUtils.currentUserId()`), `change_date` của `BIRTH` (= `dateOfBirth`) và của dòng lập hộ (= `moveInDate`) |
+| Người đã có | Gửi `residentId` thay cho thông tin người. `ACTIVE` ở hộ khác → `TRANSFER`; `MOVED_OUT` → kích hoạt lại + `MOVE_IN`; `DECEASED` → `422` |
+| Tạm trú lúc tạo | `residenceType = TEMPORARY` bắt buộc kèm `temporaryResidence {fromDate?, toDate, reason?}`; ghi `temp_residence` cùng transaction. `fromDate` `null` → `change_date` của sự kiện vào hộ. Không gửi `residentId` trong đó |
+| `relations` khi đổi chủ hộ | **Bắt buộc đủ**: đúng tập nhân khẩu `ACTIVE` còn lại của hộ sau sự kiện, trừ chủ hộ mới (với `HEAD_CHANGE`: gồm cả chủ hộ cũ). Không trùng, không `HEAD` |
+| Thứ tự ngày | Ngày sự kiện không ở tương lai (không có chuyển đi hẹn trước). `moveInDate` của một hộ ≥ `move_out_date` lớn nhất của các hộ đã kết thúc trong cùng căn (hai hộ của cùng một căn không chồng thời gian; được phép bằng nhau khi hộ trước đi và hộ sau đến cùng ngày). `changeDate` ≥ `change_date` mới nhất của người đó (và của chủ hộ mới khi có `newHead`; `HEAD_CHANGE`: của cả chủ hộ cũ); `BIRTH`: `dateOfBirth` ≥ `moveInDate` của hộ; `MOVE_IN`: ≥ `dateOfBirth` và ≥ `moveInDate` của hộ; `TRANSFER`: ≥ `moveInDate` hộ đích; hộ kết thúc (move-out cả hộ hoặc người cuối rời hộ): ngày kết thúc ≥ `moveInDate` và ≥ `change_date` mới nhất của mọi dòng xảy ra ở hộ hoặc rời khỏi hộ (`household_id` hoặc `from_household_id` là hộ); `temporaryResidence`: `change_date ≤ fromDate ≤ toDate` |
+| Sửa ngày nhập nhầm | Chỉ `moveInDate` (`PUT /households/{id}`) và `dateOfBirth` (`PUT /residents/{id}`). Cập nhật luôn `change_date` của dòng lập hộ (dòng `id` nhỏ nhất của hộ) / dòng `BIRTH`; lần sửa đầu gán `original_change_date`; luôn gán `corrected_at`, `corrected_by`; ngày không đổi thì không ghi (`200`, kể cả hộ lập bằng `TRANSFER`). Dòng lập hộ là `TRANSFER` → không sửa được `moveInDate` (`422` khi đổi ngày). `temp_residence.from_date` không đi theo |
+| `apartment.status` | Hộ vào căn → `OCCUPIED`; hộ kết thúc → `VACANT`; cùng transaction |
+| Ghi trên hộ/người | Chỉ hộ đang ở và nhân khẩu `ACTIVE` (trừ kích hoạt lại người `MOVED_OUT`) |
+| Thứ tự ghi khi đổi chủ hộ | `UNIQUE` chủ hộ kiểm theo từng câu lệnh: hạ/đổi chủ cũ → `flush` → (nếu chủ hộ rời hộ có `newHead`: ghi dòng sự kiện chính `DEATH`/`MOVE_OUT`/`TRANSFER` ngay sau `flush`, trước khi nâng chủ hộ mới) → nâng chủ mới → `flush` → cập nhật `relations` → ghi dòng `HEAD_CHANGE` cuối cùng. Dòng `HEAD_CHANGE` phát sinh khi chủ hộ rời hộ có `newHead` mang `note = null`; `HEAD_CHANGE` gửi trực tiếp giữ `note` của request |
+| Role | Ghi: ADMIN, STAFF; đọc: mọi role |
+
+#### DTO
+
+`HouseholdResponse` (phần tử của `GET /households`); `HouseholdDetailResponse` thêm
+`"members": [ResidentResponse]` (nhân khẩu `ACTIVE`, chủ hộ trước, rồi `dateOfBirth` tăng dần,
+rồi `id`). Hộ đã kết thúc: `head = null`, `members = []`, `activeMemberCount = 0`.
+
+```json
+{
+  "id": 10,
+  "apartmentId": 1,
+  "apartmentCode": "1203",
+  "moveInDate": "2026-12-10",
+  "moveOutDate": null,
+  "head": { "id": 42, "fullName": "Trần Văn A" },
+  "activeMemberCount": 3
+}
+```
+
+`ResidentResponse`:
+
+```json
+{
+  "id": 42,
+  "householdId": 10,
+  "apartmentCode": "1203",
+  "fullName": "Trần Văn A",
+  "dateOfBirth": "1985-03-02",
+  "gender": "MALE",
+  "idNumber": "001085000001",
+  "relationToHead": "HEAD",
+  "residenceType": "TEMPORARY",
+  "status": "ACTIVE"
+}
+```
+
+`ResidenceChangeResponse` (`recordedBy`, `correctedBy` là `{id, fullName}`, tên lấy qua
+`AccountQueryService.getAccountSummaries(ids)` một lần cho cả mảng; `correctedBy = null` khi chưa
+sửa):
+
+```json
+{
+  "id": 7,
+  "type": "TRANSFER",
+  "residentId": 42,
+  "householdId": 11,
+  "fromHouseholdId": 10,
+  "previousHeadId": null,
+  "relationToHead": "CHILD_IN_LAW",
+  "changeDate": "2026-12-12",
+  "note": null,
+  "recordedBy": { "id": 2, "fullName": "Nguyễn Thị Thu" },
+  "createdAt": "2026-12-14T09:30:00",
+  "originalChangeDate": null,
+  "correctedAt": null,
+  "correctedBy": null
+}
+```
+
+`NewHead`: `{ "residentId": 43, "relations": [ { "residentId": 44, "relationToHead": "CHILD" } ] }`.
+
+`TemporaryResidenceInput`: `{ "fromDate": null, "toDate": "2027-06-30", "reason": "Thuê nhà" }`.
+
+#### Endpoint
+
+| Endpoint | Body | Thành công |
+|---|---|---|
+| `GET /households` | — | `200` `PageResponse<HouseholdResponse>` |
+| `GET /households/{id}` | — | `200` `HouseholdDetailResponse` |
+| `POST /households` | `{apartmentId, moveInDate, note, head}` | `201` `HouseholdDetailResponse` |
+| `PUT /households/{id}` | `{moveInDate}` | `200` `HouseholdDetailResponse` |
+| `POST /households/{id}/move-out` | `{moveOutDate, note}` | `200` `HouseholdDetailResponse` |
+| `GET /residents` | — | `200` `PageResponse<ResidentResponse>` |
+| `GET /residents/{id}` | — | `200` `ResidentResponse` |
+| `POST /households/{id}/residents` | xem dưới | `201` `ResidentResponse` |
+| `PUT /residents/{id}` | `{fullName, dateOfBirth, gender, idNumber, relationToHead}` | `200` `ResidentResponse` |
+| `GET /residents/{id}/changes` | — | `200` `[ResidenceChangeResponse]` |
+| `POST /residents/{id}/changes` | xem dưới | `201` `[ResidenceChangeResponse]` (1 hoặc 2 dòng vừa ghi) |
+
+**`GET /households`**: query `keyword` (chuỗi con của mã căn hoặc họ tên chủ hộ, không phân biệt hoa
+thường; `%`, `_`, `\` hiểu nghĩa đen; trên MySQL `keyword` **không phân biệt dấu**, vd `"nguyen"` khớp
+Nguyễn/Nguyên/Nguyện, do collation `utf8mb4_unicode_ci` — đây là hành vi chấp nhận), `apartmentId`,
+`active` (`true` đang ở, `false` đã kết thúc, bỏ trống = tất cả), `page`, `size`, `sort` (`apartmentCode`,
+`moveInDate`; mặc định `apartmentCode,asc`; luôn nối `id,asc`; trường khác → `400`).
+
+**`GET /residents`**: query `keyword` (chuỗi con của họ tên hoặc CCCD, cùng cách escape; trên MySQL
+`keyword` **không phân biệt dấu**, vd `"nguyen"` khớp Nguyễn/Nguyên/Nguyện, do collation — đây là hành vi
+chấp nhận), `householdId`, `apartmentId`, `status`, `residenceType`, `page`, `size`, `sort` (`fullName`,
+`dateOfBirth`; mặc định `fullName,asc`; luôn nối `id,asc`).
+
+**`GET /residents/{id}/changes`**: mảng các dòng có `resident_id = {id}`, `changeDate` giảm dần rồi `id`
+giảm dần.
+
+**`POST /households`**: căn đang có hộ ở → `409`. `head` là **người mới**
+`{fullName, dateOfBirth, gender, idNumber, residenceType, temporaryResidence}` (ghi `MOVE_IN`
+quan hệ `HEAD`, `change_date = moveInDate`) **hoặc người đã có**
+`{residentId, residenceType, temporaryResidence, newHead}`:
+
+- `ACTIVE` ở hộ khác: ghi `TRANSFER` sang hộ mới (`HEAD`, `change_date = moveInDate`),
+  `residenceType` giữ nguyên (gửi `residenceType`/`temporaryResidence` → `400`). Là chủ hộ cũ và
+  hộ cũ còn người → `newHead` cho hộ cũ bắt buộc; là người cuối → hộ cũ kết thúc
+  (`move_out_date = moveInDate`), căn cũ → `VACANT`.
+- `MOVED_OUT`: kích hoạt lại (`ACTIVE`, hộ mới, `HEAD`, `residenceType` bắt buộc), ghi `MOVE_IN`.
+- `moveInDate` ≥ `change_date` mới nhất của người đó.
+
+Với mọi nhánh (chủ hộ mới hoặc người đã có), `moveInDate` ≥ `move_out_date` lớn nhất của các hộ đã kết
+thúc trong cùng căn (nếu có). Căn → `OCCUPIED`.
+
+**`POST /households/{id}/residents`**: hộ đang ở.
+
+- Người mới: `{fullName, dateOfBirth, gender, idNumber, relationToHead, residenceType, changeType,
+  changeDate, note, temporaryResidence}`. `changeType`: `BIRTH` (không gửi `changeDate`, server
+  lấy `dateOfBirth`) hoặc `MOVE_IN` (`changeDate` bắt buộc).
+- Người `MOVED_OUT` quay lại: `{residentId, relationToHead, residenceType, changeType: "MOVE_IN",
+  changeDate, note, temporaryResidence}`. Kích hoạt lại dòng cũ. `residentId` của người `ACTIVE`
+  → `422` (dùng `TRANSFER`); `BIRTH` kèm `residentId` → `400`.
+- `relationToHead` là `HEAD` → `422 INVALID_RELATIONS`.
+
+**`PUT /households/{id}`**: chỉ sửa `moveInDate` nhập nhầm của hộ đang ở (không sửa căn,
+`moveOutDate`). `moveInDate` không đổi → `200`, không ghi gì (kể cả hộ lập bằng `TRANSFER`);
+`422 BUSINESS_RULE_VIOLATION` chỉ khi đổi ngày. Khi đổi ngày, `moveInDate` mới không trước
+`move_out_date` lớn nhất của các hộ đã kết thúc trong cùng căn (nếu có), không sau `change_date`
+**sớm nhất** của các dòng khác trong hộ, không trước `dateOfBirth` của chủ hộ đầu tiên và `change_date`
+liền trước của người đó (người được kích hoạt lại), không sau `from_date` của mọi `temp_residence` của
+chủ hộ đầu tiên có `from_date` ≥ `moveInDate` cũ.
+
+**`POST /households/{id}/move-out`**: ghi `MOVE_OUT` cho từng nhân khẩu `ACTIVE` (`status =
+MOVED_OUT`), đặt `move_out_date`, căn → `VACANT`.
+
+**`PUT /residents/{id}`**: nhân khẩu `ACTIVE`. Không đổi sang/từ `HEAD` (dùng `HEAD_CHANGE`). Không sửa
+`residenceType`, hộ, `status`. Đổi `dateOfBirth` của người có dòng `BIRTH` thì sửa luôn dòng đó
+(mục "Sửa ngày nhập nhầm"); `dateOfBirth` ≤ `change_date` **sớm nhất** của các dòng khác của người
+đó, và (có dòng `BIRTH`) ≥ `moveInDate` của hộ nơi sinh.
+
+**`POST /residents/{id}/changes`** (`{id}` là người của sự kiện; `HEAD_CHANGE`: chủ hộ **mới**):
+
+| `type` | Body | Ghi chú |
+|---|---|---|
+| `DEATH`, `MOVE_OUT` | `{type, changeDate, note, newHead?}` | `status` → `DECEASED` / `MOVED_OUT` |
+| `TRANSFER` | `{type, changeDate, note, toHouseholdId, relationToHead, newHead?}` | Hộ đích đang ở, khác hộ hiện tại; `relationToHead` khác `HEAD`; `residenceType` giữ nguyên |
+| `HEAD_CHANGE` | `{type, changeDate, note, relations}` | Người `{id}` là nhân khẩu `ACTIVE` của hộ, không phải chủ hộ hiện tại |
+
+- `newHead` bắt buộc khi người rời hộ là chủ hộ và hộ còn người khác; gửi khi không phải chủ hộ
+  hoặc là người cuối → `400`.
+- Chủ hộ là người cuối rời hộ: hộ kết thúc (`move_out_date = changeDate`), căn → `VACANT`.
+
+Ví dụ: hộ có A (chủ hộ), W (vợ), C (con); A mất.
+
+```json
+POST /residents/{A}/changes
+{ "type": "DEATH", "changeDate": "2026-12-10", "note": null,
+  "newHead": { "residentId": W, "relations": [ { "residentId": C, "relationToHead": "CHILD" } ] } }
+```
+
+Kết quả: A `DECEASED`, W `HEAD`, C `CHILD`; log `DEATH` (A, giữ `note` của request) và `HEAD_CHANGE`
+(W, `previous_head_id` = A, `note = null`).
+
+#### Mã lỗi
+
+| HTTP | `code` | `message` | Khi nào |
+|---|---|---|---|
+| 404 | `NOT_FOUND` | `Không tìm thấy hộ` / `Không tìm thấy nhân khẩu` / `Không tìm thấy căn hộ` | id trên path, `apartmentId`, `toHouseholdId`, `residentId` không tồn tại |
+| 409 | `CONFLICT` | `Căn hộ đang có hộ ở` | `POST /households` vào căn đang có hộ ở |
+| 409 | `CONFLICT` | `CCCD đã tồn tại` | CCCD trùng nhân khẩu khác |
+| 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | vi phạm `UNIQUE` (một hộ đang ở mỗi căn, một chủ hộ mỗi hộ) do request đồng thời, hoặc nhân khẩu bị request khác thay đổi (rời hộ, chuyển hộ) giữa chừng |
+| 422 | `HOUSEHOLD_ENDED` | `Hộ đã chuyển đi, không thể thay đổi` | ghi trên hộ đã kết thúc (kể cả `TRANSFER` vào hộ đó) |
+| 422 | `RESIDENT_INACTIVE` | `Nhân khẩu không còn ở BlueMoon, không thể thay đổi` | ghi trên nhân khẩu không `ACTIVE` (trừ kích hoạt lại người `MOVED_OUT`) |
+| 422 | `NEW_HEAD_REQUIRED` | `Hộ còn nhân khẩu, hãy chọn chủ hộ mới` | chủ hộ rời hộ còn người mà không có `newHead` |
+| 422 | `INVALID_RELATIONS` | `Danh sách quan hệ phải gồm đúng các nhân khẩu còn lại của hộ` | `relations` thiếu/thừa/trùng/có `HEAD`, id không phải nhân khẩu `ACTIVE` của hộ |
+| 422 | `INVALID_RELATIONS` | `Đổi chủ hộ phải dùng thao tác đổi chủ hộ` | thêm người, `TRANSFER`, hoặc `PUT /residents/{id}` với `relationToHead` sang/từ `HEAD` |
+| 422 | `INVALID_DATE_RANGE` | `Ngày không hợp lệ so với các biến đổi trước đó` | vi phạm "Thứ tự ngày" (kể cả `moveInDate` trước `move_out_date` lớn nhất của các hộ đã kết thúc cùng căn) |
+| 422 | `INVALID_DATE_RANGE` | `Thời hạn tạm trú không hợp lệ` | `temporaryResidence` sai thứ tự ngày |
+| 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu đang ở hộ này` | `TRANSFER` vào chính hộ hiện tại |
+| 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu đã là chủ hộ` | `HEAD_CHANGE` vào chủ hộ hiện tại |
+| 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu đã mất` | `residentId` của người `DECEASED` (cả hai endpoint tạo) |
+| 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu đang ở BlueMoon, hãy dùng chuyển hộ` | `residentId` của người `ACTIVE` ở `POST /households/{id}/residents` |
+| 422 | `BUSINESS_RULE_VIOLATION` | `Hộ lập bằng chuyển hộ, không sửa được ngày chuyển đến` | `PUT /households/{id}` đổi `moveInDate` của hộ lập bằng `TRANSFER` |
+
+#### Thông điệp validation
+
+| Trường | Annotation | `message` |
+|---|---|---|
+| `fullName` | `@NotBlank` / `@Size(max = 100)` | `Không được để trống` / `Họ tên tối đa 100 ký tự` |
+| `dateOfBirth` | `@NotNull` / `@PastOrPresent` | `Không được để trống` / `Ngày sinh không được ở tương lai` |
+| `gender` | `@NotNull` | `Vui lòng chọn giới tính` |
+| `idNumber` | `@Pattern(regexp = "^\\d{12}$")` | `CCCD phải gồm đúng 12 chữ số` |
+| `relationToHead` | `@NotNull` | `Vui lòng chọn quan hệ với chủ hộ` |
+| `residenceType` | `@NotNull` | `Vui lòng chọn loại cư trú` |
+| `type`, `changeType` | `@NotNull` | `Vui lòng chọn loại biến đổi` |
+| `apartmentId`, `toHouseholdId`, `residentId` (trong `newHead`/`relations`) | `@NotNull` | `Không được để trống` |
+| `moveInDate`, `moveOutDate` | `@NotNull` / `@PastOrPresent` | `Không được để trống` / `Ngày không được ở tương lai` |
+| `changeDate` | `@PastOrPresent`; bắt buộc theo trường hợp (kiểm ở service) | `Ngày không được ở tương lai` / `Không được để trống` |
+| `note`, `temporaryResidence.reason` | `@Size(max = 255)` | `Tối đa 255 ký tự` |
+| `temporaryResidence.toDate` | `@NotNull` | `Không được để trống` |
+| `relations` | `@NotNull` | `Không được để trống` |
+| Trường không thuộc trường hợp | kiểm ở service | `Trường này không dùng cho trường hợp này` |
+| `type` là `BIRTH`/`MOVE_IN` ở `/residents/{id}/changes`; `changeType` không phải `BIRTH`/`MOVE_IN` | kiểm ở service | `Loại biến đổi không hợp lệ` |
+
+Trường bắt buộc theo trường hợp mà thiếu (kiểm ở service) dùng đúng thông điệp của trường đó trong bảng
+trên (vd `gender` → `Vui lòng chọn giới tính`).
+
+#### Đồng thời
+
+- Mọi hàm ghi của `HouseholdService`, `ResidentService`, `ResidenceChangeService` chạy với mức cô lập
+  `READ_COMMITTED` (tránh snapshot cũ của `REPEATABLE READ` mặc định trên MySQL khi chờ khóa).
+- Thứ tự khóa luôn là dòng hộ (`SELECT … FOR UPDATE`) trước, dòng nhân khẩu sau; khi thao tác đụng hai hộ
+  thì khóa theo `id` hộ tăng dần để tránh deadlock.
+- Xung đột đồng thời (vi phạm `UNIQUE` lúc ghi/`flush` hoặc nhân khẩu bị request khác chuyển/rời hộ giữa
+  chừng) trả `409 CONFLICT` với thông điệp chuẩn `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại`.
+
 ## Việc cần chốt
 
-- Các trường bắt buộc khi khai báo nhân khẩu (CCCD với trẻ em chưa có?). Riêng chủ sở hữu căn
-  hộ: CCCD tùy chọn, nếu có phải gồm đúng 12 chữ số.
 - Mẫu xuất thông tin cho cơ quan chức năng gồm những cột nào.
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.

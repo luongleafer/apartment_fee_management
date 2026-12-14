@@ -57,7 +57,8 @@ backend/bluemoon/src/main/java/com/bluemoon/
 ├── common/                       # dùng chung, không chứa nghiệp vụ, không phụ thuộc module nào
 │   ├── exception/                # ApiError, FieldErrorItem, ApiException, NotFoundException (404),
 │   │                             # ConflictException (409), BusinessRuleException (422),
-│   │                             # GlobalExceptionHandler, ApiErrorWriter, ApiErrorController
+│   │                             # RequestValidationException (400), GlobalExceptionHandler,
+│   │                             # ApiErrorWriter, ApiErrorController
 │   ├── security/                 # CurrentUser (principal), SecurityUtils.currentUserId()
 │   ├── validation/               # @ValidPassword + ValidPasswordValidator
 │   ├── web/                      # PageResponse
@@ -71,14 +72,18 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── entity/                   # UserAccount, Role, AccountStatus
 │   ├── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
 │   └── api/                      # AccountQueryService + AccountSummaryDTO (cho module khác tra tên tài khoản)
-├── residence/                    # căn hộ, chủ sở hữu (hộ, nhân khẩu chưa có)
-│   ├── controller/               # ApartmentController, ApartmentOwnerController
-│   ├── service/                  # ApartmentService, ApartmentOwnerService, ApartmentQueryServiceImpl
-│   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository
-│   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household
-│   ├── dto/                      # ApartmentResponse, ApartmentDetailResponse, OwnerSummary, OwnerResponse,
-│   │                             # CreateApartmentRequest, UpdateApartmentRequest, OwnerRequest, UpdateOwnerRequest,
-│   │                             # RequestNormalizer
+├── residence/                    # căn hộ, chủ sở hữu, hộ, nhân khẩu, biến đổi nhân khẩu (tạm trú/tạm vắng riêng, export chưa có)
+│   ├── controller/               # ApartmentController, ApartmentOwnerController, HouseholdController, ResidentController
+│   ├── service/                  # ApartmentService, ApartmentOwnerService, ApartmentQueryServiceImpl,
+│   │                             # HouseholdService, ResidentService, ResidenceChangeService,
+│   │                             # ResidenceEventWriter, ResidenceQuerySupport
+│   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository,
+│   │                             # HouseholdMemberCount, ResidentRepository, ResidenceChangeRepository,
+│   │                             # TempResidenceRepository
+│   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household,
+│   │                             # Resident, Gender, RelationToHead, ResidenceType, ResidentStatus,
+│   │                             # ResidenceChange, ResidenceChangeType, TempResidence
+│   ├── dto/                      # request/response của /api/apartments, /api/households, /api/residents; RequestNormalizer
 │   └── api/                      # ApartmentQueryService + BillingApartmentDTO
 ├── fee/                          # loại phí, đợt thu, bộ tính phí
 │   ├── controller/               # FeeTypeController (/api/fee-types), CollectionPeriodController (/api/periods)
@@ -121,7 +126,8 @@ backend/bluemoon/src/test/resources/application-test.properties   # H2, secret g
 Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạo migration cùng lúc không trùng
 số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261211_1__create_fee_tables.sql`,
 `V20261212_1__add_password_changed_at.sql`, `V20261212_2__add_collection_period_payment_due_date_check.sql`,
-`V20261213_1__create_residence_tables.sql`, `V20261213_2__add_apartment_owner_version.sql`.
+`V20261213_1__create_residence_tables.sql`, `V20261213_2__add_apartment_owner_version.sql`,
+`V20261214_1__add_residence_change_correction.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 
@@ -137,7 +143,9 @@ flowchart LR
     identity --> common_val["common.validation"]
     identity --> id_api["identity.api"]
     residence --> common_ex
+    residence --> common_sec
     residence --> common_web["common.web"]
+    residence --> id_api
     residence --> residence_api["residence.api"]
     fee --> common_ex
     fee --> common_web
@@ -149,7 +157,7 @@ flowchart LR
 | `common.*` | mọi module, `config` | `common` **không** import module nào. Vì vậy `CurrentUser.role` là `String`, không phải enum `Role` của identity |
 | `identity.security` | `config.SecurityConfig` | `SecurityConfig` tự `new` hai filter (không khai báo bean) |
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
-| `identity.api` | `identity` (implementation); sau này: `billing`, có thể cả `residence` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
+| `identity.api` | `identity` (implementation), `residence`; sau này: `billing` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
 | `residence.api` | `residence` (cài đặt), sau này: `billing` | Đã có `ApartmentQueryServiceImpl`, chờ `billing` gọi |
 | `fee.api` | `fee` (cài đặt), sau này: `billing`, `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
 

@@ -3,7 +3,9 @@ package com.bluemoon.support;
 import com.bluemoon.common.exception.ApiException;
 import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
+import com.bluemoon.common.exception.FieldErrorItem;
 import com.bluemoon.common.exception.NotFoundException;
+import com.bluemoon.common.exception.RequestValidationException;
 import com.bluemoon.common.security.CurrentUser;
 import com.bluemoon.common.security.SecurityUtils;
 import jakarta.validation.Valid;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @Profile("test")
@@ -98,5 +102,13 @@ public class TestProbeController {
     @PreAuthorize("permitAll()")
     public int param(@RequestParam int count) {
         return count;
+    }
+
+    @GetMapping("/request-validation")
+    @PreAuthorize("permitAll()")
+    public void requestValidation() {
+        throw new RequestValidationException(List.of(
+                new FieldErrorItem("head.fullName", "Không được để trống")
+        ));
     }
 }

@@ -184,4 +184,17 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors", hasSize(0)))
                 .andExpect(jsonPath("$.status").doesNotExist());
     }
+
+    @Test
+    void requestValidationExceptionRendersFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/test/request-validation"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("head.fullName"))
+                .andExpect(jsonPath("$.errors[0].message").value("Không được để trống"))
+                .andExpect(jsonPath("$.timestamp").value(matchesPattern("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}")))
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
 }

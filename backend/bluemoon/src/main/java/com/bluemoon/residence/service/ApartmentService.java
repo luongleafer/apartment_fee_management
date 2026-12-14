@@ -1,6 +1,5 @@
 package com.bluemoon.residence.service;
 
-import com.bluemoon.common.exception.ApiException;
 import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
@@ -19,10 +18,7 @@ import com.bluemoon.residence.repository.ApartmentRepository;
 import com.bluemoon.residence.repository.HouseholdRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,8 +60,14 @@ public class ApartmentService {
             ApartmentType type,
             Pageable pageable
     ) {
-        Pageable effectivePageable = normalizePageable(pageable);
-        String pattern = toLikePattern(keyword);
+        Pageable effectivePageable = ResidenceQuerySupport.normalizePageable(
+                pageable,
+                ALLOWED_SORT_FIELDS,
+                IGNORE_CASE_SORT_FIELDS,
+                "code",
+                Map.of()
+        );
+        String pattern = ResidenceQuerySupport.toLikePattern(keyword);
         Page<Apartment> page = apartmentRepository.search(pattern, floor, status, type, effectivePageable);
         if (page.isEmpty()) {
             return PageResponse.of(page, apartment -> ApartmentResponse.of(apartment, null));
@@ -189,40 +191,5 @@ public class ApartmentService {
         owner.setPrimary(Boolean.TRUE.equals(request.isPrimary()));
         owner.setFromDate(request.fromDate());
         return owner;
-    }
-
-    private Pageable normalizePageable(Pageable pageable) {
-        Sort clientSort = pageable.getSort();
-        for (Sort.Order order : clientSort) {
-            if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Dữ liệu không hợp lệ");
-            }
-            if (order.isIgnoreCase() && !IGNORE_CASE_SORT_FIELDS.contains(order.getProperty())) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Dữ liệu không hợp lệ");
-            }
-        }
-        Sort baseSort = clientSort.isUnsorted()
-                ? Sort.by(Sort.Order.asc("code"))
-                : clientSort;
-        Sort effectiveSort = baseSort.and(Sort.by(Sort.Order.asc("id")));
-        if (pageable.isUnpaged()) {
-            return Pageable.unpaged(effectiveSort);
-        }
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), effectiveSort);
-    }
-
-    private String toLikePattern(String keyword) {
-        if (keyword == null) {
-            return null;
-        }
-        String trimmed = keyword.trim();
-        if (trimmed.isEmpty()) {
-            return null;
-        }
-        String escaped = trimmed
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-        return "%" + escaped + "%";
     }
 }
