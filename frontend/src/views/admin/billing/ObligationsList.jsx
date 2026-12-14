@@ -76,7 +76,7 @@ export default function ObligationsList({ onSelect }) {
         >
           <option value="">Tất cả trạng thái</option>
           {['UNPAID', 'PARTIAL', 'PAID'].map((status) => (
-            <option key={status} value={status}>{formatEnumLabel(status)}</option>
+            <option key={status} value={status.toLowerCase()}>{formatEnumLabel(status)}</option>
           ))}
         </Select>
         <Button

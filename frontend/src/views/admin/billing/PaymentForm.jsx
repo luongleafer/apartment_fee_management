@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Box, Button, FormControl, FormLabel, HStack, Input, Select, Text, VStack } from '@chakra-ui/react';
 import FormErrors from 'components/errors/FormErrors';
-import { parseApiError } from 'services/apiErrors';
+import { API_ERROR_CODES, parseApiError } from 'services/apiErrors';
 import { formatEnumLabel, formatVnd } from 'utils/formatters';
 import { remainingForObligation, validatePaymentItems } from './paymentValidation';
 
@@ -42,7 +42,7 @@ export default function PaymentForm({ obligations = [], serverError }) {
   const errors = validatePaymentItems(validationItems, obligationsById);
 
   const serverMessage = serverError
-    ? (parseApiError(serverError).code === 'OVERPAYMENT'
+    ? (parseApiError(serverError).code === API_ERROR_CODES.OVERPAYMENT
       ? `Nộp thừa: ${parseApiError(serverError).message}`
       : parseApiError(serverError).message)
     : null;

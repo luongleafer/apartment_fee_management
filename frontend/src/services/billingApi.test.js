@@ -24,7 +24,7 @@ describe('billingApi', () => {
       periodId: 7,
       householdId: 2,
       feeTypeId: 4,
-      status: 'UNPAID',
+      status: 'unpaid',
       page: 0,
       size: 20,
     })).resolves.toEqual(billing.obligationPage);
@@ -35,7 +35,7 @@ describe('billingApi', () => {
         periodId: 7,
         householdId: 2,
         feeTypeId: 4,
-        status: 'UNPAID',
+        status: 'unpaid',
       },
     });
   });

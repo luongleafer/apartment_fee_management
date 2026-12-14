@@ -15,6 +15,22 @@ describe('print views', () => {
     expect(screen.getByText(/A-101/)).toBeInTheDocument();
   });
 
+  it('renders apartment scope and payer name from ADR 0009 fields', () => {
+    renderWithProviders(
+      <ReceiptPrintView
+        receipt={{
+          id: 1002,
+          apartmentId: 3,
+          householdId: null,
+          payerName: 'Nguyễn Văn B',
+          amount: 100000,
+        }}
+      />,
+    );
+    expect(screen.getByText('Căn hộ: 3')).toBeInTheDocument();
+    expect(screen.getByText('Người nộp tiền: Nguyễn Văn B')).toBeInTheDocument();
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });

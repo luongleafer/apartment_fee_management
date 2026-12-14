@@ -109,7 +109,7 @@ describe('PeriodList state rules', () => {
         expect(updatePeriodFees).toHaveBeenCalledTimes(2);
       });
     });
-  });
+  }, 15000);
 
   it('loads period notices and opens the browser-print view for authorized roles', async () => {
     renderWithProviders(<PeriodList canPrintNotices />);

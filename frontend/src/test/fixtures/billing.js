@@ -1,11 +1,10 @@
-// Billing fixtures built from docs/knowledge-base/03-erd.md and
-// modules/billing.md (baseline 2026-12-09). `paymentRequest` is copied from
-// the documented `POST /payments` example; receipt/notice fields are still
-// TODO in the module doc, so they are not invented here.
+// Apartment scope, household snapshot, and payerName follow ADR 0009.
+// Payment submission remains gated until its request DTO is confirmed.
 
 export const obligation = {
   id: 501,
   periodId: 7,
+  apartmentId: 2,
   householdId: 12,
   feeTypeId: 4,
   quantity: 85.5,
@@ -24,20 +23,23 @@ export const obligationPage = {
 };
 
 export const paymentRequest = {
+  apartmentId: 2,
   householdId: 12,
+  payerName: 'Nguyễn Văn A',
   method: 'CASH',
   note: 'Nộp tại văn phòng BQT',
-  items: [
-    { obligationId: 501, amount: 525000 },
-    { obligationId: 502, amount: 300000 },
-    { periodId: 7, feeTypeId: 4, amount: 100000 },
-  ],
+  obligationId: 501,
+  periodId: 7,
+  feeTypeId: 4,
+  amount: 525000,
 };
 
 export const payment = {
   id: 1001,
   obligationId: 501,
+  apartmentId: 2,
   householdId: 12,
+  payerName: 'Nguyễn Văn A',
   periodId: 7,
   feeTypeId: 4,
   amount: 525000,
@@ -51,6 +53,9 @@ export const payment = {
 
 export const paymentDetail = {
   id: 1001,
+  apartmentId: 2,
+  householdId: 12,
+  payerName: 'Nguyễn Văn A',
   status: 'VALID',
   note: 'Nộp tại văn phòng BQT',
   method: 'CASH',
@@ -75,8 +80,13 @@ export const paymentPage = {
 };
 
 export const partialPaymentRequest = {
+  apartmentId: 2,
   householdId: 12,
+  payerName: 'Nguyễn Văn A',
   method: 'TRANSFER',
   note: null,
-  items: [{ obligationId: 501, amount: 300000 }],
+  obligationId: 501,
+  periodId: 7,
+  feeTypeId: 4,
+  amount: 300000,
 };

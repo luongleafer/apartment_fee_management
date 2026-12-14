@@ -39,7 +39,7 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/views/`                 | [src/views/AGENTS.md](src/views/AGENTS.md)                               | Auth, shared pages, legacy resident screens                     |
 | `src/views/admin/`           | [src/views/admin/AGENTS.md](src/views/admin/AGENTS.md)                   | Board screens index + cross-cutting rules                       |
 | `src/views/admin/apartment/` | [AGENTS.md](src/views/admin/apartment/AGENTS.md)                         | Apartment CRUD and ADR 0008 apartment owners (migrated M2; residents/households live in `views/admin/residence/`) |
-| `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Legacy route location; `/admin/bill` renders obligations/payments from `views/admin/billing/` (no manual bill CRUD) |
+| `src/views/admin/bill/`      | [AGENTS.md](src/views/admin/bill/AGENTS.md)                              | Bill CRUD and payment verification (legacy until M4; target obligations/payments per ADR 0009 — see PROGRESS open decision 7) |
 | `src/views/admin/residence/` | [src/views/admin/residence/AGENTS.md](src/views/admin/residence/AGENTS.md) | Households/residents/temporary stays + resident export (M2; reads all roles, writes ADMIN/STAFF) |
 | `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Account-administration screen (ADMIN-only via policy)           |
 | `src/views/admin/utilities/` | [AGENTS.md](src/views/admin/utilities/AGENTS.md)                         | Batch bill creation screens (not routed)                        |

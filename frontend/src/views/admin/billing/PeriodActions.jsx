@@ -5,7 +5,6 @@ import { parseApiError } from 'services/apiErrors';
 import { useBillingMutations } from 'hooks/admin/useAdminBilling';
 
 // M4-01/M4-02 boilerplate. Display gating only (status/canPublishClose).
-// Server 409 PERIOD_ALREADY_PUBLISHED is shown and the dialog closes.
 export default function PeriodActions({ period, canPublishClose = true, onPublished, onClosed }) {
   const [pending, setPending] = useState(null); // 'publish' | 'close'
   const [errorMessage, setErrorMessage] = useState(null);
@@ -30,11 +29,7 @@ export default function PeriodActions({ period, canPublishClose = true, onPublis
       }
     } catch (error) {
       const parsed = parseApiError(error);
-      if (parsed.code === 'PERIOD_ALREADY_PUBLISHED' || parsed.status === 409) {
-        setErrorMessage(parsed.message || 'Đợt thu đã được phát hành.');
-      } else {
-        setErrorMessage(parsed.message);
-      }
+      setErrorMessage(parsed.message);
     }
   };
 

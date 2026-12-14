@@ -7,6 +7,8 @@ export default function ReceiptPrintView({ receipt }) {
   const paidFor = payment.paidFor || {};
   const apartment = paidFor.apartment || {};
   const obligation = paidFor.obligation || {};
+  const payerName = payment.payerName || payment.payer?.name;
+  const apartmentId = apartment.id ?? payment.apartmentId;
   const handlePrint = () => {
     if (typeof window !== 'undefined' && window.print) window.print();
   };
@@ -17,11 +19,11 @@ export default function ReceiptPrintView({ receipt }) {
       <VStack align="stretch" spacing={2} mt={3}>
         {payment.id !== undefined && <Text>Mã thanh toán: {payment.id}</Text>}
         {apartment.code && <Text>Căn hộ: {apartment.code}</Text>}
-        {!apartment.code && apartment.id !== undefined && <Text>Căn hộ: {apartment.id}</Text>}
+        {!apartment.code && apartmentId !== undefined && <Text>Căn hộ: {apartmentId}</Text>}
         {payment.amount !== undefined && <Text>Số tiền: {formatVnd(payment.amount)}</Text>}
         {payment.method && <Text>Phương thức: {formatEnumLabel(payment.method)}</Text>}
         {payment.paidAt && <Text>Thời gian thanh toán: {formatDateTime(payment.paidAt)}</Text>}
-        {payment.payer?.name && <Text>Người nộp tiền: {payment.payer.name}</Text>}
+        {payerName && <Text>Người nộp tiền: {payerName}</Text>}
         {payment.collectedBy?.fullName && <Text>Người thu tiền: {payment.collectedBy.fullName}</Text>}
         {paidFor.feeType?.name && <Text>Khoản phí: {paidFor.feeType.name}</Text>}
         {paidFor.collectionPeriod?.name && <Text>Đợt thu: {paidFor.collectionPeriod.name}</Text>}

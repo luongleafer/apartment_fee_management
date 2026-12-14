@@ -2,7 +2,6 @@ import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'test/renderWithProviders';
 import { errors } from 'test/fixtures';
-import { closePeriod, publishPeriod } from 'hooks/admin/useAdminBilling';
 import PeriodActions from './PeriodActions';
 
 jest.mock('hooks/admin/useAdminBilling', () => ({
@@ -19,7 +18,7 @@ function mockMutations({ publishImpl, closeImpl } = {}) {
   });
 }
 
-describe('PeriodActions (boilerplate)', () => {
+describe('PeriodActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockMutations();
@@ -42,21 +41,25 @@ describe('PeriodActions (boilerplate)', () => {
     expect(screen.queryByRole('button', { name: /phát hành|đóng đợt/i })).not.toBeInTheDocument();
   });
 
-  it('publish 409 PERIOD_ALREADY_PUBLISHED shows Alert text', async () => {
-    const publishMock = jest.fn().mockRejectedValue(
-      errors.axiosError(409, errors.periodAlreadyPublishedError),
+  it.each([
+    ['publish', 409, errors.periodPublishedError],
+    ['publish', 422, errors.cannotPublishError],
+    ['close', 409, errors.unpublishedPeriodError],
+    ['close', 409, errors.periodClosedError],
+  ])('shows the server message for %s error %s', async (action, status, fixture) => {
+    const mutation = jest.fn().mockRejectedValue(errors.axiosError(status, fixture));
+    mockMutations(action === 'publish' ? { publishImpl: mutation } : { closeImpl: mutation });
+    const isPublish = action === 'publish';
+    const actionLabel = isPublish ? /^phát hành$/i : /^đóng đợt$/i;
+    renderWithProviders(
+      <PeriodActions period={{ id: 7, status: isPublish ? 'DRAFT' : 'OPEN' }} />,
     );
-    mockMutations({ publishImpl: publishMock });
-    renderWithProviders(<PeriodActions period={{ id: 7, status: 'DRAFT' }} />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /^phát hành$/i }));
-    // Confirm dialog button (also labelled Publish) appears in the portal.
-    const confirmButtons = await screen.findAllByRole('button', { name: /^phát hành$/i });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    fireEvent.click(await screen.findByRole('button', { name: actionLabel }));
+    const buttons = await screen.findAllByRole('button', { name: actionLabel });
+    fireEvent.click(buttons[buttons.length - 1]);
 
-    expect(await screen.findByText(errors.periodAlreadyPublishedError.message)).toBeInTheDocument();
-    await waitFor(() => expect(publishMock).toHaveBeenCalledWith(7));
-    expect(publishPeriod).toBeUndefined(); // hook is mocked; service never called directly
-    expect(closePeriod).toBeUndefined();
+    expect(await screen.findByText(fixture.message)).toBeInTheDocument();
+    await waitFor(() => expect(mutation).toHaveBeenCalledWith(7));
   });
 });

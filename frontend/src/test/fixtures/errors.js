@@ -83,9 +83,51 @@ export const overpaymentError = {
   timestamp,
 };
 
-export const periodAlreadyPublishedError = {
-  code: 'PERIOD_ALREADY_PUBLISHED',
-  message: 'Đợt thu đã được phát hành',
+export const conflictObligationIdError = {
+  code: 'CONFLICT_OBLIGATION_ID',
+  message: 'Mã công nợ mâu thuẫn với mã đợt thu và mã loại phí',
+  errors: [],
+  timestamp,
+};
+
+export const periodPublishedError = {
+  code: 'PERIOD_PUBLISHED',
+  message: 'Không thể phát hành đợt thu đã phát hành hoặc đã đóng',
+  errors: [],
+  timestamp,
+};
+
+export const cannotPublishError = {
+  code: 'CANNOT_PUBLISH',
+  message: 'Không thể phát hành đợt thu sau hạn nộp phí',
+  errors: [],
+  timestamp,
+};
+
+export const unpublishedPeriodError = {
+  code: 'UNPUBLISHED_PERIOD',
+  message: 'Không thể đóng đợt thu chưa phát hành',
+  errors: [],
+  timestamp,
+};
+
+export const periodClosedError = {
+  code: 'PERIOD_CLOSED',
+  message: 'Đợt thu đã được đóng',
+  errors: [],
+  timestamp,
+};
+
+export const invalidAmountError = {
+  code: 'INVALID_AMOUNT',
+  message: 'Không thể nhập khoản phí âm',
+  errors: [],
+  timestamp,
+};
+
+export const alreadyPublishedPeriodError = {
+  code: 'ALREADY_PUBLISHED_PERIOD',
+  message: 'Không thể nhập khoản phí cho đợt thu đã phát hành',
   errors: [],
   timestamp,
 };

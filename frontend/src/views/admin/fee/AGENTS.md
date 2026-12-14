@@ -1,26 +1,24 @@
-# src/views/admin/fee/ — fee types and periods
+# src/views/admin/fee/ — fee types and periods (boilerplate)
 
 Parent rules: [../../../../AGENTS.md](../../../../AGENTS.md), [../../admin/AGENTS.md](../AGENTS.md).
 Contract (Vietnamese source of truth): [fee.md](../../../../docs/knowledge-base/modules/fee.md).
 
-> Integrated under `/admin/fee`; endpoint shapes and state rules follow
-> [fee.md](../../../../docs/knowledge-base/modules/fee.md). UI verification is
-> fixture/mock-based; backend smoke remains separate evidence.
+> M3 Tier-1 boilerplate only (new files, not routed). Endpoints are 🟡 planned
+> in fee.md; guessed DTO shapes are quarantined in `services/feeApi.js`
+> (header comment there). Mock-verified only — real-endpoint verification pending.
+> No task is marked done by this scaffolding.
 
 ## Files
 
-- `FeeTypeList.jsx` — server-paged fee-type list; write actions are
-  prop-driven (`canWrite`).
-- `FeeTypeModal.jsx` — create/edit using `name`, `calcMethod`, `unitPrice`,
-  and PATCH `isActive`.
-- `PeriodList.jsx` — server-paged list and detail pane; detail fetches period
-  fees separately and composes publish/close/notice actions.
-- `PeriodModal.jsx` — period fields use `paymentDueDate`; DRAFT edits fee
-  selection/override, OPEN permits only name/due-date edits, CLOSED is read-only.
+- `FeeTypeList.jsx` — plain Chakra table (no `ServerTable`); write buttons are
+  prop-driven (`canWrite`, default hidden; M3-06 gating).
+- `FeeTypeModal.jsx` — create/edit via props (`initialValues`/`onSave`/`isSaving`/`serverErrors`).
+- `PeriodList.jsx` — list + detail pane of `periodFees`; edit shown for DRAFT only (display rule).
+- `PeriodModal.jsx` — period fields + dynamic period-fee rows (`unitPriceOverride`, empty = null).
   The effective-date rule for overrides is open decision 5 — the field is
   presentational only; do not encode a disabling rule here.
 - `index.jsx` — re-exports.
 
-Transport: `services/feeApi.js`; hooks: `hooks/admin/useAdminFee.js`;
-query keys: `services/adminKeys.js`. Route and action policy live in
-`routes.js` and `constants/policy.js`.
+Transport: `services/feeApi.js`; hooks: `hooks/admin/useAdminFee.js` (local
+`feeKeys`). Integration TODO: register routes/policy, move keys to
+`services/adminKeys.js` when this branch merges.

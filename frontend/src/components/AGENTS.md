@@ -60,5 +60,5 @@ preserve `default` exports.
   invalidating/refetching `/me` instead of crashing.
   `ApartmentList` still calls legacy `/user/*` endpoints directly (panel
   removal is M5-01).
-  `UserListModal` was formerly reused by the removed legacy bill table; the
-  apartment table no longer uses it since M2-14.
+  `UserListModal` is also reused by `views/admin/bill` (`BillTable`) until M4
+  (the apartment table no longer uses it since M2-14).
