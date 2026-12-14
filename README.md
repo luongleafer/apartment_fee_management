@@ -1,4 +1,4 @@
-# BlueMoon — Quản lý thu phí chung cư
+# BlueMoon - Quản lý thu phí chung cư
 
 Ứng dụng web hỗ trợ **Ban quản trị chung cư BlueMoon** số hóa công tác quản lý căn hộ, hộ gia đình, nhân khẩu và thu các khoản phí định kỳ, đóng góp tự nguyện.
 
