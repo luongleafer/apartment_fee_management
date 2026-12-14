@@ -187,6 +187,11 @@ public class ResidenceEventWriter {
     }
 
     void updateMoveInDateLocked(Household household, LocalDate newMoveInDate) {
+        LocalDate oldMoveInDate = household.getMoveInDate();
+        if (Objects.equals(newMoveInDate, oldMoveInDate)) {
+            return;
+        }
+
         ResidenceChange foundingRow = residenceChangeRepository
                 .findFirstByHouseholdIdOrderByIdAsc(household.getId())
                 .orElse(null);
@@ -195,11 +200,6 @@ public class ResidenceEventWriter {
                     "BUSINESS_RULE_VIOLATION",
                     "Hộ lập bằng chuyển hộ, không sửa được ngày chuyển đến"
             );
-        }
-
-        LocalDate oldMoveInDate = household.getMoveInDate();
-        if (Objects.equals(newMoveInDate, oldMoveInDate)) {
-            return;
         }
 
         if (foundingRow != null) {
@@ -409,7 +409,7 @@ public class ResidenceEventWriter {
                     newHead.relations(),
                     activeById,
                     date,
-                    note
+                    null
             );
             return List.of(primary, headChange);
         }
@@ -532,6 +532,7 @@ public class ResidenceEventWriter {
                 }
                 member.setRelationToHead(item.relationToHead());
             }
+            flushOrConflict();
         }
 
         return log(

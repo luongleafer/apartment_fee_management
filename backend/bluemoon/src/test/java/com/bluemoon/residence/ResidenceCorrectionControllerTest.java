@@ -523,6 +523,62 @@ class ResidenceCorrectionControllerTest {
     }
 
     @Test
+    void sameMoveInDateOnTransferFoundedHouseholdIsNoOp() throws Exception {
+        HouseholdFixture source = createHouseholdViaApi(
+                "1206C",
+                LocalDate.of(2026, 11, 1),
+                LocalDate.of(1980, 1, 1),
+                "001080000161",
+                ResidenceType.PERMANENT,
+                null
+        );
+        long childId = addMemberViaApi(
+                source.householdId(),
+                "Trần Văn Con Hai",
+                LocalDate.of(2000, 6, 1),
+                "001200000161",
+                RelationToHead.CHILD,
+                ResidenceChangeType.MOVE_IN,
+                LocalDate.of(2026, 11, 1)
+        );
+
+        long targetApt = residenceTestData.apartment("1206D");
+        MvcResult createResult = mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "apartmentId", targetApt,
+                                "moveInDate", "2026-12-10",
+                                "head", Map.of("residentId", childId)
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long transferHouseholdId = objectMapper.readTree(createResult.getResponse().getContentAsString())
+                .get("id").asLong();
+        Long foundingChangeId = jdbcTemplate.queryForObject(
+                "SELECT id FROM residence_change WHERE household_id = ? ORDER BY id ASC LIMIT 1",
+                Long.class,
+                transferHouseholdId
+        );
+        assertNotNull(foundingChangeId);
+
+        mockMvc.perform(put("/api/households/{id}", transferHouseholdId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("moveInDate", "2026-12-10"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(transferHouseholdId))
+                .andExpect(jsonPath("$.moveInDate").value("2026-12-10"));
+
+        assertEquals(LocalDate.of(2026, 12, 10), householdMoveInDate(transferHouseholdId));
+        Map<String, Object> unchangedRow = changeRow(foundingChangeId);
+        assertEquals(LocalDate.of(2026, 12, 10), ((Date) unchangedRow.get("change_date")).toLocalDate());
+        assertNull(unchangedRow.get("original_change_date"));
+        assertNull(unchangedRow.get("corrected_at"));
+        assertNull(unchangedRow.get("corrected_by"));
+    }
+
+    @Test
     void updateEndedHouseholdRejected() throws Exception {
         HouseholdFixture fixture = createHouseholdViaApi(
                 "1207",

@@ -1091,6 +1091,7 @@ class ResidenceChangeControllerTest {
                 .andExpect(jsonPath("$[1].previousHeadId").value(hh.headId()))
                 .andExpect(jsonPath("$[1].relationToHead").value(nullValue()))
                 .andExpect(jsonPath("$[1].changeDate").value("2026-12-10"))
+                .andExpect(jsonPath("$[1].note").value(nullValue()))
                 .andExpect(jsonPath("$[1].recordedBy.id").value(staff.getId()));
 
         assertEquals("DECEASED", jdbcTemplate.queryForObject(
@@ -1119,7 +1120,7 @@ class ResidenceChangeControllerTest {
         List<Map<String, Object>> newChanges = jdbcTemplate.queryForList(
                 """
                         SELECT id, type, resident_id, household_id, from_household_id,
-                               previous_head_id, relation_to_head, change_date
+                               previous_head_id, relation_to_head, change_date, note
                         FROM residence_change
                         WHERE type IN ('DEATH', 'HEAD_CHANGE')
                         ORDER BY id ASC
@@ -1133,6 +1134,7 @@ class ResidenceChangeControllerTest {
         assertEquals(hh.headId(), ((Number) newChanges.get(0).get("resident_id")).longValue());
         assertEquals(hh.householdId(), ((Number) newChanges.get(0).get("household_id")).longValue());
         assertNull(newChanges.get(0).get("previous_head_id"));
+        assertEquals("Chủ hộ mất, vợ kế nhiệm", newChanges.get(0).get("note"));
         assertEquals("HEAD_CHANGE", newChanges.get(1).get("type"));
         assertEquals(wifeId, ((Number) newChanges.get(1).get("resident_id")).longValue());
         assertEquals(hh.householdId(), ((Number) newChanges.get(1).get("household_id")).longValue());
@@ -1140,6 +1142,58 @@ class ResidenceChangeControllerTest {
         assertNull(newChanges.get(1).get("from_household_id"));
         assertNull(newChanges.get(1).get("relation_to_head"));
         assertEquals(Date.valueOf(LocalDate.of(2026, 12, 10)), newChanges.get(1).get("change_date"));
+        assertNull(newChanges.get(1).get("note"));
+    }
+
+    @Test
+    void headMoveOutWithSuccessorWritesNullNoteOnDerivedHeadChange() throws Exception {
+        HouseholdFixture hh = createOccupiedHousehold("730B", LocalDate.of(2026, 1, 1), true);
+        long wifeId = addActiveMember(
+                hh.householdId(), "Trần Thị Vợ", RelationToHead.SPOUSE,
+                ResidenceType.PERMANENT, LocalDate.of(2026, 1, 1)
+        );
+        int changesBefore = changeCount();
+
+        String body = """
+                {
+                  "type": "MOVE_OUT",
+                  "changeDate": "2026-12-10",
+                  "note": "Chuyển công tác vào TP.HCM",
+                  "newHead": {
+                    "residentId": %d,
+                    "relations": []
+                  }
+                }
+                """.formatted(wifeId);
+
+        mockMvc.perform(post("/api/residents/{id}/changes", hh.headId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].type").value("MOVE_OUT"))
+                .andExpect(jsonPath("$[0].residentId").value(hh.headId()))
+                .andExpect(jsonPath("$[0].note").value("Chuyển công tác vào TP.HCM"))
+                .andExpect(jsonPath("$[1].type").value("HEAD_CHANGE"))
+                .andExpect(jsonPath("$[1].residentId").value(wifeId))
+                .andExpect(jsonPath("$[1].previousHeadId").value(hh.headId()))
+                .andExpect(jsonPath("$[1].note").value(nullValue()));
+
+        assertEquals(changesBefore + 2, changeCount());
+        List<Map<String, Object>> newChanges = jdbcTemplate.queryForList(
+                """
+                        SELECT type, note
+                        FROM residence_change
+                        WHERE type IN ('MOVE_OUT', 'HEAD_CHANGE')
+                        ORDER BY id ASC
+                        """
+        );
+        assertEquals(2, newChanges.size());
+        assertEquals("MOVE_OUT", newChanges.get(0).get("type"));
+        assertEquals("Chuyển công tác vào TP.HCM", newChanges.get(0).get("note"));
+        assertEquals("HEAD_CHANGE", newChanges.get(1).get("type"));
+        assertNull(newChanges.get(1).get("note"));
     }
 
     @Test
@@ -1185,13 +1239,15 @@ class ResidenceChangeControllerTest {
                 .andExpect(jsonPath("$[0].previousHeadId").value(nullValue()))
                 .andExpect(jsonPath("$[0].relationToHead").value("CHILD_IN_LAW"))
                 .andExpect(jsonPath("$[0].changeDate").value("2026-12-12"))
+                .andExpect(jsonPath("$[0].note").value("Chuyển sang căn 732 làm con rể"))
                 .andExpect(jsonPath("$[1].type").value("HEAD_CHANGE"))
                 .andExpect(jsonPath("$[1].residentId").value(wifeId))
                 .andExpect(jsonPath("$[1].householdId").value(source.householdId()))
                 .andExpect(jsonPath("$[1].fromHouseholdId").value(nullValue()))
                 .andExpect(jsonPath("$[1].previousHeadId").value(source.headId()))
                 .andExpect(jsonPath("$[1].relationToHead").value(nullValue()))
-                .andExpect(jsonPath("$[1].changeDate").value("2026-12-12"));
+                .andExpect(jsonPath("$[1].changeDate").value("2026-12-12"))
+                .andExpect(jsonPath("$[1].note").value(nullValue()));
 
         Map<String, Object> leaverRow = jdbcTemplate.queryForMap(
                 "SELECT household_id, relation_to_head, residence_type, status FROM resident WHERE id = ?",
@@ -1219,7 +1275,7 @@ class ResidenceChangeControllerTest {
         List<Map<String, Object>> newChanges = jdbcTemplate.queryForList(
                 """
                         SELECT id, type, resident_id, household_id, from_household_id,
-                               previous_head_id, relation_to_head
+                               previous_head_id, relation_to_head, note
                         FROM residence_change
                         WHERE type IN ('TRANSFER', 'HEAD_CHANGE')
                         ORDER BY id ASC
@@ -1233,10 +1289,12 @@ class ResidenceChangeControllerTest {
         assertEquals(target.householdId(), ((Number) newChanges.get(0).get("household_id")).longValue());
         assertEquals(source.householdId(), ((Number) newChanges.get(0).get("from_household_id")).longValue());
         assertEquals("CHILD_IN_LAW", newChanges.get(0).get("relation_to_head"));
+        assertEquals("Chuyển sang căn 732 làm con rể", newChanges.get(0).get("note"));
         assertEquals("HEAD_CHANGE", newChanges.get(1).get("type"));
         assertEquals(wifeId, ((Number) newChanges.get(1).get("resident_id")).longValue());
         assertEquals(source.householdId(), ((Number) newChanges.get(1).get("household_id")).longValue());
         assertEquals(source.headId(), ((Number) newChanges.get(1).get("previous_head_id")).longValue());
+        assertNull(newChanges.get(1).get("note"));
     }
 
     @Test

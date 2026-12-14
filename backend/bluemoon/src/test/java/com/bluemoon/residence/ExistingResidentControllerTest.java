@@ -333,7 +333,7 @@ class ExistingResidentControllerTest {
         List<Map<String, Object>> step1Logs = jdbcTemplate.queryForList(
                 """
                         SELECT resident_id, type, household_id, from_household_id, previous_head_id,
-                               relation_to_head, change_date
+                               relation_to_head, change_date, note
                         FROM residence_change
                         ORDER BY id ASC
                         """
@@ -346,6 +346,7 @@ class ExistingResidentControllerTest {
         assertNull(transferLog.get("previous_head_id"));
         assertEquals("HEAD", transferLog.get("relation_to_head"));
         assertEquals(LocalDate.of(2026, 12, 10), ((Date) transferLog.get("change_date")).toLocalDate());
+        assertEquals("Chuyển cả nhà sang 702", transferLog.get("note"));
 
         Map<String, Object> headChangeLog = step1Logs.get(changesBefore + 1);
         assertEquals(wifeId, ((Number) headChangeLog.get("resident_id")).longValue());
@@ -355,6 +356,7 @@ class ExistingResidentControllerTest {
         assertEquals(h601.headId(), ((Number) headChangeLog.get("previous_head_id")).longValue());
         assertNull(headChangeLog.get("relation_to_head"));
         assertEquals(LocalDate.of(2026, 12, 10), ((Date) headChangeLog.get("change_date")).toLocalDate());
+        assertNull(headChangeLog.get("note"));
 
         // Step 2: Wife (now head and last active member of 601) transfers to 702 as SPOUSE
         String transferWifeBody = """
@@ -1576,5 +1578,50 @@ class ExistingResidentControllerTest {
                 .andExpect(jsonPath("$.message").value("Không tìm thấy nhân khẩu"));
 
         assertEquals(changesBefore, countRows("residence_change"));
+    }
+
+    @Test
+    void activeResidentHeadMoveInBeforeLatestChangeRejected() throws Exception {
+        HouseholdFixture h601 = createOccupiedHousehold(
+                "601", "Trần Văn A", LocalDate.of(2026, 1, 10), ResidenceType.PERMANENT
+        );
+        long childId = addMember(
+                h601.householdId(),
+                "Trần Văn C",
+                LocalDate.of(2000, 1, 1),
+                RelationToHead.CHILD,
+                ResidenceType.PERMANENT,
+                ResidentStatus.ACTIVE,
+                LocalDate.of(2026, 12, 10)
+        );
+        long apt702 = residenceTestData.apartment("702");
+        int householdsBefore = countRows("household");
+        int changesBefore = countRows("residence_change");
+
+        String body = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-09",
+                  "head": {
+                    "residentId": %d
+                  }
+                }
+                """.formatted(apt702, childId);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
+                .andExpect(jsonPath("$.message").value("Ngày không hợp lệ so với các biến đổi trước đó"));
+
+        assertEquals(householdsBefore, countRows("household"));
+        assertEquals(changesBefore, countRows("residence_change"));
+        assertEquals("VACANT", apartmentStatus(apt702));
+        Map<String, Object> unchangedChild = residentRow(childId);
+        assertEquals(h601.householdId(), ((Number) unchangedChild.get("household_id")).longValue());
+        assertEquals("CHILD", unchangedChild.get("relation_to_head"));
+        assertEquals("ACTIVE", unchangedChild.get("status"));
     }
 }

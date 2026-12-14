@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.Map;
 
@@ -141,7 +142,9 @@ class ResidentControllerTest {
         assertEquals(Date.valueOf(LocalDate.of(2026, 12, 1)), changeRow.get("change_date"));
         assertEquals("Khai sinh", changeRow.get("note"));
         assertEquals(staff.getId(), ((Number) changeRow.get("recorded_by")).longValue());
-        assertNotNull(changeRow.get("created_at"));
+        Timestamp createdAt = (Timestamp) changeRow.get("created_at");
+        assertNotNull(createdAt);
+        assertEquals(0, createdAt.toLocalDateTime().getNano());
     }
 
     @Test

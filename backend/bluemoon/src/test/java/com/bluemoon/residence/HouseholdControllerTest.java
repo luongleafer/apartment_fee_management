@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
@@ -172,7 +173,9 @@ class HouseholdControllerTest {
         assertEquals(Date.valueOf(LocalDate.of(2026, 12, 10)), changeRow.get("change_date"));
         assertEquals("Chuyển đến từ Hà Đông", changeRow.get("note"));
         assertEquals(staff.getId(), ((Number) changeRow.get("recorded_by")).longValue());
-        assertNotNull(changeRow.get("created_at"));
+        Timestamp createdAt = (Timestamp) changeRow.get("created_at");
+        assertNotNull(createdAt);
+        assertEquals(0, createdAt.toLocalDateTime().getNano());
 
         String aptStatus = jdbcTemplate.queryForObject(
                 "SELECT status FROM apartment WHERE id = ?",
@@ -618,5 +621,133 @@ class HouseholdControllerTest {
                 .andExpect(jsonPath("$.errors", hasSize(1)))
                 .andExpect(jsonPath("$.errors[0].field").value("head.gender"))
                 .andExpect(jsonPath("$.errors[0].message").value("Vui lòng chọn giới tính"));
+    }
+
+    @Test
+    void newHeadBornAfterMoveInDateRejected() throws Exception {
+        long aptId = residenceTestData.apartment("1216");
+
+        String body = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-10",
+                  "note": null,
+                  "head": {
+                    "fullName": "Trần Văn Sinh Muộn",
+                    "dateOfBirth": "2026-12-11",
+                    "gender": "MALE",
+                    "idNumber": "001085000016",
+                    "residenceType": "PERMANENT"
+                  }
+                }
+                """.formatted(aptId);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
+                .andExpect(jsonPath("$.message").value("Ngày không hợp lệ so với các biến đổi trước đó"));
+
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM household", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM resident", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM residence_change", Integer.class));
+        assertEquals(
+                "VACANT",
+                jdbcTemplate.queryForObject("SELECT status FROM apartment WHERE id = ?", String.class, aptId)
+        );
+    }
+
+    @Test
+    void temporaryHeadWithToDateBeforeFromDateRejected() throws Exception {
+        long aptId = residenceTestData.apartment("1217");
+
+        String body = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-10",
+                  "note": null,
+                  "head": {
+                    "fullName": "Nguyễn Thị Tạm Trú",
+                    "dateOfBirth": "1990-05-15",
+                    "gender": "FEMALE",
+                    "idNumber": "001090000017",
+                    "residenceType": "TEMPORARY",
+                    "temporaryResidence": {
+                      "fromDate": "2026-12-15",
+                      "toDate": "2026-12-14",
+                      "reason": "Thuê nhà"
+                    }
+                  }
+                }
+                """.formatted(aptId);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"))
+                .andExpect(jsonPath("$.message").value("Thời hạn tạm trú không hợp lệ"));
+
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM household", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM resident", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM residence_change", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM temp_residence", Integer.class));
+        assertEquals(
+                "VACANT",
+                jdbcTemplate.queryForObject("SELECT status FROM apartment WHERE id = ?", String.class, aptId)
+        );
+    }
+
+    @Test
+    void duplicateHeadIdNumberOfDeceasedResidentIs409() throws Exception {
+        long existingApt = residenceTestData.apartment("1102");
+        long existingHh = residenceTestData.household(existingApt, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 1));
+        residenceTestData.resident(
+                existingHh, "Người Đã Mất", LocalDate.of(1950, 1, 1), Gender.MALE,
+                "001050000018", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.DECEASED
+        );
+
+        long targetApt = residenceTestData.apartment("1218");
+
+        String body = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-10",
+                  "note": null,
+                  "head": {
+                    "fullName": "Trần Văn Trùng CCCD",
+                    "dateOfBirth": "1986-04-05",
+                    "gender": "MALE",
+                    "idNumber": "001050000018",
+                    "residenceType": "PERMANENT"
+                  }
+                }
+                """.formatted(targetApt);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("CCCD đã tồn tại"));
+
+        assertEquals(
+                0,
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM household WHERE apartment_id = ?",
+                        Integer.class,
+                        targetApt
+                )
+        );
+        assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM resident", Integer.class));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM residence_change", Integer.class));
+        assertEquals(
+                "VACANT",
+                jdbcTemplate.queryForObject("SELECT status FROM apartment WHERE id = ?", String.class, targetApt)
+        );
     }
 }

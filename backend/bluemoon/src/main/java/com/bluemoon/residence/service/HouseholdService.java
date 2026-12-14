@@ -84,35 +84,42 @@ public class HouseholdService {
             return PageResponse.of(page, household -> HouseholdResponse.of(household, null, 0L));
         }
 
-        List<Long> householdIds = page.getContent().stream()
+        List<Long> activeHouseholdIds = page.getContent().stream()
+                .filter(household -> household.getMoveOutDate() == null)
                 .map(Household::getId)
                 .toList();
-        Map<Long, Resident> headByHouseholdId = residentRepository
-                .findByHouseholdIdInAndRelationToHeadAndStatus(
-                        householdIds,
-                        RelationToHead.HEAD,
-                        ResidentStatus.ACTIVE
-                )
-                .stream()
-                .collect(Collectors.toMap(
-                        resident -> resident.getHousehold().getId(),
-                        Function.identity()
-                ));
-        Map<Long, Long> activeCountByHouseholdId = residentRepository
-                .countByHouseholdIds(householdIds, ResidentStatus.ACTIVE)
-                .stream()
-                .collect(Collectors.toMap(
-                        HouseholdMemberCount::householdId,
-                        HouseholdMemberCount::count
-                ));
+        Map<Long, Resident> headByHouseholdId = activeHouseholdIds.isEmpty()
+                ? Map.of()
+                : residentRepository
+                        .findByHouseholdIdInAndRelationToHeadAndStatus(
+                                activeHouseholdIds,
+                                RelationToHead.HEAD,
+                                ResidentStatus.ACTIVE
+                        )
+                        .stream()
+                        .collect(Collectors.toMap(
+                                resident -> resident.getHousehold().getId(),
+                                Function.identity()
+                        ));
+        Map<Long, Long> activeCountByHouseholdId = activeHouseholdIds.isEmpty()
+                ? Map.of()
+                : residentRepository
+                        .countByHouseholdIds(activeHouseholdIds, ResidentStatus.ACTIVE)
+                        .stream()
+                        .collect(Collectors.toMap(
+                                HouseholdMemberCount::householdId,
+                                HouseholdMemberCount::count
+                        ));
 
         return PageResponse.of(
                 page,
-                household -> HouseholdResponse.of(
-                        household,
-                        headByHouseholdId.get(household.getId()),
-                        activeCountByHouseholdId.getOrDefault(household.getId(), 0L)
-                )
+                household -> household.getMoveOutDate() != null
+                        ? HouseholdResponse.of(household, null, 0L)
+                        : HouseholdResponse.of(
+                                household,
+                                headByHouseholdId.get(household.getId()),
+                                activeCountByHouseholdId.getOrDefault(household.getId(), 0L)
+                        )
         );
     }
 
@@ -218,6 +225,7 @@ public class HouseholdService {
             }
 
             Apartment apartment = requireVacantApartment(request.apartmentId());
+            eventWriter.requireNotBeforeLatestChange(resident.getId(), request.moveInDate());
 
             Household household = new Household();
             household.setApartment(apartment);

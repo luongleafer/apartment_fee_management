@@ -242,9 +242,27 @@ class ResidenceRepositoryTest {
                 h1, "Lê Minh Hoàng", LocalDate.of(1984, 1, 1), Gender.MALE,
                 "001084000001", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
         );
+        // Non-head ACTIVE member and inactive former heads matching "thu hà" must not match h1.
+        saveResident(
+                h1, "Nguyễn Thu Hà", LocalDate.of(1986, 3, 3), Gender.FEMALE,
+                "001086000011", RelationToHead.SPOUSE, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+        saveResident(
+                h1, "Trần Thu Hà", LocalDate.of(1955, 4, 4), Gender.FEMALE,
+                "001055000012", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.DECEASED
+        );
+        saveResident(
+                h1, "Đỗ Thu Hà", LocalDate.of(1960, 5, 5), Gender.FEMALE,
+                "001060000013", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.MOVED_OUT
+        );
         saveResident(
                 h2, "Phạm Thu Hà", LocalDate.of(1988, 2, 2), Gender.FEMALE,
                 "001088000002", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+        // Second member in h2 also matching "thu hà" must not duplicate h2 in search results.
+        saveResident(
+                h2, "Ngô Thu Hà", LocalDate.of(1990, 6, 6), Gender.FEMALE,
+                "001090000014", RelationToHead.SPOUSE, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
         );
 
         PageRequest pageable = PageRequest.of(
@@ -257,6 +275,7 @@ class ResidenceRepositoryTest {
 
         Page<Household> byHeadName = householdRepository.search("%thu hà%", null, null, pageable);
         assertEquals(1, byHeadName.getTotalElements());
+        assertEquals(1, byHeadName.getContent().size());
         assertEquals(h2.getId(), byHeadName.getContent().get(0).getId());
     }
 

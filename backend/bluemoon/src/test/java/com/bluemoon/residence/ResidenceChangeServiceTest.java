@@ -321,6 +321,7 @@ class ResidenceChangeServiceTest {
         assertEquals(ResidenceChangeType.HEAD_CHANGE, responses.get(0).type());
         assertEquals(101L, responses.get(0).residentId());
         assertEquals(100L, responses.get(0).previousHeadId());
+        assertEquals("Bàn giao chủ hộ", responses.get(0).note());
         assertEquals(RelationToHead.HEAD, newHead.getRelationToHead());
         assertEquals(RelationToHead.PARENT, oldHead.getRelationToHead());
         assertEquals(RelationToHead.SIBLING, child.getRelationToHead());
@@ -332,7 +333,7 @@ class ResidenceChangeServiceTest {
         inOrder.verify(residentRepository).findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE);
         inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResident(101L);
         inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResident(100L);
-        inOrder.verify(residentRepository, times(2)).flush();
+        inOrder.verify(residentRepository, times(3)).flush();
         inOrder.verify(residenceChangeRepository).save(any(ResidenceChange.class));
         verify(residentRepository, never()).findById(any());
     }

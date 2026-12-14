@@ -237,6 +237,36 @@ class ResidenceReadControllerTest {
     }
 
     @Test
+    void listHouseholdsEndedHouseholdForcesNullHeadAndZeroActiveCount() throws Exception {
+        long apt1 = residenceTestData.apartment("303");
+        long apt2 = residenceTestData.apartment("304");
+        long activeId = residenceTestData.household(apt1, LocalDate.of(2026, 1, 1), null);
+        long endedId = residenceTestData.household(apt2, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30));
+
+        long activeHeadId = residenceTestData.resident(
+                activeId, "Chủ Đang Ở", LocalDate.of(1988, 1, 1), Gender.MALE,
+                "001088000303", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+        // Even if an ended household had an ACTIVE row in DB, list() must force head=null and activeMemberCount=0 like get().
+        residenceTestData.resident(
+                endedId, "Chủ Cũ Còn Active", LocalDate.of(1988, 1, 1), Gender.FEMALE,
+                "001088000304", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+
+        mockMvc.perform(get("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(activeId))
+                .andExpect(jsonPath("$.content[0].head.id").value(activeHeadId))
+                .andExpect(jsonPath("$.content[0].activeMemberCount").value(1))
+                .andExpect(jsonPath("$.content[1].id").value(endedId))
+                .andExpect(jsonPath("$.content[1].moveOutDate").value("2025-06-30"))
+                .andExpect(jsonPath("$.content[1].head").value(nullValue()))
+                .andExpect(jsonPath("$.content[1].activeMemberCount").value(0));
+    }
+
+    @Test
     void householdsUnknownSortFieldIs400() throws Exception {
         long apt1 = residenceTestData.apartment("201");
         long apt2 = residenceTestData.apartment("202");
