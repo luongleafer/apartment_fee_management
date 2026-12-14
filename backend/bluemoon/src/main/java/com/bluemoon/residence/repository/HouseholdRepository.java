@@ -93,4 +93,6 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     List<ActiveHouseholdHeadProjection> findActiveHouseholdHeadsByApartmentIds(
             @Param("apartmentIds") Collection<Long> apartmentIds
     );
+
+    List<Household> findByApartmentIdInAndMoveOutDateIsNull(Collection<Long> apartmentIds);
 }

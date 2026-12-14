@@ -9,11 +9,13 @@ import com.bluemoon.residence.dto.UpdateResidentRequest;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.ResidentStatus;
 import com.bluemoon.residence.service.ResidenceChangeService;
+import com.bluemoon.residence.service.ResidenceExportService;
 import com.bluemoon.residence.service.ResidentService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -36,13 +39,19 @@ public class ResidentController {
 
     private final ResidentService residentService;
     private final ResidenceChangeService residenceChangeService;
+    private final ResidenceExportService residenceExportService;
+    private final Clock clock;
 
     public ResidentController(
             ResidentService residentService,
-            ResidenceChangeService residenceChangeService
+            ResidenceChangeService residenceChangeService,
+            ResidenceExportService residenceExportService,
+            Clock clock
     ) {
         this.residentService = residentService;
         this.residenceChangeService = residenceChangeService;
+        this.residenceExportService = residenceExportService;
+        this.clock = clock;
     }
 
     @GetMapping("/residents")
@@ -56,6 +65,30 @@ public class ResidentController {
             Pageable pageable
     ) {
         return residentService.list(keyword, householdId, apartmentId, status, residenceType, pageable);
+    }
+
+    @GetMapping(
+            value = "/residents/export",
+            produces = {ExportResponses.XLSX_MEDIA_TYPE_VALUE, MediaType.APPLICATION_JSON_VALUE}
+    )
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long householdId,
+            @RequestParam(required = false) Long apartmentId,
+            @RequestParam(required = false) ResidentStatus status,
+            @RequestParam(required = false) ResidenceType residenceType,
+            @RequestParam(required = false) String format
+    ) {
+        ExportResponses.requireXlsx(format);
+        byte[] content = residenceExportService.exportResidents(
+                keyword,
+                householdId,
+                apartmentId,
+                status,
+                residenceType
+        );
+        return ExportResponses.xlsx(content, "residents", clock);
     }
 
     @GetMapping("/residents/{id}")

@@ -114,19 +114,22 @@ public class ResidenceEventWriter {
         return residenceChangeRepository.save(change);
     }
 
-    public void addTemporaryResidence(
+    public TempResidence addTemporaryResidence(
             Resident resident,
             TemporaryResidenceInput input,
             LocalDate defaultFromDate
     ) {
         validateTemporaryResidenceDates(input, defaultFromDate);
         LocalDate fromDate = input.fromDate() != null ? input.fromDate() : defaultFromDate;
+        if (tempResidenceRepository.existsOverlapping(resident.getId(), fromDate, input.toDate())) {
+            throw new ConflictException("Thời gian tạm trú trùng với lần đăng ký khác");
+        }
         TempResidence tempResidence = new TempResidence();
         tempResidence.setResident(resident);
         tempResidence.setFromDate(fromDate);
         tempResidence.setToDate(input.toDate());
         tempResidence.setReason(input.reason());
-        tempResidenceRepository.save(tempResidence);
+        return tempResidenceRepository.save(tempResidence);
     }
 
     void validateTemporaryResidenceInput(
@@ -144,7 +147,7 @@ public class ResidenceEventWriter {
 
     void validateTemporaryResidenceDates(TemporaryResidenceInput input, LocalDate defaultFromDate) {
         LocalDate fromDate = input.fromDate() != null ? input.fromDate() : defaultFromDate;
-        if (fromDate.isBefore(defaultFromDate) || input.toDate().isBefore(fromDate)) {
+        if ((defaultFromDate != null && fromDate.isBefore(defaultFromDate)) || input.toDate().isBefore(fromDate)) {
             throw new BusinessRuleException("INVALID_DATE_RANGE", "Thời hạn tạm trú không hợp lệ");
         }
     }

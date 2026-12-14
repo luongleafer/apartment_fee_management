@@ -8,10 +8,12 @@ import com.bluemoon.residence.dto.UpdateApartmentRequest;
 import com.bluemoon.residence.entity.ApartmentStatus;
 import com.bluemoon.residence.entity.ApartmentType;
 import com.bluemoon.residence.service.ApartmentService;
+import com.bluemoon.residence.service.ResidenceExportService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -34,9 +37,17 @@ import java.util.List;
 public class ApartmentController {
 
     private final ApartmentService apartmentService;
+    private final ResidenceExportService residenceExportService;
+    private final Clock clock;
 
-    public ApartmentController(ApartmentService apartmentService) {
+    public ApartmentController(
+            ApartmentService apartmentService,
+            ResidenceExportService residenceExportService,
+            Clock clock
+    ) {
         this.apartmentService = apartmentService;
+        this.residenceExportService = residenceExportService;
+        this.clock = clock;
     }
 
     @GetMapping
@@ -55,6 +66,23 @@ public class ApartmentController {
     @PreAuthorize("isAuthenticated()")
     public List<Integer> floors() {
         return apartmentService.floors();
+    }
+
+    @GetMapping(
+            value = "/export",
+            produces = {ExportResponses.XLSX_MEDIA_TYPE_VALUE, MediaType.APPLICATION_JSON_VALUE}
+    )
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer floor,
+            @RequestParam(required = false) ApartmentStatus status,
+            @RequestParam(required = false) ApartmentType type,
+            @RequestParam(required = false) String format
+    ) {
+        ExportResponses.requireXlsx(format);
+        byte[] content = residenceExportService.exportApartments(keyword, floor, status, type);
+        return ExportResponses.xlsx(content, "apartments", clock);
     }
 
     @GetMapping("/{id}")
