@@ -1744,4 +1744,117 @@ class ExistingResidentControllerTest {
         assertEquals(endedHousehold601, ((Number) unchangedFormer.get("household_id")).longValue());
         assertEquals("MOVED_OUT", unchangedFormer.get("status"));
     }
+
+    @Test
+    void reactivatedTemporaryResidentOverlappingOldTermConflicts() throws Exception {
+        long apt601 = residenceTestData.apartment("601");
+        long endedHousehold601 = residenceTestData.household(
+                apt601, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 6, 1)
+        );
+        long formerId = residenceTestData.resident(
+                endedHousehold601,
+                "Nguyễn Thị Tạm Trú",
+                LocalDate.of(1992, 4, 15),
+                Gender.FEMALE,
+                "001092000099",
+                RelationToHead.HEAD,
+                ResidenceType.TEMPORARY,
+                ResidentStatus.MOVED_OUT
+        );
+        residenceTestData.change(
+                formerId,
+                ResidenceChangeType.MOVE_IN,
+                endedHousehold601,
+                null,
+                null,
+                RelationToHead.HEAD,
+                LocalDate.of(2025, 1, 1),
+                staff.getId()
+        );
+        residenceTestData.change(
+                formerId,
+                ResidenceChangeType.MOVE_OUT,
+                endedHousehold601,
+                null,
+                null,
+                null,
+                LocalDate.of(2026, 6, 1),
+                staff.getId()
+        );
+        residenceTestData.tempResidence(
+                formerId, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 31)
+        );
+
+        HouseholdFixture target = createOccupiedHousehold(
+                "702", "Trần Văn Đích", LocalDate.of(2026, 1, 1), ResidenceType.PERMANENT
+        );
+        long vacantApt703 = residenceTestData.apartment("703");
+
+        int householdsBefore = countRows("household");
+        int changesBefore = countRows("residence_change");
+        int tempResidencesBefore = countRows("temp_residence");
+
+        // Path 1: POST /api/households/{id}/residents with overlapping temporaryResidence
+        String rejoinBody = """
+                {
+                  "residentId": %d,
+                  "relationToHead": "SPOUSE",
+                  "residenceType": "TEMPORARY",
+                  "changeType": "MOVE_IN",
+                  "changeDate": "2026-12-10",
+                  "temporaryResidence": {
+                    "toDate": "2027-06-30",
+                    "reason": "Quay lại thuê"
+                  }
+                }
+                """.formatted(formerId);
+
+        mockMvc.perform(post("/api/households/{id}/residents", target.householdId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rejoinBody))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Thời gian tạm trú trùng với lần đăng ký khác"));
+
+        assertEquals(householdsBefore, countRows("household"));
+        assertEquals(changesBefore, countRows("residence_change"));
+        assertEquals(tempResidencesBefore, countRows("temp_residence"));
+        Map<String, Object> formerAfterPath1 = residentRow(formerId);
+        assertEquals(endedHousehold601, ((Number) formerAfterPath1.get("household_id")).longValue());
+        assertEquals("MOVED_OUT", formerAfterPath1.get("status"));
+
+        // Path 2: POST /api/households with boundary-day overlapping temporaryResidence
+        String newHouseholdBody = """
+                {
+                  "apartmentId": %d,
+                  "moveInDate": "2026-12-10",
+                  "head": {
+                    "residentId": %d,
+                    "residenceType": "TEMPORARY",
+                    "temporaryResidence": {
+                      "fromDate": "2026-12-31",
+                      "toDate": "2027-06-30",
+                      "reason": "Thuê căn mới"
+                    }
+                  }
+                }
+                """.formatted(vacantApt703, formerId);
+
+        mockMvc.perform(post("/api/households")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(newHouseholdBody))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Thời gian tạm trú trùng với lần đăng ký khác"));
+
+        assertEquals(householdsBefore, countRows("household"));
+        assertEquals(changesBefore, countRows("residence_change"));
+        assertEquals(tempResidencesBefore, countRows("temp_residence"));
+        assertEquals("VACANT", apartmentStatus(vacantApt703));
+        Map<String, Object> formerAfterPath2 = residentRow(formerId);
+        assertEquals(endedHousehold601, ((Number) formerAfterPath2.get("household_id")).longValue());
+        assertEquals("MOVED_OUT", formerAfterPath2.get("status"));
+    }
 }
