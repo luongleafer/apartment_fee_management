@@ -28,12 +28,12 @@ describe('Profile (GET /me)', () => {
   });
 
   it('renders GET /me data (fullName/email/phone, no Age row)', async () => {
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
 
     expect((await screen.findAllByText(identity.meResponse.fullName)).length).toBeGreaterThan(0);
     expect(screen.getByText(identity.meResponse.email)).toBeInTheDocument();
     expect(screen.getByText(identity.meResponse.phone)).toBeInTheDocument();
-    expect(screen.queryByText('Age')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tuổi')).not.toBeInTheDocument();
     expect(getMe).toHaveBeenCalledTimes(1);
   });
 
@@ -51,8 +51,8 @@ describe('Profile (GET /me)', () => {
     getMe.mockResolvedValue({ ...identity.meResponse, role: 'ACCOUNTANT' });
     renderWithProviders(<Profile />);
 
-    expect(await screen.findByText('You are accountant')).toBeInTheDocument();
-    expect(screen.queryByText('You are admin')).not.toBeInTheDocument();
+    expect(await screen.findByText('Bạn là kế toán')).toBeInTheDocument();
+    expect(screen.queryByText('Bạn là quản trị viên')).not.toBeInTheDocument();
     // No fake social counts are rendered.
     expect(screen.queryByText('9.7k')).not.toBeInTheDocument();
     expect(screen.queryByText('274')).not.toBeInTheDocument();
@@ -66,20 +66,20 @@ describe('Profile (GET /me)', () => {
       phone: '0987654321',
     };
     updateMe.mockResolvedValue(updated);
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Edit profile/i }));
-    fireEvent.change(screen.getByLabelText(/Full Name/), {
+    fireEvent.click(screen.getByRole('button', { name: /Sửa hồ sơ/i }));
+    fireEvent.change(screen.getByLabelText(/Họ tên/), {
       target: { value: '  Trần Thị B  ' },
     });
     fireEvent.change(screen.getByLabelText(/Email/), {
       target: { value: '  b@example.com ' },
     });
-    fireEvent.change(screen.getByLabelText(/Phone/), {
+    fireEvent.change(screen.getByLabelText(/Số điện thoại/), {
       target: { value: '   ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(updateMe).toHaveBeenCalledTimes(1));
     expect(updateMe).toHaveBeenCalledWith({
@@ -101,14 +101,14 @@ describe('Profile (GET /me)', () => {
         errors: [{ field: 'email', message: 'Email không hợp lệ' }],
       }),
     );
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Edit profile/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Sửa hồ sơ/i }));
     fireEvent.change(screen.getByLabelText(/Email/), {
       target: { value: 'not-an-email' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     // Field error renders once under the email input (no duplicated summary).
     expect(await screen.findByText('Email không hợp lệ')).toBeInTheDocument();
@@ -116,60 +116,60 @@ describe('Profile (GET /me)', () => {
     expect(screen.getByLabelText(/Email/)).toHaveValue('not-an-email');
 
     // Cancel clears the field errors.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: /Edit profile/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    fireEvent.click(screen.getByRole('button', { name: /Sửa hồ sơ/i }));
     expect(screen.queryByText('Email không hợp lệ')).not.toBeInTheDocument();
   });
 
   it('blocks saving with an empty full name and does not call PUT /me', async () => {
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Edit profile/i }));
-    fireEvent.change(screen.getByLabelText(/Full Name/), {
+    fireEvent.click(screen.getByRole('button', { name: /Sửa hồ sơ/i }));
+    fireEvent.change(screen.getByLabelText(/Họ tên/), {
       target: { value: '   ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
-    expect(await screen.findByText('Full name is required.')).toBeInTheDocument();
+    expect(await screen.findByText('Họ tên là bắt buộc.')).toBeInTheDocument();
     expect(updateMe).not.toHaveBeenCalled();
   });
 
   it('requires password confirmation in the change-password modal', async () => {
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Change password/i }));
-    fireEvent.change(await screen.findByLabelText(/Current Password/), {
+    fireEvent.click(screen.getByRole('button', { name: /Đổi mật khẩu/i }));
+    fireEvent.change(await screen.findByLabelText(/Mật khẩu hiện tại/), {
       target: { value: 'oldpass1' },
     });
-    fireEvent.change(screen.getByLabelText(/^New Password/), {
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(
-      await screen.findByText('Please confirm your new password.'),
+      await screen.findByText('Vui lòng xác nhận mật khẩu mới.'),
     ).toBeInTheDocument();
     expect(changePassword).not.toHaveBeenCalled();
   });
 
   it('changes password voluntarily via PUT /me/password {currentPassword,newPassword}', async () => {
     changePassword.mockResolvedValue(undefined);
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Change password/i }));
-    fireEvent.change(await screen.findByLabelText(/Current Password/), {
+    fireEvent.click(screen.getByRole('button', { name: /Đổi mật khẩu/i }));
+    fireEvent.change(await screen.findByLabelText(/Mật khẩu hiện tại/), {
       target: { value: 'oldpass1' },
     });
-    fireEvent.change(screen.getByLabelText(/^New Password/), {
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.change(screen.getByLabelText(/Confirm New Password/), {
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(changePassword).toHaveBeenCalledTimes(1));
     expect(changePassword).toHaveBeenCalledWith({
@@ -189,20 +189,20 @@ describe('Profile (GET /me)', () => {
       user: { ...identity.meResponse, mustChangePassword: true },
     };
     changePassword.mockResolvedValue(fresh);
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Change password/i }));
-    fireEvent.change(await screen.findByLabelText(/Current Password/), {
+    fireEvent.click(screen.getByRole('button', { name: /Đổi mật khẩu/i }));
+    fireEvent.change(await screen.findByLabelText(/Mật khẩu hiện tại/), {
       target: { value: 'oldpass1' },
     });
-    fireEvent.change(screen.getByLabelText(/^New Password/), {
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.change(screen.getByLabelText(/Confirm New Password/), {
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(changePassword).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -222,23 +222,23 @@ describe('Profile (GET /me)', () => {
         errors: [],
       }),
     );
-    renderWithProviders(<Profile job="You are admin" />);
+    renderWithProviders(<Profile job="Bạn là quản trị viên" />);
     await screen.findByText(identity.meResponse.email);
 
-    fireEvent.click(screen.getByRole('button', { name: /Change password/i }));
-    fireEvent.change(await screen.findByLabelText(/Current Password/), {
+    fireEvent.click(screen.getByRole('button', { name: /Đổi mật khẩu/i }));
+    fireEvent.change(await screen.findByLabelText(/Mật khẩu hiện tại/), {
       target: { value: 'wrongpass1' },
     });
-    fireEvent.change(screen.getByLabelText(/^New Password/), {
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.change(screen.getByLabelText(/Confirm New Password/), {
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
       target: { value: 'newpass123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Mật khẩu hiện tại không đúng')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Current Password/)).toHaveValue('wrongpass1');
-    expect(screen.getByLabelText(/^New Password/)).toHaveValue('newpass123');
+    expect(screen.getByLabelText(/Mật khẩu hiện tại/)).toHaveValue('wrongpass1');
+    expect(screen.getByLabelText(/^Mật khẩu mới/)).toHaveValue('newpass123');
   });
 });

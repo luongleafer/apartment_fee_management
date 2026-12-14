@@ -47,38 +47,11 @@ export const billsApi = {
       .then((response) => response.data),
 };
 
-export const apartmentsApi = {
-  list: (filters) => fetchList(filters, '/apartments/list', '/apartments/filter'),
-  viewResidents: (id) =>
-    api
-      .get(`/admin/apartment-list/residents/${id}`)
-      .then((response) => response.data),
-  editDetail: (id) =>
-    api
-      .get(`/admin/apartment-list/edit-apartment/${id}`)
-      .then((response) => response.data),
-  create: (payload) =>
-    api
-      .post('/admin/apartment-list/add-apartment', payload)
-      .then((response) => response.data),
-  update: (payload) =>
-    api
-      .post('/admin/apartment-list/edit-apartment', payload)
-      .then((response) => response.data),
-  remove: (id) =>
-    api
-      .delete(`/admin/apartment-list/delete/${id}`)
-      .then((response) => response.data),
-  batchUpdateStatus: ({ ids, status }) =>
-    api
-      .post('/apartments/batch-update-status', { ids, status })
-      .then((response) => response.data),
-  exportFile: () =>
-    api
-      .get('/export/apartments', { responseType: 'blob' })
-      .then((response) => response.data),
-};
+// Apartment transport moved to services/residenceApi.js (/apartments*,
+// /apartment-owners/* per residence.md, M2-01, including the M2-05 Excel
+// export); the legacy apartmentsApi (/apartments/list,
+// /admin/apartment-list/*, batch status, export) is removed.
 
-const adminApi = { billsApi, apartmentsApi };
+const adminApi = { billsApi };
 
 export default adminApi;

@@ -54,3 +54,18 @@ export function canToggleLock(account, currentUser, rows = []) {
   if (account.status === 'LOCKED') return !isSelfUser(currentUser, account);
   return canLockUser(account, currentUser, rows);
 }
+
+/**
+ * Whether the per-row reset-password action may be offered for this account.
+ * Self-reset is blocked (identity.md rule 4 extended): an ADMIN changes their
+ * own password through the profile flow (`PUT /me/password`), because the
+ * admin endpoint sets `mustChangePassword` and revokes the caller's own
+ * session before the one-time temporary password can be used.
+ * No LAST_ADMIN branch: the caller must itself be an ADMIN, so a sole active
+ * ADMIN target can only ever be the caller, which the self check already
+ * covers (and the page-local row scan would misread filtered pages).
+ */
+export function canResetPassword(account, currentUser) {
+  if (!account) return false;
+  return !isSelfUser(currentUser, account);
+}

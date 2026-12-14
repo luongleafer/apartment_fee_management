@@ -89,19 +89,19 @@ async function renderScreen(content, overrides) {
 }
 
 function fillCreateForm() {
-  fireEvent.change(screen.getByLabelText(/Username/), {
+  fireEvent.change(screen.getByLabelText(/Tên đăng nhập/), {
     target: { value: 'newuser' },
   });
-  fireEvent.change(screen.getByLabelText(/Full Name/), {
+  fireEvent.change(screen.getByLabelText(/Họ và tên/), {
     target: { value: 'New User' },
   });
   fireEvent.change(screen.getByLabelText(/Email/), {
     target: { value: 'new@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/Phone/), {
+  fireEvent.change(screen.getByLabelText(/Số điện thoại/), {
     target: { value: '0911111111' },
   });
-  fireEvent.change(screen.getByLabelText(/Role/), {
+  fireEvent.change(screen.getByLabelText(/Vai trò/), {
     target: { value: 'STAFF' },
   });
 }
@@ -145,9 +145,9 @@ describe('Account administration screen (contract-mocked)', () => {
     renderWithProviders(<Settings />);
     expect(await screen.findByText('ketoan01')).toBeInTheDocument();
     expect(screen.getByText('bqt@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/1–2 of 3/)).toBeInTheDocument();
+    expect(screen.getByText(/1–2 trong 3/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
 
     await waitFor(() =>
       expect(listAdminUsers).toHaveBeenCalledWith(
@@ -160,19 +160,19 @@ describe('Account administration screen (contract-mocked)', () => {
   it('renders no delete or batch-delete controls', async () => {
     await renderScreen([identity.account]);
     expect(
-      screen.queryByRole('button', { name: /delete/i }),
+      screen.queryByRole('button', { name: /xóa/i }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/batch/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/select/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/hàng loạt/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/chọn/i)).not.toBeInTheDocument();
   });
 
   it('creates (generated, default) with exactly {username,fullName,email,phone,role} and reveals the one-time temporary password', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
-    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
-    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
+    expect(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/)).toBeChecked();
+    expect(screen.getByLabelText(/Mật khẩu tạm thời/)).toBeDisabled();
     fillCreateForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(createAdminUser).toHaveBeenCalledTimes(1));
     expect(createAdminUser).toHaveBeenCalledWith({
@@ -188,15 +188,15 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(
       await screen.findByText(identity.createdAccountResponse.temporaryPassword),
     ).toBeInTheDocument();
-    expect(screen.getByText(/shown only once/)).toBeInTheDocument();
+    expect(screen.getByText(/chỉ hiển thị một lần/)).toBeInTheDocument();
     const writeText = mockClipboard();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sao chép' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
         identity.createdAccountResponse.temporaryPassword,
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     await waitFor(() =>
       expect(
         screen.queryByText(identity.createdAccountResponse.temporaryPassword),
@@ -205,10 +205,10 @@ describe('Account administration screen (contract-mocked)', () => {
 
     // Reopening the create modal must not flash the old temporary password,
     // and "Generate random password" defaults back to checked.
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
-    expect(screen.getByLabelText(/Username/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
-    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
+    expect(screen.getByLabelText(/Tên đăng nhập/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/)).toBeChecked();
+    expect(screen.getByLabelText(/Mật khẩu tạm thời/)).toBeDisabled();
     expect(
       screen.queryByText(identity.createdAccountResponse.temporaryPassword),
     ).not.toBeInTheDocument();
@@ -217,21 +217,21 @@ describe('Account administration screen (contract-mocked)', () => {
   it('create with admin-entered password validates it, sends it, and closes on null temporaryPassword response', async () => {
     createAdminUser.mockResolvedValue(identity.createdAccountResponseAdminSet);
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
     fillCreateForm();
-    fireEvent.click(screen.getByLabelText(/Generate random password/));
-    const pwInput = screen.getByLabelText(/Temporary Password/);
+    fireEvent.click(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/));
+    const pwInput = screen.getByLabelText(/Mật khẩu tạm thời/);
     expect(pwInput).not.toBeDisabled();
 
     // Empty admin-entered password: client validation, no API call.
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(
-      await screen.findByText(/New password is required/),
+      await screen.findByText(/Mật khẩu mới là bắt buộc/),
     ).toBeInTheDocument();
     expect(createAdminUser).not.toHaveBeenCalled();
 
     fireEvent.change(pwInput, { target: { value: 'newpass123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(createAdminUser).toHaveBeenCalledTimes(1));
     expect(createAdminUser).toHaveBeenCalledWith({
@@ -244,27 +244,27 @@ describe('Account administration screen (contract-mocked)', () => {
     });
     // null in the 201 body = admin-set password: success close, no reveal.
     await waitFor(() =>
-      expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument(),
+      expect(screen.queryByLabelText(/Tên đăng nhập/)).not.toBeInTheDocument(),
     );
-    expect(screen.queryByText(/shown only once/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/chỉ hiển thị một lần/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xong' })).not.toBeInTheDocument();
   });
 
   it('create re-checking "Generate random password" clears the typed password and sends no temporaryPassword key', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
     fillCreateForm();
-    fireEvent.click(screen.getByLabelText(/Generate random password/));
-    const pwInput = screen.getByLabelText(/Temporary Password/);
+    fireEvent.click(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/));
+    const pwInput = screen.getByLabelText(/Mật khẩu tạm thời/);
     fireEvent.change(pwInput, { target: { value: 'newpass123' } });
     expect(pwInput).toHaveValue('newpass123');
 
-    fireEvent.click(screen.getByLabelText(/Generate random password/));
-    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
+    fireEvent.click(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/));
+    expect(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/)).toBeChecked();
     expect(pwInput).toBeDisabled();
     expect(pwInput).toHaveValue('');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(createAdminUser).toHaveBeenCalledTimes(1));
     expect(createAdminUser).toHaveBeenCalledWith({
       username: 'newuser',
@@ -279,29 +279,29 @@ describe('Account administration screen (contract-mocked)', () => {
   it('create without a returned temporaryPassword shows a notice instead of closing silently', async () => {
     createAdminUser.mockResolvedValue(identity.account);
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
     fillCreateForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(
-      await screen.findByText(/did not return a temporary password/),
+      await screen.findByText(/không trả về mật khẩu tạm thời/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('button', { name: 'Sao chép' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xong' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     await waitFor(() =>
       expect(
-        screen.queryByText(/did not return a temporary password/),
+        screen.queryByText(/không trả về mật khẩu tạm thời/),
       ).not.toBeInTheDocument(),
     );
   });
 
   it('creates without email, sending email:null', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
     fillCreateForm();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(createAdminUser).toHaveBeenCalledTimes(1));
     expect(createAdminUser).toHaveBeenCalledWith({
@@ -322,13 +322,13 @@ describe('Account administration screen (contract-mocked)', () => {
       }),
     );
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
     fillCreateForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Username đã tồn tại')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Username/)).toHaveValue('newuser');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Tên đăng nhập/)).toHaveValue('newuser');
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
   });
 
   it('maps 400 VALIDATION_ERROR errors[] onto fields and retains input', async () => {
@@ -340,9 +340,9 @@ describe('Account administration screen (contract-mocked)', () => {
       }),
     );
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getByRole('button', { name: /New Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản mới/ }));
     fillCreateForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Email không hợp lệ')).toBeInTheDocument();
     expect(screen.getByLabelText(/Email/)).toHaveValue('new@example.com');
@@ -350,20 +350,20 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('edits with exactly {fullName,email,phone} after fetching detail', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sửa' })[0]);
     expect(await screen.findByDisplayValue('Nguyễn Văn A')).toBeInTheDocument();
     expect(getAdminUser).toHaveBeenCalledWith(3);
 
-    fireEvent.change(screen.getByLabelText(/Full Name/), {
+    fireEvent.change(screen.getByLabelText(/Họ và tên/), {
       target: { value: 'Edited Name' },
     });
     fireEvent.change(screen.getByLabelText(/Email/), {
       target: { value: 'edited@example.com' },
     });
-    fireEvent.change(screen.getByLabelText(/Phone/), {
+    fireEvent.change(screen.getByLabelText(/Số điện thoại/), {
       target: { value: '0922222222' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(updateAdminUser).toHaveBeenCalledTimes(1));
     expect(updateAdminUser).toHaveBeenCalledWith(3, {
@@ -375,11 +375,11 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('edits without email, sending email:null', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sửa' })[0]);
     expect(await screen.findByDisplayValue('Nguyễn Văn A')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(updateAdminUser).toHaveBeenCalledTimes(1));
     expect(updateAdminUser).toHaveBeenCalledWith(3, {
@@ -391,19 +391,19 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('views account detail via GET /admin/users/{id}', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
-    expect(await screen.findByText(/Role:/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem' })[0]);
+    expect(await screen.findByText(/Vai trò:/)).toBeInTheDocument();
     expect(getAdminUser).toHaveBeenCalledWith(3);
   });
 
   it('changes role via its own modal/action', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Change role' })[0]);
-    const roleSelects = await screen.findAllByLabelText(/Role/);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đổi vai trò' })[0]);
+    const roleSelects = await screen.findAllByLabelText(/Vai trò/);
     fireEvent.change(roleSelects[roleSelects.length - 1], {
       target: { value: 'STAFF' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(changeAdminUserRole).toHaveBeenCalledTimes(1));
     expect(changeAdminUserRole).toHaveBeenCalledWith(3, { role: 'STAFF' });
@@ -411,8 +411,8 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('locks via PUT status {status:LOCKED} after confirmation', async () => {
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
-    const locks = await screen.findAllByRole('button', { name: 'Lock' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Khóa' })[0]);
+    const locks = await screen.findAllByRole('button', { name: 'Khóa' });
     fireEvent.click(locks[locks.length - 1]);
 
     await waitFor(() => expect(changeAdminUserStatus).toHaveBeenCalledTimes(1));
@@ -423,8 +423,8 @@ describe('Account administration screen (contract-mocked)', () => {
   it('unlocks a LOCKED account with {status:ACTIVE}', async () => {
     const locked = { ...identity.account, status: 'LOCKED' };
     await renderScreen([locked]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Unlock' })[0]);
-    const unlocks = await screen.findAllByRole('button', { name: 'Unlock' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mở khóa' })[0]);
+    const unlocks = await screen.findAllByRole('button', { name: 'Mở khóa' });
     fireEvent.click(unlocks[unlocks.length - 1]);
 
     await waitFor(() =>
@@ -437,16 +437,16 @@ describe('Account administration screen (contract-mocked)', () => {
   it('resets password (generated, default) with no body and reveals the returned temporary password', async () => {
     await renderScreen([identity.account]);
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Reset password' })[0],
+      screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' })[0],
     );
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
     expect(
-      screen.getByText(/existing sessions and tokens are revoked/),
+      screen.getByText(/các phiên đăng nhập và token hiện có sẽ bị thu hồi/),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
-    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
+    expect(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/)).toBeChecked();
+    expect(screen.getByLabelText(/Mật khẩu tạm thời/)).toBeDisabled();
 
-    const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
+    const resetSubmits = screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' });
     fireEvent.click(resetSubmits[resetSubmits.length - 1]);
     await waitFor(() =>
       expect(resetAdminUserPassword).toHaveBeenCalledTimes(1),
@@ -457,15 +457,15 @@ describe('Account administration screen (contract-mocked)', () => {
     expect(
       await screen.findByText(identity.resetPasswordResponse.temporaryPassword),
     ).toBeInTheDocument();
-    expect(screen.getByText(/shown only once/)).toBeInTheDocument();
+    expect(screen.getByText(/chỉ hiển thị một lần/)).toBeInTheDocument();
     const writeText = mockClipboard();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sao chép' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
         identity.resetPasswordResponse.temporaryPassword,
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     await waitFor(() =>
       expect(
         screen.queryByText(identity.resetPasswordResponse.temporaryPassword),
@@ -474,10 +474,10 @@ describe('Account administration screen (contract-mocked)', () => {
 
     // Reopening the reset modal must not flash the old temporary password,
     // and "Generate random password" defaults back to checked.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' })[0]);
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Generate random password/)).toBeChecked();
-    expect(screen.getByLabelText(/Temporary Password/)).toBeDisabled();
+    expect(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/)).toBeChecked();
+    expect(screen.getByLabelText(/Mật khẩu tạm thời/)).toBeDisabled();
     expect(
       screen.queryByText(identity.resetPasswordResponse.temporaryPassword),
     ).not.toBeInTheDocument();
@@ -486,17 +486,17 @@ describe('Account administration screen (contract-mocked)', () => {
   it('reset with admin-entered password sends it and closes on null temporaryPassword response', async () => {
     resetAdminUserPassword.mockResolvedValue(identity.resetPasswordResponseAdminSet);
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' })[0]);
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(/Generate random password/));
-    const pwInput = screen.getByLabelText(/Temporary Password/);
+    fireEvent.click(screen.getByLabelText(/Tạo mật khẩu ngẫu nhiên/));
+    const pwInput = screen.getByLabelText(/Mật khẩu tạm thời/);
     expect(pwInput).not.toBeDisabled();
 
     // Blank admin-entered password: client validation, no API call.
-    let submits = screen.getAllByRole('button', { name: 'Reset password' });
+    let submits = screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' });
     fireEvent.click(submits[submits.length - 1]);
     expect(
-      await screen.findByText(/New password is required/),
+      await screen.findByText(/Mật khẩu mới là bắt buộc/),
     ).toBeInTheDocument();
     expect(resetAdminUserPassword).not.toHaveBeenCalled();
 
@@ -504,11 +504,11 @@ describe('Account administration screen (contract-mocked)', () => {
     fireEvent.change(pwInput, { target: { value: 'newpass123' } });
     await waitFor(() =>
       expect(
-        screen.queryByText(/New password is required/),
+        screen.queryByText(/Mật khẩu mới là bắt buộc/),
       ).not.toBeInTheDocument(),
     );
 
-    const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
+    const resetSubmits = screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' });
     fireEvent.click(resetSubmits[resetSubmits.length - 1]);
     await waitFor(() =>
       expect(resetAdminUserPassword).toHaveBeenCalledTimes(1),
@@ -519,39 +519,42 @@ describe('Account administration screen (contract-mocked)', () => {
     await waitFor(() =>
       expect(screen.queryByText(/mustChangePassword/)).not.toBeInTheDocument(),
     );
-    expect(screen.queryByText(/shown only once/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/chỉ hiển thị một lần/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xong' })).not.toBeInTheDocument();
   });
 
   it('reset without a returned temporaryPassword shows a notice instead of closing silently', async () => {
     resetAdminUserPassword.mockResolvedValue({});
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' })[0]);
     expect(await screen.findByText(/mustChangePassword/)).toBeInTheDocument();
-    const resetSubmits = screen.getAllByRole('button', { name: 'Reset password' });
+    const resetSubmits = screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' });
     fireEvent.click(resetSubmits[resetSubmits.length - 1]);
 
     expect(
-      await screen.findByText(/did not return a temporary password/),
+      await screen.findByText(/không trả về mật khẩu tạm thời/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('button', { name: 'Sao chép' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xong' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     await waitFor(() =>
       expect(
-        screen.queryByText(/did not return a temporary password/),
+        screen.queryByText(/không trả về mật khẩu tạm thời/),
       ).not.toBeInTheDocument(),
     );
   });
 
-  it('disables lock/demote for the current user row (identity by id)', async () => {
+  it('disables lock/demote/reset for the current user row (identity by id)', async () => {
     seedSession({ ...adminMe, id: 3 });
     await renderScreen([identity.account, identity.adminAccount]);
-    const lockButtons = screen.getAllByRole('button', { name: 'Lock' });
+    const lockButtons = screen.getAllByRole('button', { name: 'Khóa' });
     expect(lockButtons[0]).toBeDisabled();
     expect(
-      screen.getAllByRole('button', { name: 'Change role' })[0],
+      screen.getAllByRole('button', { name: 'Đổi vai trò' })[0],
     ).toBeDisabled();
+    const resetButtons = screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' });
+    expect(resetButtons[0]).toBeDisabled();
+    expect(resetButtons[1]).not.toBeDisabled();
   });
 
   it('surfaces 422 SELF_MODIFICATION_NOT_ALLOWED without corrupting the table', async () => {
@@ -563,8 +566,8 @@ describe('Account administration screen (contract-mocked)', () => {
       }),
     );
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
-    const locks = await screen.findAllByRole('button', { name: 'Lock' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Khóa' })[0]);
+    const locks = await screen.findAllByRole('button', { name: 'Khóa' });
     fireEvent.click(locks[locks.length - 1]);
 
     expect(
@@ -576,10 +579,14 @@ describe('Account administration screen (contract-mocked)', () => {
 
   it('disables lock/demote for the sole ACTIVE ADMIN row', async () => {
     await renderScreen([identity.adminAccount, identity.account]);
-    expect(screen.getAllByRole('button', { name: 'Lock' })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Khóa' })[0]).toBeDisabled();
     expect(
-      screen.getAllByRole('button', { name: 'Change role' })[0],
+      screen.getAllByRole('button', { name: 'Đổi vai trò' })[0],
     ).toBeDisabled();
+    // Reset-password has no LAST_ADMIN rule: the caller is another ADMIN.
+    expect(
+      screen.getAllByRole('button', { name: 'Đặt lại mật khẩu' })[0],
+    ).not.toBeDisabled();
   });
 
   it('surfaces 422 LAST_ADMIN when another active ADMIN exists but the server rejects', async () => {
@@ -591,8 +598,8 @@ describe('Account administration screen (contract-mocked)', () => {
       }),
     );
     await renderScreen([identity.adminAccount, otherAdmin]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[1]);
-    const locks = await screen.findAllByRole('button', { name: 'Lock' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Khóa' })[1]);
+    const locks = await screen.findAllByRole('button', { name: 'Khóa' });
     fireEvent.click(locks[locks.length - 1]);
 
     expect(
@@ -609,19 +616,19 @@ describe('Account administration screen (contract-mocked)', () => {
     seedSession({ ...adminMe, id: 7, role: 'ACCOUNTANT' });
     await renderScreen([identity.account]);
     expect(
-      screen.queryByRole('button', { name: /New Account/i }),
+      screen.queryByRole('button', { name: /Tài khoản mới/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Edit' }),
+      screen.queryByRole('button', { name: 'Sửa' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Lock' }),
+      screen.queryByRole('button', { name: 'Khóa' }),
     ).not.toBeInTheDocument();
   });
 
   it('M3: applying a filter keeps the typed keyword in both query and search box', async () => {
     await renderScreen([identity.account]);
-    fireEvent.change(screen.getByLabelText('Search accounts'), {
+    fireEvent.change(screen.getByLabelText('Tìm kiếm tài khoản'), {
       target: { value: 'abc' },
     });
     await waitFor(() =>
@@ -630,16 +637,16 @@ describe('Account administration screen (contract-mocked)', () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
     // Modal is seeded from the applied search term.
     expect(
-      await screen.findByPlaceholderText('Search username or full name'),
+      await screen.findByPlaceholderText('Tìm kiếm tên đăng nhập hoặc họ và tên'),
     ).toHaveValue('abc');
-    const roleSelects = screen.getAllByLabelText(/Role/);
+    const roleSelects = screen.getAllByLabelText(/Vai trò/);
     fireEvent.change(roleSelects[roleSelects.length - 1], {
       target: { value: 'ADMIN' },
     });
-    const filterButtons = screen.getAllByRole('button', { name: 'Filter' });
+    const filterButtons = screen.getAllByRole('button', { name: 'Lọc' });
     fireEvent.click(filterButtons[filterButtons.length - 1]);
 
     await waitFor(() =>
@@ -647,12 +654,12 @@ describe('Account administration screen (contract-mocked)', () => {
         expect.objectContaining({ keyword: 'abc', role: 'ADMIN', page: 0 }),
       ),
     );
-    expect(screen.getByLabelText('Search accounts')).toHaveValue('abc');
+    expect(screen.getByLabelText('Tìm kiếm tài khoản')).toHaveValue('abc');
   });
 
   it('M3: reset+apply in the filter modal clears both query and search box', async () => {
     await renderScreen([identity.account]);
-    fireEvent.change(screen.getByLabelText('Search accounts'), {
+    fireEvent.change(screen.getByLabelText('Tìm kiếm tài khoản'), {
       target: { value: 'abc' },
     });
     await waitFor(() =>
@@ -661,10 +668,10 @@ describe('Account administration screen (contract-mocked)', () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đặt lại' }));
     const callsBeforeApply = listAdminUsers.mock.calls.length;
-    const filterButtons = screen.getAllByRole('button', { name: 'Filter' });
+    const filterButtons = screen.getAllByRole('button', { name: 'Lọc' });
     fireEvent.click(filterButtons[filterButtons.length - 1]);
 
     await waitFor(() => {
@@ -682,7 +689,7 @@ describe('Account administration screen (contract-mocked)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Search accounts')).toHaveValue('');
+      expect(screen.getByLabelText('Tìm kiếm tài khoản')).toHaveValue('');
     });
   });
 
@@ -698,13 +705,13 @@ describe('Account administration screen (contract-mocked)', () => {
     renderWithProviders(<Settings />);
     await screen.findByText('ketoan01');
 
-    const pageButtons = screen.getAllByRole('button', { name: /^Page \d+$/ });
+    const pageButtons = screen.getAllByRole('button', { name: /^Trang \d+$/ });
     expect(pageButtons.length).toBeLessThanOrEqual(7);
-    expect(screen.getByRole('button', { name: 'Page 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Page 50' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Trang 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trang 50' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trước' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Page 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trang 3' }));
     await waitFor(() =>
       expect(listAdminUsers).toHaveBeenCalledWith(
         expect.objectContaining({ page: 2 }),
@@ -724,8 +731,8 @@ describe('Account administration screen (contract-mocked)', () => {
     renderWithProviders(<Settings />);
     await screen.findByText('ketoan01');
 
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Previous' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Trước' })).not.toBeDisabled();
   });
 
   it('M4: empty result renders an empty state and no page buttons', async () => {
@@ -734,13 +741,13 @@ describe('Account administration screen (contract-mocked)', () => {
     );
     renderWithProviders(<Settings />);
 
-    expect(await screen.findByText('No accounts found.')).toBeInTheDocument();
-    expect(screen.getByText('0 of 0')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy tài khoản nào.')).toBeInTheDocument();
+    expect(screen.getByText('0 trong 0')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /^Page \d+$/ }),
+      screen.queryByRole('button', { name: /^Trang \d+$/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Trước' })).toBeDisabled();
   });
 
   it('L1: detail-fetch failure uses detailError and survives opening the lock modal', async () => {
@@ -752,14 +759,14 @@ describe('Account administration screen (contract-mocked)', () => {
       }),
     );
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem' })[0]);
 
     expect(
       (await screen.findAllByText('Account not found')).length,
     ).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
-    expect(await screen.findByText(/Confirm Lock/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Khóa' })[0]);
+    expect(await screen.findByText(/Xác nhận khóa/)).toBeInTheDocument();
     expect(screen.getAllByText('Account not found').length).toBeGreaterThan(0);
   });
 
@@ -772,8 +779,8 @@ describe('Account administration screen (contract-mocked)', () => {
         }),
     );
     await renderScreen([identity.account]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Lock' })[0]);
-    const locks = await screen.findAllByRole('button', { name: 'Lock' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Khóa' })[0]);
+    const locks = await screen.findAllByRole('button', { name: 'Khóa' });
     fireEvent.click(locks[locks.length - 1]);
     fireEvent.click(locks[locks.length - 1]);
 

@@ -31,6 +31,7 @@ import {
   import PaymentModal from './PaymentModal';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
+import { formatEnumLabel } from 'utils/formatters';
   
   const columnHelper = createColumnHelper();
   
@@ -63,8 +64,8 @@ import BaseModal from 'components/modals/BaseModal';
   
         if (response.status === 200) {
           toast({
-            title: 'Payment Submitted!',
-            description: 'Your payment has been successfully submitted.',
+            title: 'Đã gửi thanh toán!',
+            description: 'Thanh toán của bạn đã được gửi thành công.',
             status: 'success',
             duration: 2000,
             isClosable: true,
@@ -74,10 +75,10 @@ import BaseModal from 'components/modals/BaseModal';
         }
       } catch (err) {
         console.error('Submit Error:', err);
-        const errorMessage = err.response?.data?.message || 'Error in server, please try later.';
+        const errorMessage = err.response?.data?.message || 'Lỗi máy chủ, vui lòng thử lại sau.';
         setError([errorMessage]);
         toast({
-          title: 'Payment Failed!',
+          title: 'Thanh toán thất bại!',
           description: errorMessage,
           status: 'error',
           duration: 2000,
@@ -113,14 +114,7 @@ import BaseModal from 'components/modals/BaseModal';
       setCurrentPage(1);
     }, [searchTerm, originalData]);
   
-    const formatBillType = (value) => {
-      if (!value) return value;
-      return value
-        .toLowerCase()
-        .split('_')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
-    };
+    const formatBillType = (value) => formatEnumLabel(value);
   
     const generateColumns = (columnsConfig) => {
       const dataColumns = columnsConfig.map(({ Header, accessor }) =>
@@ -137,33 +131,33 @@ import BaseModal from 'components/modals/BaseModal';
               let statusText, icon, iconColor;
               switch (value) {
                 case 'PENDING':
-                  statusText = 'Pending';
+                  statusText = formatEnumLabel(value);
                   icon = MdHourglassEmpty;
                   iconColor = 'yellow.500';
                   break;
                 case 'IN_PROGRESS':
-                  statusText = 'In Progress';
+                  statusText = formatEnumLabel(value);
                   icon = MdAutorenew;
                   iconColor = 'blue.500';
                   break;
                 case 'PAID':
-                  statusText = 'Paid';
+                  statusText = formatEnumLabel(value);
                   icon = MdCheckCircle;
                   iconColor = 'green.500';
                   break;
                 case 'OVERDUE':
-                  statusText = 'Overdue';
+                  statusText = formatEnumLabel(value);
                   icon = MdCancel;
                   iconColor = 'red.500';
                   break;
                 case 'UNPAID':
-                  statusText = 'Unpaid';
+                  statusText = formatEnumLabel(value);
                   icon = MdCancel;
                   iconColor = 'red.500';
                   break;
                 default:
                   console.warn('Unexpected status value:', value);
-                  statusText = String(value);
+                  statusText = formatEnumLabel(value);
                   icon = null;
                   iconColor = textColor;
               }
@@ -204,7 +198,7 @@ import BaseModal from 'components/modals/BaseModal';
                           contentDisclosure.onOpen();
                         }}
                       >
-                        View more
+                        Xem thêm
                       </Link>
                     </Text>
                   </Flex>
@@ -229,7 +223,7 @@ import BaseModal from 'components/modals/BaseModal';
         id: 'action',
         header: () => (
           <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-            ACTION
+            Thao tác
           </Text>
         ),
         cell: (info) => {
@@ -250,7 +244,7 @@ import BaseModal from 'components/modals/BaseModal';
                 onOpen();
               }}
             >
-              Pay
+              Thanh toán
             </Button>
           );
         },
@@ -291,7 +285,7 @@ import BaseModal from 'components/modals/BaseModal';
               lineHeight="100%"
               mr="12px"
             >
-              Your Bills
+              Hóa đơn của bạn
             </Text>
           </Flex>
         </Flex>
@@ -300,7 +294,7 @@ import BaseModal from 'components/modals/BaseModal';
           <>
             <Box px="25px" mb="12px">
               <Input
-                placeholder="Search by bill title..."
+                placeholder="Tìm theo tiêu đề hóa đơn..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 size="md"
@@ -363,7 +357,7 @@ import BaseModal from 'components/modals/BaseModal';
                 isDisabled={currentPage === 1}
                 mr={2}
               >
-                Previous
+                Trước
               </Button>
               {[...Array(totalPages)].map((_, index) => (
                 <Button
@@ -382,7 +376,7 @@ import BaseModal from 'components/modals/BaseModal';
                 isDisabled={currentPage === totalPages}
                 ml={2}
               >
-                Next
+                Sau
               </Button>
             </Flex>
           </>
@@ -397,10 +391,10 @@ import BaseModal from 'components/modals/BaseModal';
         <BaseModal
           isOpen={contentDisclosure.isOpen}
           onClose={contentDisclosure.onClose}
-          title="Full Bill Details"
+          title="Chi tiết hóa đơn đầy đủ"
           size="2xl"
           footer={
-            <ActionButton onClick={contentDisclosure.onClose}>Close</ActionButton>
+            <ActionButton onClick={contentDisclosure.onClose}>Đóng</ActionButton>
           }
         >
           <Text>{selectedContent}</Text>

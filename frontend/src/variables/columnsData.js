@@ -42,19 +42,19 @@ export const columnsDataColumns = [
     accessor: "id",
   },
   {
-    Header: "USERNAME",
+    Header: "TÊN ĐĂNG NHẬP",
     accessor: "name",
   },
   {
-    Header: "ROLE",
+    Header: "VAI TRÒ",
     accessor: "role",
   },
   {
-    Header: "DATE CREATED",
+    Header: "NGÀY TẠO",
     accessor: "dateCreated",
   },
   {
-    Header: "STATUS",
+    Header: "TRẠNG THÁI",
     accessor: "activation",
   },
 ];
@@ -65,27 +65,27 @@ export const columnsAppartmentDataColumns = [
     accessor: "id",
   },
   {
-    Header: "APARTMENT NUMBER",
+    Header: "SỐ CĂN HỘ",
     accessor: "apartmentNumber",
   },
   {
-    Header: "ROOM NUMBER",
+    Header: "SỐ PHÒNG",
     accessor: "roomNumber",
   },
   {
-    Header: "AREA (m²)",
+    Header: "DIỆN TÍCH (m²)",
     accessor: "area",
   },
   {
-    Header: "FLOOR",
+    Header: "TẦNG",
     accessor: "floor",
   },
   {
-    Header: "STATUS",
+    Header: "TRẠNG THÁI",
     accessor: "status",
   },
   {
-    Header: "TYPE",
+    Header: "LOẠI",
     accessor: "type",
   },
 ];
@@ -96,31 +96,31 @@ export const columnsBillDataColumns = [
     accessor: "id",
   },
   {
-    Header: "APARTMENT NUMBER",
+    Header: "SỐ CĂN HỘ",
     accessor: "apartmentNumber",
   },
   {
-    Header: "BILL TYPE",
+    Header: "LOẠI HÓA ĐƠN",
     accessor: "billType",
   },
   {
-    Header: "Amount (VND)",
+    Header: "Số tiền (VND)",
     accessor: "amount",
   },
   {
-    Header: "DUE DATE",
+    Header: "HẠN NỘP",
     accessor: "dueDate",
   },
   {
-    Header: "DESCRIPTION",
+    Header: "MÔ TẢ",
     accessor: "description",
   },
   {
-    Header: "STATUS",
+    Header: "TRẠNG THÁI",
     accessor: "status",
   },
   {
-    Header: "CREATED AT",
+    Header: "NGÀY TẠO",
     accessor: "createdAt",
   },
 ];

@@ -12,12 +12,12 @@ const PaymentModal = ({ isOpen, onClose }) => {
       size="lg"
       title={
         <Text fontSize="lg" fontWeight="700" color={textColor}>
-          Payment
+          Thanh toán
         </Text>
       }
       footer={
         <ActionButton variant="whiteBrand" onClick={onClose}>
-          Close
+          Đóng
         </ActionButton>
       }
     >

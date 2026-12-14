@@ -162,7 +162,7 @@ export default function ColumnTable({
     } catch (error) {
       const parsed = parseApiError(error);
       toast({
-        title: 'Failed!',
+        title: 'Thất bại!',
         description: parsed.message,
         status: 'error',
         duration: 3000,
@@ -238,7 +238,7 @@ export default function ColumnTable({
       const parsed = parseApiError(error);
       setStatusError(parsed.message);
       toast({
-        title: 'Action failed!',
+        title: 'Thao tác thất bại!',
         description: parsed.message,
         status: 'error',
         duration: 3000,
@@ -253,7 +253,7 @@ export default function ColumnTable({
     <Card flexDirection="column" w="100%" px="0px" overflowX={{ sm: 'scroll', lg: 'hidden' }}>
       <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
         <Text color={textColor} fontSize="22px" fontWeight="700" lineHeight="100%">
-          User Account Table
+          Bảng tài khoản người dùng
         </Text>
       </Flex>
 
@@ -261,16 +261,16 @@ export default function ColumnTable({
         <Flex align="center" gap="8px" flexWrap="wrap">
           {canManage && (
             <ActionButton leftIcon={<FiPlus />} onClick={openCreate}>
-              New Account
+              Tài khoản mới
             </ActionButton>
           )}
           <ActionButton variant="whiteBrand" onClick={filterModal.onOpen}>
-            Filter
+            Lọc
           </ActionButton>
         </Flex>
         <Input
-          aria-label="Search accounts"
-          placeholder="Search by username or full name"
+          aria-label="Tìm kiếm tài khoản"
+          placeholder="Tìm theo tên đăng nhập hoặc họ và tên"
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
@@ -318,7 +318,7 @@ export default function ColumnTable({
                 ))}
                 <Th pe="10px" borderColor={borderColor}>
                   <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-                    Actions
+                    Thao tác
                   </Text>
                 </Th>
               </Tr>
@@ -328,7 +328,7 @@ export default function ColumnTable({
                 <Tr>
                   <Td colSpan={columnsConfig.length + 1} textAlign="center">
                     <Text color={textColor} fontSize="sm" py="16px">
-                      No accounts found.
+                      Không tìm thấy tài khoản nào.
                     </Text>
                   </Td>
                 </Tr>
@@ -372,7 +372,7 @@ export default function ColumnTable({
 
           <Flex justifyContent="center" align="center" gap="8px" mt={4} mb={4} flexWrap="wrap">
             <Text fontSize="sm" color={textColor}>
-              {totalElements === 0 ? '0 of 0' : `${from}–${to} of ${totalElements}`}
+              {totalElements === 0 ? '0 trong 0' : `${from}–${to} trong ${totalElements}`}
             </Text>
             <Button
               onClick={() => changePage(Math.max(page - 1, 0))}
@@ -380,7 +380,7 @@ export default function ColumnTable({
               size="sm"
               variant="outline"
             >
-              Previous
+              Trước
             </Button>
             {getPaginationItems(page, totalPages).map((item, index) =>
               item === 'ellipsis' ? (
@@ -389,7 +389,7 @@ export default function ColumnTable({
                   isDisabled
                   size="sm"
                   variant="outline"
-                  aria-label="More pages"
+                  aria-label="Thêm trang"
                 >
                   …
                 </Button>
@@ -399,7 +399,7 @@ export default function ColumnTable({
                   onClick={() => changePage(item)}
                   variant={page === item ? 'solid' : 'outline'}
                   size="sm"
-                  aria-label={`Page ${item + 1}`}
+                  aria-label={`Trang ${item + 1}`}
                   aria-current={page === item ? 'page' : undefined}
                 >
                   {item + 1}
@@ -412,7 +412,7 @@ export default function ColumnTable({
               size="sm"
               variant="outline"
             >
-              Next
+              Sau
             </Button>
           </Flex>
         </>
@@ -451,13 +451,14 @@ export default function ColumnTable({
       <ConfirmModal
         isOpen={statusModal.isOpen}
         onClose={statusModal.onClose}
-        title={statusTarget?.status === 'ACTIVE' ? 'Confirm Lock' : 'Confirm Unlock'}
+        title={statusTarget?.status === 'ACTIVE' ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
         message={
           statusTarget?.status === 'ACTIVE'
-            ? `Lock account ${statusTarget?.username || ''}?`
-            : `Unlock account ${statusTarget?.username || ''}?`
+            ? `Khóa tài khoản ${statusTarget?.username || ''}?`
+            : `Mở khóa tài khoản ${statusTarget?.username || ''}?`
         }
-        confirmLabel={statusTarget?.status === 'ACTIVE' ? 'Lock' : 'Unlock'}
+        confirmLabel={statusTarget?.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+        cancelLabel="Hủy"
         onConfirm={confirmStatusToggle}
         isConfirming={mutations.changeStatus.isPending}
       />

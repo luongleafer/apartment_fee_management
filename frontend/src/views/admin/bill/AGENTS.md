@@ -6,13 +6,14 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > **Legacy baseline:** this folder is the legacy manual-bill screen until M4.
 > The target obligations/payments contract — including the removal of manual
 > bill CRUD — is owned by
-> [billing.md](../../../../../docs/knowledge-base/modules/billing.md) (periods in
+> [billing.md#api](../../../../../docs/knowledge-base/modules/billing.md#api) (periods in
 > [fee.md](../../../../../docs/knowledge-base/modules/fee.md)). Note ADR 0009
 > ([00-overview item 6](../../../../../docs/knowledge-base/00-overview.md#các-điểm-cần-chốt),
-> settled): obligations/payments attach to the apartment and `household_id` is
-> only a snapshot — but billing.md's table/example still say household-scoped
-> (`GET /households/{id}/obligations`, `POST /payments` `householdId`). That
-> conflict is flagged for the billing owner in PROGRESS open decision 7; do not
+> settled): billing.md is now apartment-scoped (`apartment_id NOT NULL` :28,
+> `household_id` snapshot :29; payment `apartment_id` :55). ONLY residue vs
+> ADR 0009: `GET /households/{id}/obligations` (table :120, section :216) +
+> `householdId` in the `POST /payments` body (:237). That
+> conflict is flagged for the billing owner (Lượng) in PROGRESS open decision 7; do not
 > guess a replacement path here.
 
 ## Files

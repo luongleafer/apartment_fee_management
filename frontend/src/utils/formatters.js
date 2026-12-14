@@ -69,14 +69,26 @@ export const ENUM_LABELS = Object.freeze({
   // Household / resident
   MOVED_OUT: 'Đã chuyển đi',
   PERMANENT: 'Thường trú',
+  TEMPORARY: 'Tạm trú',
   TEMPORARY_RESIDENT: 'Tạm trú',
   TEMPORARILY_ABSENT: 'Tạm vắng',
   DECEASED: 'Đã mất',
+  // relationToHead (residence.md resident table)
+  HEAD: 'Chủ hộ',
+  SPOUSE: 'Vợ/Chồng',
+  CHILD: 'Con',
+  PARENT: 'Cha/Mẹ',
+  SIBLING: 'Anh/chị/em',
+  GRANDPARENT: 'Ông/Bà',
+  GRANDCHILD: 'Cháu',
+  CHILD_IN_LAW: 'Con dâu/rể',
+  OTHER: 'Khác',
   // Residence changes
   MOVE_IN: 'Chuyển đến',
   MOVE_OUT: 'Chuyển đi',
   BIRTH: 'Sinh',
   DEATH: 'Mất',
+  HEAD_CHANGE: 'Đổi chủ hộ',
   // Fees and periods
   MANDATORY: 'Bắt buộc',
   VOLUNTARY: 'Tự nguyện',
@@ -97,6 +109,20 @@ export const ENUM_LABELS = Object.freeze({
   TRANSFER: 'Chuyển khoản',
   VALID: 'Hợp lệ',
   CANCELLED: 'Đã hủy',
+  PENDING: 'Chờ xử lý',
+  IN_PROGRESS: 'Đang thực hiện',
+  OVERDUE: 'Quá hạn',
+  FIXED_COST: 'Chi phí cố định',
+  SERVICE_COST: 'Chi phí dịch vụ',
+});
+
+// Scoped label map for residence-change types: TRANSFER here means a
+// household transfer ('Chuyển hộ'), unlike the billing payment method
+// TRANSFER above. Format residence-change types with this map, e.g.
+// formatEnumLabel(type, RESIDENCE_CHANGE_LABELS).
+export const RESIDENCE_CHANGE_LABELS = Object.freeze({
+  ...ENUM_LABELS,
+  TRANSFER: 'Chuyển hộ',
 });
 
 /**

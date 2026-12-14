@@ -62,17 +62,9 @@ export const globalStyles = {
       100: "#E6FAF5",
       500: "#01B574",
     },
+    // Only 700 remains; legacy dark args still referencing navy.800/navy.900 are inert dead weight until the Scope B cleanup.
     navy: {
-      50: "#d0dcfb",
-      100: "#aac0fe",
-      200: "#a3b9f8",
-      300: "#728fea",
-      400: "#3652ba",
-      500: "#1b3bbb",
-      600: "#24388a",
       700: "#1B254B",
-      800: "#111c44",
-      900: "#0b1437",
     },
     gray: {
       100: "#FAFCFE",

@@ -4,6 +4,8 @@ Parent rules: [../../AGENTS.md](../../AGENTS.md).
 
 Hooks own **server-state orchestration** only: no Chakra imports, toasts,
 navigation, or UI state. Components call `mutateAsync` and handle UX locally.
+**Exception:** `useBlobExport.js` (below) uses `useToast` — it is a UX-only
+wrapper around a caller-supplied blob-export request, not server state.
 
 ## Files
 
@@ -13,11 +15,28 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
   (`services/session.js:setStoredUser`). Consumers: `AuthGuard`, the
   forced-change screen, and `views/common/Profile.jsx`.
 
+- `useBlobExport.js` — `useBlobExport({ successMessage }?)` →
+  `{ isExporting, runBlobExport }`: runs a caller-supplied
+  `requestFn()` returning `{ blob, filename }`, saves it via
+  `utils/download.js:saveBlobAsFile`, success-toasts; on error toasts
+  `services/residenceApi.js:parseExportError`. Used by the apartment and
+  resident tables' Excel export buttons (requestFn =
+  `exportApartments(currentFilters)` / `exportResidents(currentFilters)`).
+  Toast-in-hook exception to the rule above (UX-only export helper).
+
 ## Files (`hooks/admin/`)
 
-- `useAdminApartments.js` — `useApartmentsQuery(filters)` + `useApartmentMutations()`
-  (`create`, `update`, `remove`, `batchUpdateStatus`; invalidates `adminKeys.apartments.root`).
-  Note: `update` expects the payload including `id` (`{ ...formData, id: idEdit }`).
+- `useAdminApartments.js` — `useApartmentsQuery(params)` +
+  `useApartmentFloorsQuery()` + `useApartmentMutations()` (`create`,
+  `update({ id, payload })`, `remove`) and `useApartmentOwnersQuery(apartmentId, { current })`
+  (bare-array result, no page/size/sort; enabled only with an apartmentId) + `useApartmentOwnerMutations()`
+  (`create({ apartmentId, payload })`, `update({ id, payload })`) via
+  `services/residenceApi.js`. All mutations invalidate
+  `adminKeys.apartments.root` (owners nested under it). The apartment/owner
+  backend endpoints are 🟢 implemented per [residence.md API table](../../../docs/knowledge-base/modules/residence.md#api-nháp)
+  — this hook is mock-verified, real-backend smoke outstanding. `update` takes `{ id, payload }` like
+  `useAdminUsers` (the legacy payload-with-id shape and `batchUpdateStatus`
+  are removed).
 - `useAdminBills.js` — `useBillsQuery(filters)` + `useBillMutations()` (`create`,
   `update({ id, payload })`, `remove`, `confirmPayment`, `batchUpdateStatus({ ids, status })`;
   invalidates `adminKeys.bills.root`).
@@ -27,18 +46,31 @@ navigation, or UI state. Components call `mutateAsync` and handle UX locally.
   `createAdminUser`/`updateAdminUser`/`changeAdminUserRole`/
   `changeAdminUserStatus`/`resetAdminUserPassword`). All mutations
   invalidate `adminKeys.users.root`. The `/admin/users*` backend endpoints are
-  🟡 planned (not yet implemented) — this hook is contract/mock-verified only.
+  🟢 implemented per [identity.md#api](../../../docs/knowledge-base/modules/identity.md#api) —
+  this hook is mock-verified, real-backend smoke outstanding.
   Account detail is fetched directly
   via `identityApi.getAdminUser` in `UserTable.openWithDetail`
   (view/edit prefill); there is no detail-query hook.
+- `useAdminResidence.js` — `useHouseholdsQuery`/`useResidentsQuery`/
+  `useTempResidencesQuery`/`useTempAbsencesQuery` + `useResidenceMutations()`
+  (`createHousehold`, `updateHousehold`, `moveOutHousehold`, `createResident`,
+  `updateResident`, `createChange`, `createTempResidence`, `createTempAbsence`)
+  via `services/residenceApi.js`; mutations invalidate the relevant
+  `adminKeys.households`/`residents`/`tempResidences`/`tempAbsences` roots
+  (household create/move-out and changes invalidate households+residents).
+  The residence backend endpoints are 🟡 planned (not yet implemented) — this
+  hook is contract/mock-verified only. Detail/changes are fetched directly via
+  `residenceApi.getHousehold`/`getResident`/`listResidenceChanges` in the
+  residence tables (view/edit prefill + change history).
 
 ## Rules
 
 - Add transport in [services/](../services/AGENTS.md) and keys in `services/adminKeys.js` before
   adding a hook; the API-boundary rule is in [../../AGENTS.md](../../AGENTS.md).
 - Query errors are surfaced by consuming views/tables, not translated here.
-- Note: Several current apartment/bill mutations (`remove`, `confirmPayment`,
-  `batchUpdateStatus`, and the legacy `create`/`update` paths) belong to the
-  legacy contract, among others; their replacement is owned by the M2/M4 rows
+- Note: Several current bill mutations (`remove`, `confirmPayment`,
+  `batchUpdateStatus`, and the legacy bill `create`/`update` paths) belong to the
+  legacy contract, among others; their replacement is owned by the M4 rows
   in [../../PROGRESS.md](../../PROGRESS.md). Account mutations migrated in M1
-  (see `useAdminUsers.js` above).
+  (see `useAdminUsers.js` above); apartment mutations migrated in M2 (see
+  `useAdminApartments.js` above).

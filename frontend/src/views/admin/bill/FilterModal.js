@@ -3,69 +3,69 @@ import FilterModal from 'components/modals/FilterModal';
 const fields = [
   {
     name: 'apartmentNumber',
-    label: 'Apartment Number',
+    label: 'Số căn hộ',
     column: 0,
-    placeholder: 'Enter apartment number',
+    placeholder: 'Nhập số căn hộ',
   },
   {
     name: 'description',
-    label: 'Description',
+    label: 'Mô tả',
     column: 0,
-    placeholder: 'Enter description',
+    placeholder: 'Nhập mô tả',
   },
   {
     name: 'minAmount',
-    label: 'Min Amount',
+    label: 'Số tiền tối thiểu',
     column: 0,
     type: 'number',
-    placeholder: 'Enter min amount',
+    placeholder: 'Nhập số tiền tối thiểu',
   },
   {
     name: 'maxAmount',
-    label: 'Max Amount',
+    label: 'Số tiền tối đa',
     column: 0,
     type: 'number',
-    placeholder: 'Enter max amount',
+    placeholder: 'Nhập số tiền tối đa',
   },
   {
     name: 'billType',
-    label: 'Bill Type',
+    label: 'Loại hóa đơn',
     column: 0,
-    placeholder: 'Select bill type',
+    placeholder: 'Chọn loại hóa đơn',
     options: [
-      'FIXED_COST',
-      'SERVICE_COST',
-      'CONTRIBUTION',
-      'ELECTRICITY',
-      'WATER',
-      'OTHER',
+      { value: 'FIXED_COST', label: 'Chi phí cố định' },
+      { value: 'SERVICE_COST', label: 'Chi phí dịch vụ' },
+      { value: 'CONTRIBUTION', label: 'Đóng góp' },
+      { value: 'ELECTRICITY', label: 'Điện' },
+      { value: 'WATER', label: 'Nước' },
+      { value: 'OTHER', label: 'Khác' },
     ],
   },
   {
     name: 'fromDueDate',
-    label: 'From Due Date',
+    label: 'Hạn nộp từ',
     column: 1,
     type: 'date',
-    placeholder: 'Select from due date',
+    placeholder: 'Chọn hạn nộp từ',
   },
   {
     name: 'toDueDate',
-    label: 'To Due Date',
+    label: 'Hạn nộp đến',
     column: 1,
     type: 'date',
-    placeholder: 'Select to due date',
+    placeholder: 'Chọn hạn nộp đến',
   },
   {
     name: 'status',
-    label: 'Status',
+    label: 'Trạng thái',
     column: 1,
-    placeholder: 'Enter status',
+    placeholder: 'Nhập trạng thái',
   },
   {
     name: 'floors',
-    label: 'Floors',
+    label: 'Tầng',
     column: 1,
-    placeholder: 'Enter floors (e.g., 1,2,3)',
+    placeholder: 'Nhập tầng (ví dụ: 1,2,3)',
   },
 ];
 
@@ -73,14 +73,14 @@ export default function BillFilterModal(props) {
   return (
     <FilterModal
       {...props}
-      title="Filter Bills"
+      title="Lọc hóa đơn"
       endpoint="/bills/filter"
       fields={fields}
       filterLogicColumn={1}
       pipeFields={['floors']}
-      noResultsTitle="No available bills"
-      noResultsDescription="No bills match the provided filters."
-      logLabel="Error fetching bills:"
+      noResultsTitle="Không có hóa đơn khả dụng"
+      noResultsDescription="Không có hóa đơn nào khớp với bộ lọc đã chọn."
+      logLabel="Lỗi khi tải hóa đơn:"
     />
   );
 }

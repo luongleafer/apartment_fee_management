@@ -52,48 +52,48 @@ describe('PaginatedTableModal', () => {
   it('shows the default empty text when there are no rows', () => {
     renderModal({ rows: [] });
 
-    expect(screen.getByText('No records found.')).toBeInTheDocument();
+    expect(screen.getByText('Không tìm thấy bản ghi nào.')).toBeInTheDocument();
   });
 
   it('shows custom emptyText when there are no rows', () => {
     renderModal({ rows: [], emptyText: 'Nothing here yet.' });
 
     expect(screen.getByText('Nothing here yet.')).toBeInTheDocument();
-    expect(screen.queryByText('No records found.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Không tìm thấy bản ghi nào.')).not.toBeInTheDocument();
   });
 
   it('paginates 5 per page by default across Previous/Next/numbered buttons', () => {
     renderModal();
 
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Trang 1 trong 3')).toBeInTheDocument();
     expect(visibleNames()).toHaveLength(5);
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Next' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Trước' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sau' })).not.toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    expect(screen.getByText('Trang 2 trong 3')).toBeInTheDocument();
     expect(visibleNames()).toEqual(['Row06', 'Row07', 'Row08', 'Row09', 'Row10']);
-    expect(screen.getByRole('button', { name: 'Previous' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Trước' })).not.toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: '3' }));
-    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Trang 3 trong 3')).toBeInTheDocument();
     expect(visibleNames()).toEqual(['Row11', 'Row12']);
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Trước' }));
+    expect(screen.getByText('Trang 2 trong 3')).toBeInTheDocument();
     expect(visibleNames()).toEqual(['Row06', 'Row07', 'Row08', 'Row09', 'Row10']);
   });
 
   it('honors a custom itemsPerPage', () => {
     renderModal({ itemsPerPage: 4 });
 
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Trang 1 trong 3')).toBeInTheDocument();
     expect(visibleNames()).toHaveLength(4);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    expect(screen.getByText('Trang 3 trong 3')).toBeInTheDocument();
     expect(visibleNames()).toHaveLength(4);
   });
 

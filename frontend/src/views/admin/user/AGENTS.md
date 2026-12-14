@@ -8,13 +8,13 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > Account administration only (M1-11..M1-20): server-paginated
 > `GET /admin/users`, detail/create/edit/role/status/reset-password against
 > the frozen identity contract. The backend `/admin/users*` endpoints are
-> 🟡 planned, so this screen is verified against contract mocks, not a real
-> endpoint yet. Caveat: identity.md lists `GET/PUT /admin/users/{id}` only as
-> table rows (no request/response example section) — this screen assumes the
-> account shape and an edit body of exactly `{fullName,email,phone}`; re-verify
-> when the backend lands. Resident fields and delete/batch/notify flows were removed
-> (locking replaces deletion); `NotifModal.js` is orphaned and untouched
-> (removal is M5-02).
+> 🟢 implemented per [identity.md#api](../../../../../docs/knowledge-base/modules/identity.md#api),
+> so this screen is mock-verified with real-backend smoke outstanding.
+> Contract shapes: [identity.md#api](../../../../../docs/knowledge-base/modules/identity.md#api)
+> (identity.md:260-330) — this screen keeps the edit body of exactly
+> `{fullName,email,phone}` per that contract. Resident fields and delete/batch/notify flows were removed
+> (locking replaces deletion); the legacy notification composer file has
+> been removed (remaining notification removal is tracked as M5-02).
 
 ## Files
 
@@ -44,18 +44,24 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   role, status, lastLoginAt, createdAt).
 - `IconButton.js` — per-row actions (view/edit/change-role/lock|unlock/
   reset-password; no delete). Write actions hidden when the role cannot
-  `ACCOUNT_MANAGE`.
+  `ACCOUNT_MANAGE`; View stays available.
 - `guards.js` — pure self/last-admin guards (`isSelfUser` by id,
-  `isSoleActiveAdmin`, `canLockUser`, `canChangeRole`, …); lock/demote are
-  disabled for the current user and the sole active ADMIN.
-- `NotifModal.js` — orphaned legacy notification composer, not mounted here.
-
+  `isSoleActiveAdmin`, `canLockUser`, `canChangeRole`, `canResetPassword`, …);
+  lock/demote are disabled for the current user and the sole active ADMIN,
+  reset-password only for the current user (an ADMIN changes their own
+  password through `PUT /me/password`).
 ## Protections
 
 Self-modification (`422 SELF_MODIFICATION_NOT_ALLOWED`) and last-admin
 (`422 LAST_ADMIN`) are enforced in `guards.js` (by account id, never by the
 username string `admin`) and surfaced from server error codes via
-`parseApiError` without corrupting the table/form. Routing is ADMIN-only:
+`parseApiError` without corrupting the table/form. Self-reset of a password is
+blocked in the UI (`canResetPassword`, self only): the admin endpoint sets
+`mustChangePassword` and revokes the caller's own tokens before the one-time
+temporary password can be used, so self-service goes through the profile flow.
+No `LAST_ADMIN` branch applies, because the caller must be another ADMIN for
+the target not to be the caller. (identity.md rule 4 also exempts a same-value
+no-op role/status change from `422 SELF_MODIFICATION_NOT_ALLOWED`.) Routing is ADMIN-only:
 `routes.js` tags `/admin/resident` with `ACTIONS.ACCOUNT_MANAGE` and
 `constants/policy.js:ROUTE_POLICIES` maps it to `ACCOUNT_MANAGE`;
 `layouts/admin/index.js` filters the desktop sidebar and `<Route>`s, and

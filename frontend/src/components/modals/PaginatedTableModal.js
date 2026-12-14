@@ -36,7 +36,7 @@ export default function PaginatedTableModal({
   rows,
   itemsPerPage = DEFAULT_ITEMS_PER_PAGE,
   size = '6xl',
-  emptyText = 'No records found.',
+  emptyText = 'Không tìm thấy bản ghi nào.',
 }) {
   const textColor = useColorModeValue('secondaryGray.900', 'white');
   const [currentPage, setCurrentPage] = useState(1);
@@ -120,7 +120,7 @@ export default function PaginatedTableModal({
           <Flex justify="space-between" w="100%">
             <Box>
               <Text color={textColor} fontSize="sm" fontWeight="700">
-                Page {currentPage} of {totalPages}
+                Trang {currentPage} trong {totalPages}
               </Text>
             </Box>
             <Flex gap={2}>
@@ -128,7 +128,7 @@ export default function PaginatedTableModal({
                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                 isDisabled={currentPage === 1}
               >
-                Previous
+                Trước
               </Button>
               {[...Array(totalPages)].map((_, index) => (
                 <Button
@@ -143,7 +143,7 @@ export default function PaginatedTableModal({
                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                 isDisabled={currentPage === totalPages}
               >
-                Next
+                Sau
               </Button>
             </Flex>
           </Flex>

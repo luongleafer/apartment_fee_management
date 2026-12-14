@@ -5,6 +5,7 @@ import FormSelect from 'components/fields/FormSelect';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from 'components/modals/BaseModal';
 import FormErrors from 'components/errors/FormErrors';
+import { formatEnumLabel } from 'utils/formatters';
 
 const emptyForm = (mode) => ({
   ...(mode !== 'non' ? { apartmentNumber: '' } : {}),
@@ -37,18 +38,18 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
       onClose={onClose}
       title={
         mode === 'create'
-          ? 'Create Bill'
+          ? 'Tạo hóa đơn'
           : mode === 'edit'
-            ? 'Edit Bill'
-            : 'Bill Details'
+            ? 'Sửa hóa đơn'
+            : 'Chi tiết hóa đơn'
       }
       footer={
         <>
           {mode !== 'view' && (
-            <ActionButton onClick={() => onSubmit(formData)}>Save</ActionButton>
+            <ActionButton onClick={() => onSubmit(formData)}>Lưu</ActionButton>
           )}
           <ActionButton variant="whiteBrand" onClick={onClose}>
-            Close
+            Đóng
           </ActionButton>
         </>
       }
@@ -57,7 +58,7 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
         <Box flex="1">
           {mode !== 'non' && (
             <FormInput
-              label="Apartment Number"
+              label="Số căn hộ"
               labelColor={textColor}
               showRequired
               type="text"
@@ -70,7 +71,7 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
 
           {mode !== 'view' ? (
             <FormSelect
-              label="Bill Type"
+              label="Loại hóa đơn"
               labelColor={textColor}
               showRequired
               name="billType"
@@ -78,16 +79,16 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
               onChange={handleChange}
               isReadOnly={mode === 'view'}
             >
-              <option value="FIXED_COST">FIXED_COST</option>
-              <option value="SERVICE_COST">SERVICE_COST</option>
+              <option value="FIXED_COST">{formatEnumLabel('FIXED_COST')}</option>
+              <option value="SERVICE_COST">{formatEnumLabel('SERVICE_COST')}</option>
             </FormSelect>
           ) : (
             <FormInput
-              label="Bill Type"
+              label="Loại hóa đơn"
               labelColor={textColor}
               showRequired
               name="billType"
-              value={formData.billType}
+              value={formatEnumLabel(formData.billType)}
               onChange={handleChange}
               isReadOnly={mode === 'view'}
             />
@@ -95,7 +96,7 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
 
           {mode !== 'non' && (
             <FormInput
-              label="Due Date (YYYY-MM-DD)"
+              label="Hạn nộp (YYYY-MM-DD)"
               labelColor={textColor}
               showRequired
               name="dueDate"
@@ -108,7 +109,7 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
 
         <Box flex="1">
           <FormInput
-            label="Description"
+            label="Mô tả"
             labelColor={textColor}
             showRequired
             name="description"
@@ -118,7 +119,7 @@ const BillModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
           />
 
           <FormInput
-            label="Amount (VND)"
+            label="Số tiền (VND)"
             labelColor={textColor}
             showRequired
             name="amount"

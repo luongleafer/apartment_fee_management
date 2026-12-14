@@ -30,7 +30,96 @@ export const adminKeys = {
   },
   apartments: {
     root: ['admin', 'apartments'],
-    list: (filters) => ['admin', 'apartments', 'list', filters],
+    list: (filters = {}) => [
+      'admin',
+      'apartments',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: {
+          keyword: filters.keyword,
+          type: filters.type,
+          status: filters.status,
+          floor: filters.floor,
+        },
+      }),
+    ],
+    floors: ['admin', 'apartments', 'floors'],
+    owners: (apartmentId, params = {}) => [
+      'admin',
+      'apartments',
+      'owners',
+      apartmentId,
+      {
+        current:
+          params.current === true || params.current === 'true'
+            ? true
+            : undefined,
+      },
+    ],
+  },
+  households: {
+    root: ['admin', 'households'],
+    list: (filters = {}) => [
+      'admin',
+      'households',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: { keyword: filters.keyword, apartmentId: filters.apartmentId },
+      }),
+    ],
+  },
+  residents: {
+    root: ['admin', 'residents'],
+    list: (filters = {}) => [
+      'admin',
+      'residents',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: {
+          keyword: filters.keyword,
+          householdId: filters.householdId,
+          status: filters.status,
+          residenceType: filters.residenceType,
+        },
+      }),
+    ],
+  },
+  tempResidences: {
+    root: ['admin', 'temp-residences'],
+    list: (filters = {}) => [
+      'admin',
+      'temp-residences',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: { residentId: filters.residentId },
+      }),
+    ],
+  },
+  tempAbsences: {
+    root: ['admin', 'temp-absences'],
+    list: (filters = {}) => [
+      'admin',
+      'temp-absences',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: { residentId: filters.residentId },
+      }),
+    ],
   },
 };
 

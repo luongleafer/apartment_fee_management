@@ -8,21 +8,9 @@ import {
   Icon,
 } from '@chakra-ui/react';
 import { InfoIcon, CheckCircleIcon } from '@chakra-ui/icons';
-import ActionButton from 'components/buttons/ActionButton';
-
-const events = [
-  { date: '25/05/2025', title: 'Họp cư dân định kỳ', description: 'Thảo luận về quy định chung và kế hoạch bảo trì.' },
-  { date: '01/06/2025', title: 'Ngày hội gia đình', description: 'Sự kiện ngoài trời với trò chơi và tiệc BBQ.' },
-  { date: '15/06/2025', title: 'Dọn dẹp cộng đồng', description: 'Hoạt động làm sạch khu vực chung cư.' },
-  { date: '20/06/2025', title: 'Ngày hội văn hóa', description: 'Trình diễn nghệ thuật và ẩm thực địa phương.' },
-  { date: '30/06/2025', title: 'Họp ban quản trị', description: 'Xem xét ngân sách và kế hoạch năm mới.' },
-];
 
 const HomePage = () => {
   const textColor = useColorModeValue('gray.800', 'white');
-  const tableHeaderBg = useColorModeValue('blue.600', 'blue.800');
-  const tableHeaderColor = useColorModeValue('white', 'gray.200');
-  const hoverBg = useColorModeValue('gray.100', 'gray.700');
 
   return (
     <Box minH="100vh" bg="gray.100" py={8} px={4} mt={16}>
@@ -45,7 +33,7 @@ const HomePage = () => {
             </Text>
           </FormLabel>
           <Text color="gray.600" lineHeight="relaxed" mb={4}>
-            Chung cư <strong>BlueMoon</strong> là một khu dân cư hiện đại tọa lạc tại trung tâm thành phố, được thiết kế để mang lại cuộc sống tiện nghi và đẳng cấp cho cư dân. Được thành lập vào năm 2015, BlueMoon đã trở thành biểu tượng của sự sang trọng và thân thiện với môi trường.
+            Chung cư <strong>BlueMoon</strong> tọa lạc ngay ngã tư Văn Phú, được khởi công xây dựng năm 2021 và hoàn thành vào năm 2023.
             <br /><br />
             <strong>Tính năng nổi bật:</strong>
             <Box as="ul" pl={6} listStyleType="none">
@@ -75,16 +63,10 @@ const HomePage = () => {
               </li>
             </Box>
             <br />
-            <strong>Lịch sử:</strong> BlueMoon được phát triển bởi tập đoàn bất động sản hàng đầu, với mục tiêu tạo ra một cộng đồng bền vững và gắn kết. Qua nhiều năm, chúng tôi đã tổ chức hàng loạt sự kiện cộng đồng để tăng cường sự kết nối giữa các cư dân.
+            <strong>Lịch sử:</strong> BlueMoon được khởi công xây dựng năm 2021 và hoàn thành vào năm 2023.
             <br /><br />
-            <strong>Địa chỉ:</strong> Số 1, đường Đại Cồ Việt, Hai Bà Trưng, Hà Nội, Việt Nam.
+            <strong>Địa chỉ:</strong> Chung cư BlueMoon tọa lạc ngay ngã tư Văn Phú.
           </Text>
-          <Box mt={4} textAlign="center">
-                        <ActionButton
-            >
-              Tìm hiểu thêm
-            </ActionButton>
-          </Box>
         </Box>
 
       </SimpleGrid>

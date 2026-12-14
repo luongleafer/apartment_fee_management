@@ -31,8 +31,8 @@ const ActionsCell = ({
       }, 1000);
 
       toast({
-        title: 'Bill deleted',
-        description: `Bill with ID: ${row.id} has been deleted successfully.`,
+        title: 'Đã xóa hóa đơn',
+        description: `Hóa đơn có ID: ${row.id} đã được xóa thành công.`,
         status: 'success',
         duration: 500,
         isClosable: true,
@@ -41,7 +41,7 @@ const ActionsCell = ({
       console.error('Error deleting user:', error);
       setStatus('idle');
       toast({
-        title: 'Deletion failed!',
+        title: 'Xóa thất bại!',
         description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
@@ -63,8 +63,8 @@ const ActionsCell = ({
       );
 
       toast({
-        title: 'Payment confirmed',
-        description: `Payment for bill ID: ${row.id} has been confirmed successfully.`,
+        title: 'Đã xác nhận thanh toán',
+        description: `Thanh toán cho hóa đơn ID: ${row.id} đã được xác nhận thành công.`,
         status: 'success',
         duration: 2000,
         isClosable: true,
@@ -73,7 +73,7 @@ const ActionsCell = ({
       console.error('Error confirming payment:', error);
       setVerifyStatus('idle');
       toast({
-        title: 'Confirmation failed!',
+        title: 'Xác nhận thất bại!',
         description: getApiErrorMessage(error),
         status: 'error',
         duration: 2000,
@@ -88,21 +88,21 @@ const ActionsCell = ({
     <>
       <Flex gap={2} alignItems="center">
         <IconButton
-          aria-label="View User"
+          aria-label="Xem hóa đơn"
           icon={<Icon as={MdVisibility} w="24px" h="24px" color="black.600" />}
           size="sm"
           variant="ghost"
           onClick={() => handleView(row.id)}
         />
         <IconButton
-          aria-label="Edit User"
+          aria-label="Sửa hóa đơn"
           icon={<Icon as={MdEdit} w="24px" h="24px" color="blue.500" />}
           size="sm"
           variant="ghost"
           onClick={() => handleEdit(row.id)}
         />
         <IconButton
-          aria-label="Delete User"
+          aria-label="Xóa hóa đơn"
           icon={
             status === 'loading' ? (
               <Spinner size="sm" color="red.500" />
@@ -129,7 +129,7 @@ const ActionsCell = ({
             onClick={onOpen}
             isLoading={verifyStatus === 'loading'}
           >
-            Verify
+            Xác thực
           </Button>
         ) : (
           <Button             fontSize="sm"
@@ -138,7 +138,7 @@ const ActionsCell = ({
           px="15px"
           py="5px" colorScheme="green" 
  isDisabled>
-            Verified
+            Đã xác thực
           </Button>
         )}
       </Flex>
@@ -146,9 +146,10 @@ const ActionsCell = ({
       <ConfirmModal
         isOpen={isOpen}
         onClose={onClose}
-        title="Confirm Payment"
-        message="Do you want to confirm payment for this bill?"
-        confirmLabel="Confirm"
+        title="Xác nhận thanh toán"
+        message="Bạn có muốn xác nhận thanh toán cho hóa đơn này không?"
+        confirmLabel="Xác nhận"
+        cancelLabel="Hủy"
         onConfirm={handleVerify}
         confirmProps={{
           variant: 'solid',
@@ -173,7 +174,7 @@ const columnsBillIcon = ({
       id: 'actions',
       header: () => (
         <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
-          Options
+          Thao tác
         </Text>
       ),
       cell: (info) => (

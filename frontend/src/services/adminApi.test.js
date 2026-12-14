@@ -7,12 +7,12 @@
  * today's behavior (paths, methods, request bodies, unwrapping) so a migration
  * changes them on purpose. Account transport moved to identityApi (M1);
  * several remaining operations are removal-slated and covered
- * as-is: `bills.remove`/`confirmPayment` (M4-14), `bills.batchUpdateStatus` and
- * `apartments.batchUpdateStatus` (M2-02). They assert the current code, not the
+ * as-is: `bills.remove`/`confirmPayment` (M4-14), `bills.batchUpdateStatus`. Apartment
+ * transport moved to residenceApi (M2-01). They assert the current code, not the
  * target contract.
  */
 import api from 'services/apiConfig';
-import { billsApi, apartmentsApi } from './adminApi';
+import { billsApi } from './adminApi';
 
 jest.mock('services/apiConfig', () => ({
   __esModule: true,
@@ -30,12 +30,6 @@ const listCases = [
     resource: billsApi,
     basePath: '/admin/bills',
     filterPath: '/bills/filter',
-  },
-  {
-    name: 'apartmentsApi.list',
-    resource: apartmentsApi,
-    basePath: '/apartments/list',
-    filterPath: '/apartments/filter',
   },
 ];
 
@@ -86,63 +80,11 @@ const operationCases = [
     args: ['/bills/batch-update-status', { ids: [1, 2], status: 'PAID' }],
   },
   {
-    name: 'apartmentsApi.viewResidents',
-    resource: apartmentsApi,
-    invoke: (resource) => resource.viewResidents(9),
-    method: 'get',
-    args: ['/admin/apartment-list/residents/9'],
-  },
-  {
-    name: 'apartmentsApi.editDetail',
-    resource: apartmentsApi,
-    invoke: (resource) => resource.editDetail(9),
-    method: 'get',
-    args: ['/admin/apartment-list/edit-apartment/9'],
-    response: { data: { id: 9, apartmentName: 'A-101' } },
-    expected: { id: 9, apartmentName: 'A-101' },
-  },
-  {
-    name: 'apartmentsApi.create',
-    resource: apartmentsApi,
-    invoke: (resource) => resource.create(payload),
-    method: 'post',
-    args: ['/admin/apartment-list/add-apartment', payload],
-  },
-  {
-    name: 'apartmentsApi.update',
-    resource: apartmentsApi,
-    invoke: (resource) => resource.update({ id: 9, ...payload }),
-    method: 'post',
-    args: ['/admin/apartment-list/edit-apartment', { id: 9, ...payload }],
-  },
-  {
-    name: 'apartmentsApi.remove',
-    resource: apartmentsApi,
-    invoke: (resource) => resource.remove(9),
-    method: 'delete',
-    args: ['/admin/apartment-list/delete/9'],
-  },
-  {
-    name: 'apartmentsApi.batchUpdateStatus',
-    resource: apartmentsApi,
-    invoke: (resource) =>
-      resource.batchUpdateStatus({ ids: [1, 2], status: 'OCCUPIED' }),
-    method: 'post',
-    args: ['/apartments/batch-update-status', { ids: [1, 2], status: 'OCCUPIED' }],
-  },
-  {
     name: 'billsApi.exportFile',
     resource: billsApi,
     invoke: (resource) => resource.exportFile(),
     method: 'get',
     args: ['/admin/export/bills', { responseType: 'blob' }],
-  },
-  {
-    name: 'apartmentsApi.exportFile',
-    resource: apartmentsApi,
-    invoke: (resource) => resource.exportFile(),
-    method: 'get',
-    args: ['/export/apartments', { responseType: 'blob' }],
   },
 ];
 

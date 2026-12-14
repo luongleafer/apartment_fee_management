@@ -60,13 +60,13 @@ export function storeFreshSession(data) {
 
 /** Client-side mirror of the backend password rule (identity.md, rule 2). */
 export function validateNewPassword(newPassword) {
-  if (!newPassword) return 'New password is required.';
+  if (!newPassword) return 'Mật khẩu mới là bắt buộc.';
   if (newPassword.length < 8)
-    return 'New password must be at least 8 characters long.';
+    return 'Mật khẩu mới phải có ít nhất 8 ký tự.';
   if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword))
-    return 'New password must contain at least one letter and one digit.';
+    return 'Mật khẩu mới phải chứa ít nhất một chữ cái và một chữ số.';
   if (new TextEncoder().encode(newPassword).length > 72)
-    return 'New password must be at most 72 bytes long.';
+    return 'Mật khẩu mới phải có tối đa 72 byte.';
   return null;
 }
 

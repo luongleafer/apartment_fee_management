@@ -26,8 +26,8 @@ const AuthGuard = ({ children }) => {
       if (!warnedRef.current) {
         warnedRef.current = true;
         toast({
-          title: 'Your login session is outdated!',
-          description: 'Please login again!',
+          title: 'Phiên đăng nhập của bạn đã hết hạn!',
+          description: 'Vui lòng đăng nhập lại!',
           status: 'warning',
           duration: 3000,
           isClosable: true,
@@ -41,8 +41,8 @@ const AuthGuard = ({ children }) => {
       clearSession();
       queryClient.clear();
       toast({
-        title: 'Your login session is outdated!',
-        description: 'Please login again!',
+        title: 'Phiên đăng nhập của bạn đã hết hạn!',
+        description: 'Vui lòng đăng nhập lại!',
         status: 'warning',
         duration: 3000,
         isClosable: true,

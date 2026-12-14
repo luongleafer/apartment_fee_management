@@ -84,8 +84,8 @@ function SignIn() {
 
     try {
       toast({
-        title: 'You are logged in before!',
-        description: 'You will be redirected shortly...',
+        title: 'Bạn đã đăng nhập trước đó!',
+        description: 'Bạn sẽ được chuyển hướng trong giây lát…',
         status: 'info',
         duration: 2000,
         isClosable: true,
@@ -105,7 +105,7 @@ function SignIn() {
 
     // Check if name and password have values
     if (!name.trim() || !password.trim()) {
-      setError('Username and password must not be empty.');
+      setError('Tên đăng nhập và mật khẩu không được để trống.');
       return;
     }
 
@@ -117,7 +117,7 @@ function SignIn() {
 
       if (!session) {
         setError(
-          'Login response is invalid: the server did not return a token, a valid expiresAt and a user with a known role.',
+          'Phản hồi đăng nhập không hợp lệ: máy chủ không trả về token, expiresAt hợp lệ và người dùng với vai trò đã biết.',
         );
         return;
       }
@@ -127,8 +127,8 @@ function SignIn() {
       setSession({ token, expiresAt, user });
 
       toast({
-        title: 'Login succesful!',
-        description: 'You will be redirected shortly...',
+        title: 'Đăng nhập thành công!',
+        description: 'Bạn sẽ được chuyển hướng trong giây lát…',
         status: 'success',
         duration: 2000, // 2 giây
         isClosable: true,
@@ -169,7 +169,7 @@ function SignIn() {
       >
         <Box me="auto">
           <Heading color={textColor} fontSize="36px" mb="10px">
-            Sign In
+            Đăng nhập
           </Heading>
           <Text
             mb="36px"
@@ -178,7 +178,7 @@ function SignIn() {
             fontWeight="400"
             fontSize="md"
           >
-            Enter your username and password to sign in!
+            Nhập tên đăng nhập và mật khẩu để đăng nhập!
           </Text>
         </Box>
         <Flex
@@ -195,18 +195,18 @@ function SignIn() {
           mb={{ base: '20px', md: 'auto' }}
         >
           <AuthInput
-            label="Username"
+            label="Tên đăng nhập"
             isRequired
             type="text"
-            placeholder="Username"
+            placeholder="Tên đăng nhập"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
           <AuthInput
-            label="Password"
+            label="Mật khẩu"
             isRequired
             secure
-            placeholder="Min. 8 characters"
+            placeholder="Tối thiểu 8 ký tự"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -224,7 +224,7 @@ function SignIn() {
                 color={textColor}
                 fontSize="sm"
               >
-                Keep me logged in
+                Ghi nhớ đăng nhập
               </FormLabel>
             </FormControl>
           </Flex>
@@ -237,7 +237,7 @@ function SignIn() {
             h="50"
             mb="24px"
           >
-            Sign In
+            Đăng nhập
           </Button>
           {error && (
             <Text color="red.500" mt="10px" fontSize="md" fontWeight="bold">

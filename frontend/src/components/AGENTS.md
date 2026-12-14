@@ -25,12 +25,14 @@ preserve `default` exports.
   per-field server errors), `FormSelect.js`. `showRequired` controls
   the red asterisk independently of `isRequired`; pass `name` for controlled
   forms.
-- `footer/Footer.js` — centered copyright (`variant="admin"` padded vs
-  `variant="auth"` unpadded).
 - `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`, `PaginatedTableModal`
   (see [modals/AGENTS.md](modals/AGENTS.md)).
+- `tables/ServerTable.js` — shared server-rendered (server-paginated)
+  table shell for the apartment/residence admin screens, plus
+  `getPaginationItems` and the `toFormError`/`isFormError` form-error
+  helpers (`parseApiError`: per-field errors, server message otherwise).
 - `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking)
-  and `NavbarLinksAdmin.js` (`SidebarResponsive`, color-mode toggle, logout that
+  and `NavbarLinksAdmin.js` (`SidebarResponsive`, logout that
   immediately calls `clearSession()` + `queryClient.clear()` and navigates to
   `/auth/sign-in`).
 - `scrollbar/Scrollbar.js` — presentational `renderTrack`/`renderThumb`/`renderView`
@@ -58,5 +60,5 @@ preserve `default` exports.
   invalidating/refetching `/me` instead of crashing.
   `ApartmentList` still calls legacy `/user/*` endpoints directly (panel
   removal is M5-01).
-  `UserListModal` is also reused by `views/admin/apartment` (`ApartmentTable`) and
-  `views/admin/bill` (`BillTable`).
+  `UserListModal` is also reused by `views/admin/bill` (`BillTable`) until M4
+  (the apartment table no longer uses it since M2-14).

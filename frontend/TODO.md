@@ -21,14 +21,14 @@ evidence and test/build requirements are defined only in
 | ID  | Milestone                           | Depends on                  | Status      | Tasks (done / in progress / left) | Exit criteria                                                                                                                                               |
 | --- | ----------------------------------- | --------------------------- | ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M0  | Contract-aligned foundation         | —                           | done        | 10 / 0 / 0 (10)                   | Shared API/error/pagination/session helpers, role constants, formatters and a test harness exist (evidence in [PROGRESS.md](PROGRESS.md))                    |
-| M1  | Identity                            | M0                          | in progress | 10 / 11 / 0 (21)                  | Login, `/me`, forced password change, role-aware routing, account administration — per [identity.md](../docs/knowledge-base/modules/identity.md)              |
-| M2  | Residence                           | M0, M1                      | not started | 0 / 0 / 17 (17)                   | Apartments, households, residents, changes, temporary stay, exports — per [residence.md](../docs/knowledge-base/modules/residence.md)                         |
+| M1  | Identity                            | M0                          | done        | 21 / 0 / 0 (21)                  | Login, `/me`, forced password change, role-aware routing, account administration — per [identity.md](../docs/knowledge-base/modules/identity.md)              |
+| M2  | Residence                           | M0, M1                      | in progress | 7 / 10 / 0 (17)                   | Apartments, households, residents, changes, temporary stay, exports — per [residence.md](../docs/knowledge-base/modules/residence.md)                         |
 | M3  | Fee                                 | M0, M1                      | not started | 0 / 0 / 7 (7)                     | Fee types and periods under DRAFT/OPEN/CLOSED — per [fee.md](../docs/knowledge-base/modules/fee.md); exit criteria follow the confirmed module-side permissions, pending confirmation of the proposed permission matrix (see [PROGRESS.md#open-decisions--blockers](PROGRESS.md#open-decisions--blockers))                                         |
-| M4  | Billing (final milestone of plan)   | M1, M2, M3                  | not started | 0 / 0 / 16 (16)                   | Publish/close, obligations, payments, receipts/notices, cancellation — per [billing.md](../docs/knowledge-base/modules/billing.md); manual bill CRUD removed  |
+| M4  | Billing (final milestone of plan)   | M1, M2, M3                  | not started | 0 / 0 / 16 (16)                   | Publish/close, obligations, payments, receipts/notices, cancellation — per [billing.md](../docs/knowledge-base/modules/billing.md); manual bill CRUD removed; (v2) M4-15 excluded from v1 gate  |
 | M5  | Decommission old surface and harden | continuous; closes after M4 | in progress | 1 / 1 / 6 (8)                     | Resident/notification/online-payment surfaces removed; direct API calls moved to services; build warning-free; docs updated; three roles smoke-tested       |
 
 Global roll-up and counts: [PROGRESS.md#summary](PROGRESS.md#summary). M0 is
-complete (baseline 2026-12-09); M1 is next, with M2–M4 blocked by M1 and by the
+complete (baseline 2026-12-09); M1 complete (2026-12-14); M2 in progress; M3–M4 blocked by the
 contract gaps in [PROGRESS.md#open-decisions--blockers](PROGRESS.md#open-decisions--blockers).
 
 ## Sequence
@@ -41,7 +41,7 @@ M5 runs continuously from M1; must be closed before release.
 
 ## Release gate
 
-- M0–M4 are `done` with all task evidence
+- M0–M4 are `done` with all **v1** task evidence ((v2) rows excluded — see last bullet below)
   ([PROGRESS.md#status-and-evidence-rules](PROGRESS.md#status-and-evidence-rules)).
 - M5 is `done`, or every remaining M5 item is explicitly deferred with an owner
   and a release-risk note.
@@ -54,6 +54,7 @@ M5 runs continuously from M1; must be closed before release.
 - Reporting (v1.0 in docs) has no release criteria and no milestone yet — release
   is blocked pending the [PROGRESS open decision](PROGRESS.md#open-decisions--blockers)
   (its own milestone, or an explicit waiver from v1.0); do not invent criteria.
+- (v2) rows (currently M4-15) are excluded from the v1 release gate pending a v2 decision.
 
 ---
 

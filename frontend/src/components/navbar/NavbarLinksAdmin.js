@@ -1,5 +1,4 @@
 import {
-  Button,
   Flex,
   Icon,
   Menu,
@@ -7,12 +6,10 @@ import {
   MenuItem,
   MenuList,
   Text,
-  useColorMode,
   useColorModeValue,
   useToast,
 } from '@chakra-ui/react';
 import { FiLogOut, FiUser } from 'react-icons/fi';
-import { IoMdMoon, IoMdSunny } from 'react-icons/io';
 import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 // Custom Components
@@ -34,7 +31,6 @@ export default function HeaderLinks(props) {
   const currentUser = me || getStoredUser();
   const authorizedRoutes =
     routesProp ?? filterAuthorizedRoutes(currentUser?.role, routes);
-  const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -54,8 +50,8 @@ export default function HeaderLinks(props) {
       clearSession();
       queryClient.clear();
       toast({
-        title: 'Logout successful!',
-        description: 'You will be redirected shortly...',
+        title: 'Đăng xuất thành công!',
+        description: 'Bạn sẽ được chuyển hướng trong giây lát…',
         status: 'success',
         duration: 2000,
         isClosable: true,
@@ -69,60 +65,47 @@ export default function HeaderLinks(props) {
   return (
     <Flex
       w={{ sm: '100%', md: 'auto' }}
-      alignItems='center'
-      flexDirection='row'
+      alignItems="center"
+      flexDirection="row"
       bg={menuBg}
       flexWrap={secondary ? { base: 'wrap', md: 'nowrap' } : 'unset'}
-      p='10px'
-      borderRadius='30px'
-      boxShadow={shadow}>
+      p="10px"
+      borderRadius="30px"
+      boxShadow={shadow}
+    >
       <SidebarResponsive routes={authorizedRoutes} />
-      <Button
-        variant='no-hover'
-        bg='transparent'
-        p='0px'
-        minW='unset'
-        minH='unset'
-        h='18px'
-        w='max-content'
-        onClick={toggleColorMode}>
-        <Icon
-          me='10px'
-          h='18px'
-          w='18px'
-          color={navbarIcon}
-          as={colorMode === 'light' ? IoMdMoon : IoMdSunny}
-        />
-      </Button>
       <Menu>
-        <MenuButton p='0px'>
+        <MenuButton p="0px">
           <Icon
-            mt='4px'
-            me='10px'
+            ml="8px"
+            mt="4px"
+            me="10px"
             as={FiUser}
             color={navbarIcon}
-            w='20px'
-            h='20px'
+            w="20px"
+            h="20px"
           />
         </MenuButton>
         <MenuList
           boxShadow={shadow}
-          p='10px'
-          mt='10px'
-          borderRadius='20px'
+          p="10px"
+          mt="10px"
+          borderRadius="20px"
           bg={menuBg}
-          border='none'
-          minW='180px'>
+          border="none"
+          minW="180px"
+        >
           <MenuItem
             _hover={{ bg: 'none' }}
             _focus={{ bg: 'none' }}
-            color='red.400'
-            borderRadius='8px'
-            px='14px'
-            onClick={handleLogout}>
-            <Icon as={FiLogOut} me='8px' />
-            <Text fontSize='sm' color={textColor}>
-              Log out
+            color="red.400"
+            borderRadius="8px"
+            px="14px"
+            onClick={handleLogout}
+          >
+            <Icon as={FiLogOut} me="8px" />
+            <Text fontSize="sm" color={textColor}>
+              Đăng xuất
             </Text>
           </MenuItem>
         </MenuList>

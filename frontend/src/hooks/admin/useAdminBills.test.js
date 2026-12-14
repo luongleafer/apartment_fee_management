@@ -30,7 +30,6 @@ jest.mock('services/adminApi', () => {
   return {
     __esModule: true,
     billsApi: resource(),
-    apartmentsApi: resource(),
   };
 });
 

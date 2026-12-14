@@ -65,17 +65,17 @@ function ChangePassword() {
   const validate = () => {
     const errors = {};
     if (!formData.currentPassword)
-      errors.currentPassword = 'Current password is required.';
+      errors.currentPassword = 'Mật khẩu hiện tại là bắt buộc.';
     if (!formData.newPassword) {
-      errors.newPassword = 'New password is required.';
+      errors.newPassword = 'Mật khẩu mới là bắt buộc.';
     } else {
       const pwError = validateNewPassword(formData.newPassword);
       if (pwError) errors.newPassword = pwError;
     }
     if (!formData.confirmPassword) {
-      errors.confirmPassword = 'Confirm password is required.';
+      errors.confirmPassword = 'Xác nhận mật khẩu là bắt buộc.';
     } else if (formData.confirmPassword !== formData.newPassword) {
-      errors.confirmPassword = 'Passwords do not match.';
+      errors.confirmPassword = 'Mật khẩu không khớp.';
     }
     return errors;
   };
@@ -127,7 +127,7 @@ function ChangePassword() {
         prev ? { ...prev, mustChangePassword: false } : prev,
       );
       toast({
-        title: 'Password changed successfully!',
+        title: 'Đổi mật khẩu thành công!',
         status: 'success',
         duration: 3000,
         isClosable: true,
@@ -168,10 +168,10 @@ function ChangePassword() {
           gap="16px"
         >
           <Text color={textColorSecondary} fontSize="md">
-            Could not load your account. Please try again.
+            Không thể tải tài khoản của bạn. Vui lòng thử lại.
           </Text>
           <Button variant="brand" onClick={() => refetch()}>
-            Try again
+            Thử lại
           </Button>
         </Flex>
       </DefaultAuth>
@@ -195,7 +195,7 @@ function ChangePassword() {
       >
         <Box me="auto">
           <Heading color={textColor} fontSize="36px" mb="10px">
-            Change Password
+            Đổi mật khẩu
           </Heading>
           <Text
             mb="36px"
@@ -204,7 +204,7 @@ function ChangePassword() {
             fontWeight="400"
             fontSize="md"
           >
-            You must change your password before using the system.
+            Bạn phải đổi mật khẩu trước khi sử dụng hệ thống.
           </Text>
         </Box>
         <Flex
@@ -219,31 +219,31 @@ function ChangePassword() {
           mb={{ base: '20px', md: 'auto' }}
         >
           <FormInput
-            label="Current password"
+            label="Mật khẩu hiện tại"
             isRequired
             type="password"
             name="currentPassword"
-            placeholder="Current password"
+            placeholder="Mật khẩu hiện tại"
             value={formData.currentPassword}
             onChange={handleChange}
             errorText={fieldErrors.currentPassword}
           />
           <FormInput
-            label="New Password"
+            label="Mật khẩu mới"
             isRequired
             type="password"
             name="newPassword"
-            placeholder="Min. 8 characters"
+            placeholder="Tối thiểu 8 ký tự"
             value={formData.newPassword}
             onChange={handleChange}
             errorText={fieldErrors.newPassword}
           />
           <FormInput
-            label="Confirm new password"
+            label="Xác nhận mật khẩu mới"
             isRequired
             type="password"
             name="confirmPassword"
-            placeholder="Confirm new password"
+            placeholder="Xác nhận mật khẩu mới"
             value={formData.confirmPassword}
             onChange={handleChange}
             errorText={fieldErrors.confirmPassword}
@@ -259,7 +259,7 @@ function ChangePassword() {
             isDisabled={submitting}
             onClick={handleSubmit}
           >
-            Change Password
+            Đổi mật khẩu
           </Button>
         </Flex>
       </Flex>

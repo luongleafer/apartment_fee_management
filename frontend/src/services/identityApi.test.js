@@ -259,12 +259,12 @@ describe('validateNewPassword', () => {
     ['no digit', 'abcdefgh'],
     ['no letter', '12345678'],
   ])('rejects %s', (_label, value) => {
-    expect(validateNewPassword(value)).toMatch(/password/i);
+    expect(validateNewPassword(value)).toMatch(/mật khẩu/i);
   });
 
   it('rejects a password over 72 UTF-8 bytes (multibyte chars)', () => {
     // 37 x 2-byte chars + 'a1' = 76 bytes, 39 characters.
-    expect(validateNewPassword(`${'é'.repeat(37)}a1`)).toMatch(/72 bytes/);
+    expect(validateNewPassword(`${'é'.repeat(37)}a1`)).toMatch(/72 byte/);
   });
 
   it('accepts a password of exactly 72 UTF-8 bytes', () => {
