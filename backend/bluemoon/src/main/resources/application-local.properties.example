@@ -12,3 +12,6 @@ app.admin.init-password=<initial-admin-password>
 
 # Dev only: allow out-of-order Flyway migrations across feature branches (see 06-database.md)
 spring.flyway.out-of-order=true
+
+# Dev only: load repeatable sample data from db/dev-data (see docs/knowledge-base/06-database.md)
+spring.flyway.locations=classpath:db/migration,classpath:db/dev-data

@@ -41,7 +41,7 @@ apartment_fee_management/
 
 ## Tổ chức package backend
 
-Cây dưới đây là code **đã có** sau `refactor/be-foundation`; module chưa làm ghi `(chưa có)`.
+Cây dưới đây liệt kê code hiện có trong backend; phần chưa làm ghi `(chưa có)`.
 Mỗi class trong code có Javadoc ghi vai trò và class nó nối tới.
 
 ```
@@ -64,15 +64,31 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   └── export/                   # ExcelExportUtil (POI)
 ├── identity/                     # tài khoản, đăng nhập, JWT
 │   ├── controller/               # AuthController (/api/auth/login), MeController (/api/me)
-│   ├── service/                  # AuthService, AccountService, AdminBootstrap
+│   ├── service/                  # AuthService, AccountService, AdminBootstrap, AccountQueryServiceImpl
 │   ├── security/                 # JwtService, JwtProperties, IssuedToken, TokenClaims,
 │   │                             # JwtAuthenticationFilter, MustChangePasswordFilter, RequestPaths
 │   ├── repository/               # UserAccountRepository
 │   ├── entity/                   # UserAccount, Role, AccountStatus
-│   └── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
-├── residence/
-│   └── api/                      # HouseholdQueryService + BillingHouseholdDTO (chỉ interface, chưa có code)
-├── fee/                          # (chưa có)
+│   ├── dto/                      # LoginRequest/Response, UserSummary, MeResponse, ChangePasswordRequest
+│   └── api/                      # AccountQueryService + AccountSummaryDTO (cho module khác tra tên tài khoản)
+├── residence/                    # căn hộ, chủ sở hữu (hộ, nhân khẩu chưa có)
+│   ├── controller/               # ApartmentController, ApartmentOwnerController
+│   ├── service/                  # ApartmentService, ApartmentOwnerService, ApartmentQueryServiceImpl
+│   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository
+│   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household
+│   ├── dto/                      # ApartmentResponse, ApartmentDetailResponse, OwnerSummary, OwnerResponse,
+│   │                             # CreateApartmentRequest, UpdateApartmentRequest, OwnerRequest, UpdateOwnerRequest,
+│   │                             # RequestNormalizer
+│   └── api/                      # ApartmentQueryService + BillingApartmentDTO
+├── fee/                          # loại phí, đợt thu, bộ tính phí
+│   ├── controller/               # FeeTypeController (/api/fee-types), CollectionPeriodController (/api/periods)
+│   ├── service/                  # FeeTypeService, CollectionPeriodService, FeeModuleApiService (cài đặt api/)
+│   ├── calculator/               # FeeCalculatorServiceImpl + một FeeCalculator cho mỗi CalcMethod
+│   ├── repository/               # FeeTypeRepository, CollectionPeriodRepository, PeriodFeeRepository
+│   ├── entity/                   # FeeType, CollectionPeriod, PeriodFee, PeriodFeeId
+│   ├── dto/                      # request/response của /api/fee-types, /api/periods
+│   └── api/                      # FeeCalculator(Service), FeeQueryService, PeriodLifecycleService,
+│                                 # FeeTypeInfo, PeriodInfo, PeriodFeeInfo, CalcMethod, PeriodStatus, PeriodType
 ├── billing/                      # (chưa có)
 └── reporting/                    # (chưa có)
 ```
@@ -96,12 +112,16 @@ Resource:
 backend/bluemoon/src/main/resources/
 ├── application.properties                 # cấu hình chung, secret chỉ là ${BIẾN_MÔI_TRƯỜNG}
 ├── application-local.properties.example   # mẫu cho máy dev (bản thật bị gitignore)
-└── db/migration/                          # Flyway: V<yyyyMMdd>_<n>__<mô_tả>.sql
+└── db/
+    ├── migration/                         # Flyway: V<yyyyMMdd>_<n>__<mô_tả>.sql
+    └── dev-data/                          # seed repeatable R__<nn>_<module>_seed.sql (chỉ profile local nạp, xem 06-database.md)
 backend/bluemoon/src/test/resources/application-test.properties   # H2, secret giả chỉ cho test
 ```
 
 Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạo migration cùng lúc không trùng
-số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261212_1__add_password_changed_at.sql`.
+số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261211_1__create_fee_tables.sql`,
+`V20261212_1__add_password_changed_at.sql`, `V20261212_2__add_collection_period_payment_due_date_check.sql`,
+`V20261213_1__create_residence_tables.sql`, `V20261213_2__add_apartment_owner_version.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 
@@ -115,7 +135,13 @@ flowchart LR
     identity --> common_ex
     identity --> common_sec["common.security"]
     identity --> common_val["common.validation"]
-    residence_api["residence.api"]
+    identity --> id_api["identity.api"]
+    residence --> common_ex
+    residence --> common_web["common.web"]
+    residence --> residence_api["residence.api"]
+    fee --> common_ex
+    fee --> common_web
+    fee --> fee_api["fee.api"]
 ```
 
 | Package | Được dùng bởi | Ghi chú |
@@ -123,7 +149,9 @@ flowchart LR
 | `common.*` | mọi module, `config` | `common` **không** import module nào. Vì vậy `CurrentUser.role` là `String`, không phải enum `Role` của identity |
 | `identity.security` | `config.SecurityConfig` | `SecurityConfig` tự `new` hai filter (không khai báo bean) |
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
-| `residence.api` | sau này: `billing` | Hiện chỉ có interface, chưa ai gọi |
+| `identity.api` | `identity` (implementation); sau này: `billing`, có thể cả `residence` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
+| `residence.api` | `residence` (cài đặt), sau này: `billing` | Đã có `ApartmentQueryServiceImpl`, chờ `billing` gọi |
+| `fee.api` | `fee` (cài đặt), sau này: `billing`, `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
 
 Cách module lấy "ai đang đăng nhập": gọi `SecurityUtils.currentUserId()` (ở `common`), không import gì
 từ `identity`. `fee`, `billing`, `residence` cần lưu người thao tác thì lưu `Long` id này.
@@ -137,7 +165,7 @@ flowchart TD
     reporting -->|đọc| fee
     billing --> residence
     billing --> fee
-    identity
+    billing -->|api| identity
     common
 ```
 
@@ -151,13 +179,36 @@ flowchart TD
 
 ### Điểm nối giữa residence và billing
 
-```java
-// residence/api/HouseholdQueryService.java
-List<BillingHouseholdDTO> getActiveHouseholdsForBilling();
+`getApartmentsForBilling()` trả về **mọi căn**, kể cả căn trống, vì phí bắt buộc phát hành theo căn
+([ADR 0009](decisions/0009-billing-by-apartment.md)). `billing` lưu `apartmentId` vào
+`fee_obligation.apartment_id` và `activeHouseholdId` vào snapshot `fee_obligation.household_id`.
+Số xe cho phí gửi xe thêm vào DTO khi làm v2.
 
-record BillingHouseholdDTO(Long householdId, String apartmentCode,
-                           BigDecimal areaM2, int motorbikeCount, int carCount) {}
+```java
+// residence/api/ApartmentQueryService.java
+List<BillingApartmentDTO> getApartmentsForBilling();
+
+record BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2,
+                           Long activeHouseholdId /* null nếu căn trống */) {}
 ```
+
+### Điểm nối giữa identity và module khác
+
+Module khác chỉ lưu `Long` id tài khoản (lấy từ `SecurityUtils.currentUserId()`), ví dụ
+`payment.collected_by`. Khi cần hiển thị tên người thao tác (danh sách phiếu thu, in phiếu thu) thì
+gọi API này, không import `UserAccount` hay `UserAccountRepository`.
+
+```java
+// identity/api/AccountQueryService.java — implementation: identity/service/AccountQueryServiceImpl
+Map<Long, AccountSummaryDTO> getAccountSummaries(Collection<Long> ids);
+
+record AccountSummaryDTO(Long id, String fullName) {}
+```
+
+- Gọi một lần cho cả trang (gom id rồi tra), không gọi từng dòng.
+- Id không có tài khoản thì không có trong map; module gọi tự hiển thị giá trị thay thế.
+- Tài khoản đã khóa vẫn trả về, vì phiếu thu cũ vẫn phải hiện tên người thu.
+- Cần thêm trường (vd `username`) thì đề xuất với phụ trách identity; không tự mở rộng từ module gọi.
 
 ## Luồng một request
 
@@ -265,9 +316,9 @@ sequenceDiagram
     U->>FE: Bấm "Phát hành" đợt thu
     FE->>B: POST /periods/{id}/publish
     B->>F: Lấy đợt thu + các loại phí bắt buộc
-    B->>R: getActiveHouseholdsForBilling()
-    loop mỗi hộ × mỗi phí
-        B->>F: calculator.calculate(hộ, phí)
+    B->>R: getApartmentsForBilling()
+    loop mỗi căn × mỗi phí
+        B->>F: calculator.calculate(căn, phí)
     end
     B->>DB: Lưu fee_obligation (snapshot số lượng, đơn giá) — 1 transaction
     B-->>FE: 200 + số công nợ đã sinh
@@ -277,13 +328,12 @@ sequenceDiagram
 
 `billing` không biết công thức từng loại phí; nó gọi `FeeCalculator` theo `calcMethod`:
 
-| `calcMethod` | Công thức | Ví dụ |
-|---|---|---|
-| `PER_M2` | diện tích × đơn giá | Phí dịch vụ, phí quản lý |
-| `FIXED` | số tiền cố định mỗi hộ | Dự phòng |
-| `VOLUNTARY` | không sinh công nợ; chỉ ghi nhận số đã đóng | Quỹ vì người nghèo |
-| `PER_VEHICLE` (v2) | số xe × đơn giá theo loại xe | Gửi xe |
-| `IMPORTED` (v2) | lấy số tiền từ file nhà cung cấp | Điện, nước, internet |
+| `calcMethod`         | Công thức                                   | Ví dụ                    |
+| -------------------- | ------------------------------------------- | ------------------------ |
+| `PER_M2`             | diện tích × đơn giá                         | Phí dịch vụ, phí quản lý |
+| `VOLUNTARY`          | không sinh công nợ; chỉ ghi nhận số đã đóng | Quỹ vì người nghèo       |
+| `PER_VEHICLE` (v2)   | số xe × đơn giá theo loại xe                | Gửi xe                   |
+| `IMPORTED` (v2)      | lấy số tiền từ file nhà cung cấp            | Điện, nước, internet     |
 
 Thêm loại phí mới ở v2 = thêm một calculator, không sửa `billing`.
 
