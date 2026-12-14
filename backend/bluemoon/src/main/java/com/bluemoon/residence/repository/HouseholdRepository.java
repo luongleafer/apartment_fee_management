@@ -69,4 +69,10 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
             @Param("active") Boolean active,
             Pageable pageable
     );
+
+    @Query("select h.id from Household h where h.apartment.id = :apartmentId and h.moveOutDate is null")
+    Optional<Long> findActiveIdByApartmentId(@Param("apartmentId") Long apartmentId);
+
+    @Query("select h.apartment.id from Household h where h.id = :householdId")
+    Optional<Long> findApartmentIdById(@Param("householdId") Long householdId);
 }

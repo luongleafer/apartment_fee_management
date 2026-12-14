@@ -195,6 +195,8 @@ Số xe cho phí gửi xe thêm vào DTO khi làm v2.
 ```java
 // residence/api/ApartmentQueryService.java
 List<BillingApartmentDTO> getApartmentsForBilling();
+Optional<Long> findActiveHouseholdId(Long apartmentId);
+Long getApartmentIdOfHousehold(Long householdId);
 
 record BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2,
                            Long activeHouseholdId /* null nếu căn trống */) {}
