@@ -352,7 +352,7 @@ Contract hộ, nhân khẩu, biến đổi nhân khẩu (PR 2): [mục bên dư�
 | `areaM2` | `> 0`, tối đa 6 chữ số phần nguyên, 2 chữ số thập phân |
 | `idNumber` (chủ sở hữu) | Tùy chọn, đúng 12 chữ số. **Được trùng** giữa các dòng (một người sở hữu nhiều căn) |
 | `phone` | Tùy chọn, `^0\d{9}$` |
-| `residentId` của chủ sở hữu | PR 1 không nhận trong request; response luôn có trường này (`null`). PR 2 mở |
+| `residentId` của chủ sở hữu | Hiện chưa nhận trong request; response luôn trả `null` (hoãn liên kết sang PR sau, chưa mở ở PR 2) |
 | `status` của căn | Tạo mới luôn `VACANT`; không có trong request nào (suy ra từ hộ, PR 2 cập nhật) |
 | Tạo căn | Bắt buộc kèm danh sách chủ sở hữu ban đầu (ADR 0008: căn luôn có chủ), **đúng một** `isPrimary = true`. Cùng một transaction |
 | Sửa căn (`PUT`) | Gửi đủ `code`, `floor`, `areaM2`, `type`. Không sửa chủ sở hữu ở đây |
@@ -461,7 +461,7 @@ Chốt 2026-12-14 (PR 2). Lý do và phương án đã cân nhắc:
 | Sửa ngày nhập nhầm | Chỉ `moveInDate` (`PUT /households/{id}`) và `dateOfBirth` (`PUT /residents/{id}`). Cập nhật luôn `change_date` của dòng lập hộ (dòng `id` nhỏ nhất của hộ) / dòng `BIRTH`; lần sửa đầu gán `original_change_date`; luôn gán `corrected_at`, `corrected_by`; ngày không đổi thì không ghi (`200`, kể cả hộ lập bằng `TRANSFER`). Dòng lập hộ là `TRANSFER` → không sửa được `moveInDate` (`422` khi đổi ngày). `temp_residence.from_date` không đi theo |
 | `apartment.status` | Hộ vào căn → `OCCUPIED`; hộ kết thúc → `VACANT`; cùng transaction |
 | Ghi trên hộ/người | Chỉ hộ đang ở và nhân khẩu `ACTIVE` (trừ kích hoạt lại người `MOVED_OUT`) |
-| Thứ tự ghi khi đổi chủ hộ | `UNIQUE` chủ hộ kiểm theo từng câu lệnh: hạ/đổi chủ cũ → `flush` → nâng chủ mới → cập nhật `relations` → ghi log (sự kiện chính rồi `HEAD_CHANGE`). Dòng `HEAD_CHANGE` phát sinh khi chủ hộ rời hộ có `newHead` mang `note = null`; `HEAD_CHANGE` gửi trực tiếp giữ `note` của request |
+| Thứ tự ghi khi đổi chủ hộ | `UNIQUE` chủ hộ kiểm theo từng câu lệnh: hạ/đổi chủ cũ → `flush` → (nếu chủ hộ rời hộ có `newHead`: ghi dòng sự kiện chính `DEATH`/`MOVE_OUT`/`TRANSFER` ngay sau `flush`, trước khi nâng chủ hộ mới) → nâng chủ mới → `flush` → cập nhật `relations` → ghi dòng `HEAD_CHANGE` cuối cùng. Dòng `HEAD_CHANGE` phát sinh khi chủ hộ rời hộ có `newHead` mang `note = null`; `HEAD_CHANGE` gửi trực tiếp giữ `note` của request |
 | Role | Ghi: ADMIN, STAFF; đọc: mọi role |
 
 #### DTO

@@ -148,7 +148,11 @@ CREATE DATABASE bluemoon_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Flyway tạo lại bảng và nạp lại seed. User `bluemoon` vẫn giữ quyền vì quyền gắn với tên DB.
+Flyway tạo lại bảng và nạp lại seed. Riêng `R__20_residence_household_seed.sql` sẽ nạp 0 dòng ở lần
+chạy đầu tiên vì DB mới chưa có tài khoản `ADMIN` (xem mục giới hạn `R__20_residence_household_seed.sql`
+ở trên); sau khi app khởi động xong và tạo `admin`, xóa dòng `R__20_residence_household_seed.sql` khỏi
+`flyway_schema_history` rồi chạy lại app để nạp seed hộ. User `bluemoon` vẫn giữ quyền vì quyền gắn
+với tên DB.
 
 ## DB dùng chung
 

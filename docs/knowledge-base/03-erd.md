@@ -78,7 +78,7 @@ erDiagram
         varchar full_name
         date date_of_birth
         varchar gender
-        varchar id_number UK "CCCD, nullable (chờ chốt với trẻ em)"
+        varchar id_number UK "CCCD/mã định danh, đúng 12 chữ số, nullable (trẻ em có thể chưa có); UNIQUE trên mọi status"
         varchar relation_to_head "ĐỔI (ADR 0006) - HEAD | SPOUSE | CHILD | PARENT | SIBLING | GRANDPARENT | GRANDCHILD | CHILD_IN_LAW | OTHER"
         varchar residence_type "MỚI (ADR 0007) - PERMANENT | TEMPORARY"
         varchar status "ĐỔI (ADR 0007) - ACTIVE | MOVED_OUT | DECEASED; tạm vắng tính từ temp_absence"
