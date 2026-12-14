@@ -16,8 +16,9 @@ request/response; tài liệu này giữ quy tắc chung.
 - Ngày: `yyyy-MM-dd` (vd `2026-12-08`). Thời điểm: ISO-8601 không múi giờ, giờ Việt Nam
   (vd `2026-12-08T09:30:00`).
 - Tiền: **số nguyên VND** (vd `850000`). Không dùng số thập phân cho tiền.
-- Enum: chuỗi IN_HOA như trong code (vd `"MANDATORY"`). FE tự ánh xạ sang nhãn tiếng Việt.
+- Enum: chuỗi IN_HOA như trong code (vd `"PER_M2"`). FE tự ánh xạ sang nhãn tiếng Việt.
 - Trường không có giá trị: trả `null`, không bỏ trường.
+- Request body chứa bất kì trường nào không nằm trong API contract sẽ bị coi là không hợp lệ, mặc định trả response lỗi `400 VALIDATION_ERROR`.
 
 ## Đặt tên endpoint
 
@@ -131,7 +132,7 @@ Mọi lỗi 4xx/5xx dùng **cùng một dạng**:
 | 422 | `BUSINESS_RULE_VIOLATION` | Vi phạm quy tắc nghiệp vụ (nộp vượt số còn nợ, tự khóa chính mình...) |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
 
-Module có thể thêm `code` riêng (vd `PERIOD_ALREADY_PUBLISHED`), ghi trong file module.
+Module có thể thêm `code` riêng (vd `PERIOD_PUBLISHED`), ghi trong file module.
 
 Các lỗi tầng framework Spring MVC, firewall bảo mật và lỗi servlet (như `400`, `405`, `415`, `406`, `503`) giữ nguyên HTTP status code gốc và ánh xạ về cùng dạng body lỗi (kể cả khi header `Accept` không phải `application/json`): `404` → `NOT_FOUND`, các lỗi `4xx` khác → `VALIDATION_ERROR`, `5xx` → `INTERNAL_ERROR`.
 
@@ -158,12 +159,12 @@ ngoài phạm vi.
 Các endpoint FE template đang gọi nhưng thuộc chức năng ngoài phạm vi (xem
 [00-overview.md](00-overview.md#ngoài-phạm-vi)). FE xóa luôn màn hình hoặc đoạn gọi tương ứng.
 
-| API cũ | Lý do bỏ |
-|---|---|
-| `POST /api/auth/register`, `GET /api/auth/send-otp`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp` | Không tự đăng ký ([ADR 0002](decisions/0002-admin-provisions-accounts.md)) |
-| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Quên mật khẩu → ADMIN đặt lại (`POST /admin/users/{id}/reset-password`) |
-| `GET /api/user/apartment-detail`, các route `/user/*` phía FE | Cư dân không đăng nhập ([ADR 0003](decisions/0003-only-board-members-use-the-system.md)) |
-| `/api/notifications/*`, `POST /api/admin/send-noti`, `/api/admin/notifications/*`, `POST /api/admin/users/batch/notify` | Bỏ thông báo cho cư dân |
-| `POST /api/payments/process`, `POST /api/webhook/sepay` | Bỏ thanh toán trực tuyến |
-| `POST /admin/activate/{id}` (gọi trong `ApartmentTable.js`, `BillTable.js`) | Không tồn tại ở backend; lỗi copy-paste phía FE |
-| `POST /api/residents/a5e324/update/apartment` | Endpoint vá dữ liệu của template |
+| API cũ                                                                                                                  | Lý do bỏ                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POST /api/auth/register`, `GET /api/auth/send-otp`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`           | Không tự đăng ký ([ADR 0002](decisions/0002-admin-provisions-accounts.md))               |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`                                                       | Quên mật khẩu → ADMIN đặt lại (`POST /admin/users/{id}/reset-password`)                  |
+| `GET /api/user/apartment-detail`, các route `/user/*` phía FE                                                           | Cư dân không đăng nhập ([ADR 0003](decisions/0003-only-board-members-use-the-system.md)) |
+| `/api/notifications/*`, `POST /api/admin/send-noti`, `/api/admin/notifications/*`, `POST /api/admin/users/batch/notify` | Bỏ thông báo cho cư dân                                                                  |
+| `POST /api/payments/process`, `POST /api/webhook/sepay`                                                                 | Bỏ thanh toán trực tuyến                                                                 |
+| `POST /admin/activate/{id}` (gọi trong `ApartmentTable.js`, `BillTable.js`)                                             | Không tồn tại ở backend; lỗi copy-paste phía FE                                          |
+| `POST /api/residents/a5e324/update/apartment`                                                                           | Endpoint vá dữ liệu của template                                                         |

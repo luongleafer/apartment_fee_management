@@ -127,8 +127,7 @@ erDiagram
     fee_type {
         bigint id PK
         varchar name
-        varchar category "MANDATORY | VOLUNTARY"
-        varchar calc_method "PER_M2 | FIXED | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã dùng trong đợt đã phát hành"
+        varchar calc_method "PER_M2 | VOLUNTARY | PER_VEHICLE | IMPORTED - khoá khi đã gán vào bất kỳ đợt thu nào; VOLUNTARY = phí tự nguyện"
         bigint unit_price
         boolean active
     }
@@ -139,7 +138,7 @@ erDiagram
         varchar type "MONTHLY | CAMPAIGN"
         date start_date
         date end_date
-        date due_date
+        date payment_due_date
         varchar status "DRAFT | OPEN | CLOSED"
     }
 
@@ -159,7 +158,6 @@ erDiagram
         bigint unit_price
         bigint amount_due
         bigint amount_paid
-        varchar status "UNPAID | PARTIAL | PAID"
     }
 
     payment {
@@ -257,3 +255,4 @@ Mỗi module ghi bảng của mình (cột, kiểu, ràng buộc, ý nghĩa) tro
 | `apartment`, `apartment_owner`, `household`, `resident`, `residence_change`, `temp_residence`, `temp_absence`, `vehicle` | [residence](modules/residence.md) |
 | `fee_type`, `collection_period`, `period_fee` | [fee](modules/fee.md) |
 | `fee_obligation`, `payment`, `utility_bill` | [billing](modules/billing.md) |
+ 

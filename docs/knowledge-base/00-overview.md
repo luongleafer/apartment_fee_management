@@ -56,14 +56,14 @@ và nhân khẩu là dữ liệu do Ban quản trị quản lý (xem
 
 ## Số liệu từ đề
 
-| Khoản | Cách tính | Đơn giá |
-|---|---|---|
-| Phí dịch vụ | diện tích × đơn giá / tháng | 2.500 – 16.500 đ/m² (cấu hình được) |
-| Phí quản lý | diện tích × đơn giá / tháng | từ 7.000 đ/m² (cấu hình được) |
-| Đóng góp | tự nguyện, theo đợt | không có số phải nộp |
-| Gửi xe máy (v2) | số xe × đơn giá / tháng | 70.000 đ/xe |
-| Gửi ô tô (v2) | số xe × đơn giá / tháng | 1.200.000 đ/xe (đề ghi "1.200.000 nghìn đồng" — lỗi đánh máy) |
-| Điện, nước, internet (v2) | theo hóa đơn nhà cung cấp | nhập từ thông báo |
+| Khoản                     | Cách tính                   | Đơn giá                                                       |
+| ------------------------- | --------------------------- | ------------------------------------------------------------- |
+| Phí dịch vụ               | diện tích × đơn giá / tháng | 2.500 – 16.500 đ/m² (cấu hình được)                           |
+| Phí quản lý               | diện tích × đơn giá / tháng | từ 7.000 đ/m² (cấu hình được)                                 |
+| Đóng góp                  | tự nguyện, theo đợt         | không có số phải nộp                                          |
+| Gửi xe máy (v2)           | số xe × đơn giá / tháng     | 70.000 đ/xe                                                   |
+| Gửi ô tô (v2)             | số xe × đơn giá / tháng     | 1.200.000 đ/xe (đề ghi "1.200.000 nghìn đồng" — lỗi đánh máy) |
+| Điện, nước, internet (v2) | theo hóa đơn nhà cung cấp   | nhập từ thông báo                                             |
 
 ## Các điểm cần chốt
 
