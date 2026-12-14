@@ -2,9 +2,11 @@ package com.bluemoon.residence;
 
 import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
+import com.bluemoon.common.exception.RequestValidationException;
 import com.bluemoon.common.security.CurrentUser;
 import com.bluemoon.identity.api.AccountQueryService;
 import com.bluemoon.identity.api.AccountSummaryDTO;
+import com.bluemoon.residence.dto.RelationItem;
 import com.bluemoon.residence.dto.ResidenceChangeRequest;
 import com.bluemoon.residence.dto.ResidenceChangeResponse;
 import com.bluemoon.residence.entity.Apartment;
@@ -46,7 +48,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ResidenceChangeServiceTest {
@@ -273,5 +277,83 @@ class ResidenceChangeServiceTest {
         inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResident(100L);
         inOrder.verify(residentRepository).flush();
         inOrder.verify(residenceChangeRepository).save(any(ResidenceChange.class));
+    }
+
+    @Test
+    void headChangeLocksHouseholdBeforeReloadingNewHead() {
+        Household source = household(10L, "701", LocalDate.of(2026, 1, 1));
+        Resident oldHead = resident(100L, source, RelationToHead.HEAD, ResidentStatus.ACTIVE);
+        Resident newHead = resident(101L, source, RelationToHead.SPOUSE, ResidentStatus.ACTIVE);
+        Resident child = resident(102L, source, RelationToHead.CHILD, ResidentStatus.ACTIVE);
+
+        when(residentRepository.findHouseholdIdById(101L)).thenReturn(Optional.of(10L));
+        when(householdRepository.findWithLockById(10L)).thenReturn(Optional.of(source));
+        when(residentRepository.findWithLockById(101L)).thenReturn(Optional.of(newHead));
+        when(residentRepository.findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE))
+                .thenReturn(List.of(oldHead, newHead, child));
+        when(residenceChangeRepository.findLatestChangeDateOfResident(101L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 2, 1)));
+        when(residenceChangeRepository.findLatestChangeDateOfResident(100L))
+                .thenReturn(Optional.of(LocalDate.of(2026, 1, 1)));
+        when(residenceChangeRepository.save(any(ResidenceChange.class))).thenAnswer(inv -> {
+            ResidenceChange change = inv.getArgument(0);
+            change.setId(502L);
+            return change;
+        });
+        when(accountQueryService.getAccountSummaries(Set.of(1L)))
+                .thenReturn(Map.of(1L, new AccountSummaryDTO(1L, "Nhân Viên")));
+
+        ResidenceChangeRequest request = new ResidenceChangeRequest(
+                ResidenceChangeType.HEAD_CHANGE,
+                LocalDate.of(2026, 12, 10),
+                "Bàn giao chủ hộ",
+                null,
+                null,
+                null,
+                List.of(
+                        new RelationItem(100L, RelationToHead.PARENT),
+                        new RelationItem(102L, RelationToHead.SIBLING)
+                )
+        );
+
+        List<ResidenceChangeResponse> responses = service.record(101L, request);
+        assertEquals(1, responses.size());
+        assertEquals(ResidenceChangeType.HEAD_CHANGE, responses.get(0).type());
+        assertEquals(101L, responses.get(0).residentId());
+        assertEquals(100L, responses.get(0).previousHeadId());
+        assertEquals(RelationToHead.HEAD, newHead.getRelationToHead());
+        assertEquals(RelationToHead.PARENT, oldHead.getRelationToHead());
+        assertEquals(RelationToHead.SIBLING, child.getRelationToHead());
+
+        InOrder inOrder = inOrder(householdRepository, residentRepository, residenceChangeRepository);
+        inOrder.verify(residentRepository).findHouseholdIdById(101L);
+        inOrder.verify(householdRepository).findWithLockById(10L);
+        inOrder.verify(residentRepository).findWithLockById(101L);
+        inOrder.verify(residentRepository).findByHouseholdIdAndStatus(10L, ResidentStatus.ACTIVE);
+        inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResident(101L);
+        inOrder.verify(residenceChangeRepository).findLatestChangeDateOfResident(100L);
+        inOrder.verify(residentRepository, times(2)).flush();
+        inOrder.verify(residenceChangeRepository).save(any(ResidenceChange.class));
+        verify(residentRepository, never()).findById(any());
+    }
+
+    @Test
+    void headChangeValidatesRequestBeforeTouchingRepositories() {
+        ResidenceChangeRequest request = new ResidenceChangeRequest(
+                ResidenceChangeType.HEAD_CHANGE,
+                LocalDate.of(2026, 12, 10),
+                null,
+                10L,
+                RelationToHead.SPOUSE,
+                null,
+                null
+        );
+
+        RequestValidationException ex = assertThrows(
+                RequestValidationException.class,
+                () -> service.record(999L, request)
+        );
+        assertEquals(3, ex.getErrors().size());
+        verifyNoInteractions(householdRepository, residentRepository, residenceChangeRepository, accountQueryService);
     }
 }

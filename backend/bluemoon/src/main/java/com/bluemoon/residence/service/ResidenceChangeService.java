@@ -54,9 +54,6 @@ public class ResidenceChangeService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<ResidenceChangeResponse> record(Long residentId, ResidenceChangeRequest request) {
-        if (request.type() == ResidenceChangeType.HEAD_CHANGE) {
-            throw new UnsupportedOperationException("HEAD_CHANGE is not implemented yet");
-        }
         validateRequest(request);
 
         // Fetch only household_id first so Resident is not cached in the persistence context before locking;
@@ -85,6 +82,17 @@ public class ResidenceChangeService {
                     "HOUSEHOLD_ENDED",
                     "Hộ đã chuyển đi, không thể thay đổi"
             );
+        }
+
+        if (request.type() == ResidenceChangeType.HEAD_CHANGE) {
+            ResidenceChange recorded = eventWriter.changeHeadLocked(
+                    source,
+                    resident,
+                    request.relations(),
+                    request.changeDate(),
+                    request.note()
+            );
+            return toResponses(List.of(recorded));
         }
 
         Household target = null;
@@ -154,6 +162,19 @@ public class ResidenceChangeService {
             }
             if (request.relations() != null) {
                 errors.add(new FieldErrorItem("relations", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+            }
+        } else if (type == ResidenceChangeType.HEAD_CHANGE) {
+            if (request.toHouseholdId() != null) {
+                errors.add(new FieldErrorItem("toHouseholdId", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+            }
+            if (request.relationToHead() != null) {
+                errors.add(new FieldErrorItem("relationToHead", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+            }
+            if (request.newHead() != null) {
+                errors.add(new FieldErrorItem("newHead", ResidenceEventWriter.FIELD_NOT_APPLICABLE_MESSAGE));
+            }
+            if (request.relations() == null) {
+                errors.add(new FieldErrorItem("relations", "Không được để trống"));
             }
         }
         if (!errors.isEmpty()) {

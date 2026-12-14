@@ -7,6 +7,7 @@ import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.exception.RequestValidationException;
 import com.bluemoon.common.security.SecurityUtils;
 import com.bluemoon.residence.dto.NewHeadRequest;
+import com.bluemoon.residence.dto.RelationItem;
 import com.bluemoon.residence.dto.TemporaryResidenceInput;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.ApartmentStatus;
@@ -32,7 +33,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Shared internal write helper for residence state transitions, change logging, and temporary residence rows.
@@ -45,6 +51,8 @@ public class ResidenceEventWriter {
             "Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại";
     static final String FIELD_NOT_APPLICABLE_MESSAGE =
             "Trường này không dùng cho trường hợp này";
+    static final String INVALID_RELATIONS_MESSAGE =
+            "Danh sách quan hệ phải gồm đúng các nhân khẩu còn lại của hộ";
 
     private final HouseholdRepository householdRepository;
     private final ResidentRepository residentRepository;
@@ -277,16 +285,50 @@ public class ResidenceEventWriter {
         long activeCount = residentRepository.countByHouseholdIdAndStatus(source.getId(), ResidentStatus.ACTIVE);
 
         if (isHead && activeCount > 1) {
-            throw new UnsupportedOperationException("Head succession on departure is not implemented yet");
+            if (newHead == null) {
+                throw new BusinessRuleException(
+                        "NEW_HEAD_REQUIRED",
+                        "Hộ còn nhân khẩu, hãy chọn chủ hộ mới"
+                );
+            }
+            List<Resident> activeMembers = residentRepository.findByHouseholdIdAndStatus(
+                    source.getId(), ResidentStatus.ACTIVE
+            );
+            Map<Long, Resident> activeById = indexById(activeMembers);
+            if (newHead.residentId() == null
+                    || Objects.equals(newHead.residentId(), leaver.getId())
+                    || !activeById.containsKey(newHead.residentId())) {
+                throw new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE);
+            }
+            Resident successor = activeById.get(newHead.residentId());
+
+            Set<Long> expectedResidentIds = new HashSet<>(activeById.keySet());
+            expectedResidentIds.remove(leaver.getId());
+            expectedResidentIds.remove(successor.getId());
+            validateRelations(source, expectedResidentIds, newHead.relations());
+
+            requireNotBeforeLatestChange(leaver.getId(), date);
+            requireNotBeforeLatestChange(successor.getId(), date);
+
+            applyDeparture(leaver, type, target, targetRelation);
+            flushOrConflict();
+            ResidenceChange primary = logDeparture(leaver, type, source, target, targetRelation, date, note);
+            ResidenceChange headChange = succeedWithMembers(
+                    source,
+                    leaver,
+                    successor,
+                    newHead.relations(),
+                    activeById,
+                    date,
+                    note
+            );
+            return List.of(primary, headChange);
         }
         if (newHead != null) {
             throw new RequestValidationException("newHead", FIELD_NOT_APPLICABLE_MESSAGE);
         }
 
-        LocalDate latestResidentChange = residenceChangeRepository
-                .findLatestChangeDateOfResident(leaver.getId())
-                .orElse(null);
-        requireNotBefore(date, latestResidentChange);
+        requireNotBeforeLatestChange(leaver.getId(), date);
 
         if (isHead) {
             endHousehold(source, date);
@@ -296,6 +338,138 @@ public class ResidenceEventWriter {
         flushOrConflict();
         ResidenceChange primary = logDeparture(leaver, type, source, target, targetRelation, date, note);
         return List.of(primary);
+    }
+
+    public void validateRelations(
+            Household household,
+            Set<Long> expectedResidentIds,
+            List<RelationItem> relations
+    ) {
+        if (relations == null) {
+            throw new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE);
+        }
+        Set<Long> seenIds = new HashSet<>();
+        for (RelationItem item : relations) {
+            if (item == null
+                    || item.residentId() == null
+                    || item.relationToHead() == null
+                    || item.relationToHead() == RelationToHead.HEAD
+                    || !seenIds.add(item.residentId())) {
+                throw new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE);
+            }
+        }
+        if (!seenIds.equals(expectedResidentIds)) {
+            throw new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE);
+        }
+    }
+
+    public ResidenceChange succeed(
+            Household household,
+            Resident previousHead,
+            Resident newHead,
+            List<RelationItem> relations,
+            LocalDate date,
+            String note
+    ) {
+        return succeedWithMembers(household, previousHead, newHead, relations, null, date, note);
+    }
+
+    ResidenceChange changeHeadLocked(
+            Household household,
+            Resident newHead,
+            List<RelationItem> relations,
+            LocalDate date,
+            String note
+    ) {
+        if (household.getMoveOutDate() != null) {
+            throw new BusinessRuleException(
+                    "HOUSEHOLD_ENDED",
+                    "Hộ đã chuyển đi, không thể thay đổi"
+            );
+        }
+        if (newHead.getRelationToHead() == RelationToHead.HEAD) {
+            throw new BusinessRuleException("BUSINESS_RULE_VIOLATION", "Nhân khẩu đã là chủ hộ");
+        }
+
+        List<Resident> activeMembers = residentRepository.findByHouseholdIdAndStatus(
+                household.getId(), ResidentStatus.ACTIVE
+        );
+        Map<Long, Resident> activeById = indexById(activeMembers);
+        Resident previousHead = activeMembers.stream()
+                .filter(member -> member.getRelationToHead() == RelationToHead.HEAD)
+                .findFirst()
+                .orElseThrow(() -> new ConflictException(CONCURRENT_MODIFICATION_MESSAGE));
+
+        Set<Long> expectedResidentIds = new HashSet<>(activeById.keySet());
+        expectedResidentIds.remove(newHead.getId());
+        validateRelations(household, expectedResidentIds, relations);
+
+        requireNotBeforeLatestChange(newHead.getId(), date);
+        requireNotBeforeLatestChange(previousHead.getId(), date);
+
+        RelationToHead previousHeadNewRelation = relations.stream()
+                .filter(item -> Objects.equals(item.residentId(), previousHead.getId()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE))
+                .relationToHead();
+
+        previousHead.setRelationToHead(previousHeadNewRelation);
+        flushOrConflict();
+
+        return succeedWithMembers(household, previousHead, newHead, relations, activeById, date, note);
+    }
+
+    private ResidenceChange succeedWithMembers(
+            Household household,
+            Resident previousHead,
+            Resident newHead,
+            List<RelationItem> relations,
+            Map<Long, Resident> loadedMembersById,
+            LocalDate date,
+            String note
+    ) {
+        newHead.setRelationToHead(RelationToHead.HEAD);
+        flushOrConflict();
+
+        if (relations != null && !relations.isEmpty()) {
+            Map<Long, Resident> membersById = loadedMembersById != null
+                    ? loadedMembersById
+                    : indexById(residentRepository.findByHouseholdIdAndStatus(
+                            household.getId(), ResidentStatus.ACTIVE));
+            for (RelationItem item : relations) {
+                Resident member = membersById.get(item.residentId());
+                if (member == null) {
+                    throw new BusinessRuleException("INVALID_RELATIONS", INVALID_RELATIONS_MESSAGE);
+                }
+                member.setRelationToHead(item.relationToHead());
+            }
+        }
+
+        return log(
+                ResidenceChangeType.HEAD_CHANGE,
+                newHead,
+                household,
+                null,
+                previousHead,
+                null,
+                date,
+                note
+        );
+    }
+
+    private void requireNotBeforeLatestChange(Long residentId, LocalDate date) {
+        LocalDate latestChange = residenceChangeRepository
+                .findLatestChangeDateOfResident(residentId)
+                .orElse(null);
+        requireNotBefore(date, latestChange);
+    }
+
+    private Map<Long, Resident> indexById(List<Resident> residents) {
+        Map<Long, Resident> byId = new HashMap<>(residents.size());
+        for (Resident resident : residents) {
+            byId.put(resident.getId(), resident);
+        }
+        return byId;
     }
 
     private void applyDeparture(
