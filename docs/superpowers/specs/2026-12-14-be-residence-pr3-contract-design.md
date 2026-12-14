@@ -90,8 +90,8 @@ Chuẩn hóa chuỗi như PR 1/2 (trim, rỗng → `null`). Trường ngoài con
 - `201` `TempResidenceResponse`.
 
 **`GET /temp-residences`**: `PageResponse<TempResidenceResponse>`. Query: `residentId`,
-`householdId` (hộ **hiện tại** của nhân khẩu), `current` (`true` = khoảng chứa ngày hôm nay; bỏ trống
-= tất cả), `page`, `size`, `sort` (`fromDate`, `toDate`; mặc định `fromDate,desc`; luôn nối
+`householdId` (hộ **hiện tại** của nhân khẩu), `current` (`true` = khoảng chứa ngày hôm nay **và**
+nhân khẩu đang `ACTIVE`; bỏ trống hoặc `false` = tất cả), `page`, `size`, `sort` (`fromDate`, `toDate`; mặc định `fromDate,desc`; luôn nối
 `id,desc`; trường khác → `400`) *(quyết định của Claude: `householdId`, `current`, sort)*.
 
 ```json
@@ -139,7 +139,8 @@ tên. Cột:
 
 | Họ tên | Ngày sinh | Giới tính | CCCD | Mã căn | Chủ hộ | Quan hệ với chủ hộ | Thường trú/Tạm trú | Tạm trú đến | Tạm vắng đến | Trạng thái |
 
-- "Tạm trú đến" / "Tạm vắng đến": `to_date` của khoảng chứa ngày hôm nay, trống nếu không có.
+- "Tạm trú đến" / "Tạm vắng đến": `to_date` của khoảng chứa ngày hôm nay, chỉ với nhân khẩu `ACTIVE`;
+  trống nếu không có.
 - Enum hiển thị nhãn tiếng Việt (vd `TEMPORARY` → "Tạm trú", `CHILD` → "Con"); ngày `dd/MM/yyyy`.
 - `format`: chỉ `xlsx` (bỏ trống coi như `xlsx`), giá trị khác → `400 VALIDATION_ERROR`.
 - File: dòng tiêu đề, dòng "Xuất báo cáo lúc: …" (theo `Clock` của app), dòng header, dữ liệu.
