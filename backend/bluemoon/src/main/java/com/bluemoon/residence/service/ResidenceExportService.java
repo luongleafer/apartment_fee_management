@@ -159,6 +159,14 @@ public class ResidenceExportService {
                                 : null,
                         Comparator.nullsLast(Comparator.naturalOrder())
                 )
+                .thenComparing(
+                        (Resident r) -> r.getHousehold() != null ? r.getHousehold().getMoveInDate() : null,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                )
+                .thenComparing(
+                        (Resident r) -> r.getHousehold() != null ? r.getHousehold().getId() : null,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                )
                 .thenComparingInt(r -> r.getRelationToHead() == RelationToHead.HEAD ? 0 : 1)
                 .thenComparing(r -> nullToEmpty(r.getFullName()), vietnameseCollator)
                 .thenComparing(Resident::getId, Comparator.nullsLast(Comparator.naturalOrder())));

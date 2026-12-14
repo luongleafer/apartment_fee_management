@@ -23,6 +23,8 @@ import com.bluemoon.residence.repository.TempResidenceRepository;
 import com.bluemoon.residence.service.ResidenceExportService;
 import com.bluemoon.support.ResidenceTestData;
 import com.bluemoon.support.TestUsers;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -222,7 +224,10 @@ class ResidenceExportControllerTest {
             assertEquals("1201", rowVacant.getCell(0).getStringCellValue());
             assertEquals(12.0, rowVacant.getCell(1).getNumericCellValue());
             assertEquals("Penthouse", rowVacant.getCell(2).getStringCellValue());
-            assertEquals(120.0, rowVacant.getCell(3).getNumericCellValue(), 0.001);
+            Cell vacantAreaCell = rowVacant.getCell(3);
+            assertEquals(CellType.NUMERIC, vacantAreaCell.getCellType());
+            assertEquals(120.0, vacantAreaCell.getNumericCellValue(), 0.001);
+            assertEquals("#,##0.00", vacantAreaCell.getCellStyle().getDataFormatString());
             assertEquals("Trống", rowVacant.getCell(4).getStringCellValue());
             assertEquals("Trần Chủ 1201", rowVacant.getCell(5).getStringCellValue());
             assertEquals("", rowVacant.getCell(6).getStringCellValue());
@@ -232,7 +237,10 @@ class ResidenceExportControllerTest {
             assertEquals("1205", rowOccupied.getCell(0).getStringCellValue());
             assertEquals(12.0, rowOccupied.getCell(1).getNumericCellValue());
             assertEquals("Tiêu chuẩn", rowOccupied.getCell(2).getStringCellValue());
-            assertEquals(80.5, rowOccupied.getCell(3).getNumericCellValue(), 0.001);
+            Cell occupiedAreaCell = rowOccupied.getCell(3);
+            assertEquals(CellType.NUMERIC, occupiedAreaCell.getCellType());
+            assertEquals(80.5, occupiedAreaCell.getNumericCellValue(), 0.001);
+            assertEquals("#,##0.00", occupiedAreaCell.getCellStyle().getDataFormatString());
             assertEquals("Đang ở", rowOccupied.getCell(4).getStringCellValue());
             assertEquals("Nguyễn Chủ Sở Hữu", rowOccupied.getCell(5).getStringCellValue());
             assertEquals("Phạm Chủ Hộ", rowOccupied.getCell(6).getStringCellValue());
@@ -315,6 +323,21 @@ class ResidenceExportControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(XLSX_CONTENT_TYPE));
+    }
+
+    @Test
+    void apartmentExportAcceptsUppercaseXlsxFormat() throws Exception {
+        saveApartment("101", 1, new BigDecimal("70.00"), ApartmentType.STANDARD, ApartmentStatus.VACANT);
+
+        mockMvc.perform(get("/api/apartments/export")
+                        .param("format", "XLSX")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(XLSX_CONTENT_TYPE))
+                .andExpect(header().string(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        matchesPattern("attachment; filename=\"apartments_\\d{8}_\\d{6}\\.xlsx\"")
+                ));
     }
 
     @Test
@@ -624,6 +647,80 @@ class ResidenceExportControllerTest {
             assertEquals("001203000302", sheet.getRow(5).getCell(3).getStringCellValue());
             assertEquals("Nguyễn Đào", sheet.getRow(6).getCell(0).getStringCellValue());
             assertEquals("Nguyễn Em", sheet.getRow(7).getCell(0).getStringCellValue());
+        }
+    }
+
+    @Test
+    void residentExportGroupsByHouseholdNewestFirst() throws Exception {
+        LocalDate today = LocalDate.now(clock);
+        long apt1501 = residenceTestData.apartment("1501");
+
+        // Old ended household with alphabetically earlier names so name-only sorting would interleave or invert households
+        long oldHousehold = residenceTestData.household(apt1501, today.minusYears(3), today.minusYears(1));
+        residenceTestData.resident(
+                oldHousehold, "Bình Thành Viên Cũ", LocalDate.of(2011, 5, 1), Gender.FEMALE,
+                "001211001502", RelationToHead.CHILD, ResidenceType.PERMANENT, ResidentStatus.MOVED_OUT
+        );
+        residenceTestData.resident(
+                oldHousehold, "An Chủ Hộ Cũ", LocalDate.of(1980, 3, 1), Gender.MALE,
+                "001080001501", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.MOVED_OUT
+        );
+
+        // Current active household with alphabetically later names
+        long activeHousehold = residenceTestData.household(apt1501, today.minusMonths(6), null);
+        residenceTestData.resident(
+                activeHousehold, "Yến Thành Viên Mới", LocalDate.of(2014, 7, 10), Gender.FEMALE,
+                "001214001504", RelationToHead.CHILD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+        residenceTestData.resident(
+                activeHousehold, "Vũ Chủ Hộ Mới", LocalDate.of(1986, 9, 20), Gender.MALE,
+                "001086001503", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+
+        MvcResult result = mockMvc.perform(get("/api/residents/export")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(XLSX_CONTENT_TYPE))
+                .andReturn();
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+            Sheet sheet = workbook.getSheet("Nhân khẩu");
+            assertEquals(6, sheet.getLastRowNum());
+            assertEquals("Vũ Chủ Hộ Mới", sheet.getRow(3).getCell(0).getStringCellValue());
+            assertEquals("Yến Thành Viên Mới", sheet.getRow(4).getCell(0).getStringCellValue());
+            assertEquals("An Chủ Hộ Cũ", sheet.getRow(5).getCell(0).getStringCellValue());
+            assertEquals("Bình Thành Viên Cũ", sheet.getRow(6).getCell(0).getStringCellValue());
+        }
+    }
+
+    @Test
+    void residentExportBreaksSameMoveInDateTieByHouseholdIdDesc() throws Exception {
+        LocalDate sameDay = LocalDate.now(clock).minusMonths(2);
+        long apt1502 = residenceTestData.apartment("1502");
+
+        // Two households in the same apartment with identical move_in_date: newer household (higher id) must appear first
+        long earlierHousehold = residenceTestData.household(apt1502, sameDay, sameDay);
+        residenceTestData.resident(
+                earlierHousehold, "An Hộ Trước", LocalDate.of(1981, 1, 1), Gender.MALE,
+                "001081001511", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.MOVED_OUT
+        );
+        long laterHousehold = residenceTestData.household(apt1502, sameDay, null);
+        residenceTestData.resident(
+                laterHousehold, "Vũ Hộ Sau", LocalDate.of(1985, 2, 2), Gender.MALE,
+                "001085001512", RelationToHead.HEAD, ResidenceType.PERMANENT, ResidentStatus.ACTIVE
+        );
+
+        MvcResult result = mockMvc.perform(get("/api/residents/export")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(XLSX_CONTENT_TYPE))
+                .andReturn();
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+            Sheet sheet = workbook.getSheet("Nhân khẩu");
+            assertEquals(4, sheet.getLastRowNum());
+            assertEquals("Vũ Hộ Sau", sheet.getRow(3).getCell(0).getStringCellValue());
+            assertEquals("An Hộ Trước", sheet.getRow(4).getCell(0).getStringCellValue());
         }
     }
 

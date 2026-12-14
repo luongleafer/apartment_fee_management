@@ -54,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -326,6 +327,7 @@ class TempRegistrationConcurrencyTest {
         inOrder.verify(residentRepository).findHouseholdIdById(42L);
         inOrder.verify(householdRepository).findWithLockById(10L);
         inOrder.verify(residentRepository).findWithLockById(42L);
+        verifyNoMoreInteractions(residentRepository, householdRepository);
         verifyNoInteractions(tempResidenceRepository, tempAbsenceRepository, residenceChangeRepository);
     }
 
@@ -384,6 +386,7 @@ class TempRegistrationConcurrencyTest {
         inOrder.verify(residentRepository).findHouseholdIdById(42L);
         inOrder.verify(householdRepository).findWithLockById(10L);
         inOrder.verify(residentRepository).findWithLockById(42L);
+        verifyNoMoreInteractions(residentRepository, householdRepository);
         verifyNoInteractions(tempResidenceRepository, tempAbsenceRepository, residenceChangeRepository);
     }
 }
