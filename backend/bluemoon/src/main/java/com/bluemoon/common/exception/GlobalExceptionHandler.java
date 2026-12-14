@@ -67,6 +67,11 @@ public class GlobalExceptionHandler {
         this.apiErrorWriter = apiErrorWriter;
     }
 
+    @ExceptionHandler(RequestValidationException.class)
+    public ResponseEntity<ApiError> handleRequestValidation(RequestValidationException ex) {
+        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), ex.getErrors());
+    }
+
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException ex) {
         return build(ex.getStatus(), ex.getCode(), ex.getMessage(), List.of());
