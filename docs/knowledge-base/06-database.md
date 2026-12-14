@@ -118,7 +118,7 @@ residence (PR đầu tiên có bảng cần dữ liệu).
 
   | File | Người phụ trách | Nội dung |
   |---|---|---|
-  | `R__10_residence_seed.sql` | Sơn | Căn hộ, hộ, nhân khẩu, tạm trú/tạm vắng |
+  | `R__10_residence_seed.sql` | Sơn | Căn hộ, chủ sở hữu, hộ, nhân khẩu, tạm trú/tạm vắng |
   | `R__20_fee_seed.sql` | Lượng | Loại phí, đợt thu |
   | `R__30_billing_seed.sql` | Lượng | Công nợ, thanh toán mẫu |
 
