@@ -3,6 +3,7 @@ import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
+import FormDateInput from 'components/fields/FormDateInput';
 import FormSelect from 'components/fields/FormSelect';
 import BaseModal from 'components/modals/BaseModal';
 import ConfirmModal from 'components/modals/ConfirmModal';
@@ -189,8 +190,8 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
 
   const tempFields = (prefix) => (
     <>
-      <FormInput label="Ngày bắt đầu tạm trú" labelColor={textColor} type="date" name={`${prefix}TempFromDate`} value={formData[`${prefix}TempFromDate`]} onChange={handleChange} errorText={fieldErrors[`${prefix}TempFromDate`]} />
-      <FormInput label="Ngày kết thúc tạm trú" labelColor={textColor} showRequired type="date" name={`${prefix}TempToDate`} value={formData[`${prefix}TempToDate`]} onChange={handleChange} errorText={fieldErrors[`${prefix}TempToDate`]} />
+      <FormDateInput label="Ngày bắt đầu tạm trú" labelColor={textColor} name={`${prefix}TempFromDate`} value={formData[`${prefix}TempFromDate`]} onChange={handleChange} errorText={fieldErrors[`${prefix}TempFromDate`]} />
+      <FormDateInput label="Ngày kết thúc tạm trú" labelColor={textColor} showRequired name={`${prefix}TempToDate`} value={formData[`${prefix}TempToDate`]} onChange={handleChange} errorText={fieldErrors[`${prefix}TempToDate`]} />
       <FormInput label="Lý do tạm trú" labelColor={textColor} name={`${prefix}TempReason`} value={formData[`${prefix}TempReason`]} onChange={handleChange} errorText={fieldErrors[`${prefix}TempReason`]} />
     </>
   );
@@ -244,11 +245,10 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
               isDisabled={mode === 'edit'}
               errorText={fieldErrors.apartmentId}
             />
-            <FormInput
+            <FormDateInput
               label="Ngày chuyển đến"
               labelColor={textColor}
               showRequired
-              type="date"
               name="moveInDate"
               value={formData.moveInDate}
               onChange={handleChange}
@@ -297,7 +297,7 @@ const HouseholdModal = ({ isOpen, onClose, mode, householdData, onSubmit }) => {
                 ) : (
                   <>
                     <FormInput label="Họ và tên chủ hộ" labelColor={textColor} showRequired name="headFullName" value={formData.headFullName} onChange={handleChange} errorText={fieldErrors.headFullName} />
-                    <FormInput label="Ngày sinh của chủ hộ" labelColor={textColor} showRequired type="date" name="headDateOfBirth" value={formData.headDateOfBirth} onChange={handleChange} errorText={fieldErrors.headDateOfBirth} />
+                    <FormDateInput label="Ngày sinh của chủ hộ" labelColor={textColor} showRequired name="headDateOfBirth" value={formData.headDateOfBirth} onChange={handleChange} errorText={fieldErrors.headDateOfBirth} />
                     <FormSelect label="Giới tính của chủ hộ" labelColor={textColor} showRequired name="headGender" value={formData.headGender} onChange={handleChange} errorText={fieldErrors.headGender}>
                       <option value="">Chọn giới tính</option>
                       {GENDER_VALUES.map((v) => (
@@ -373,11 +373,10 @@ export function MoveOutHouseholdModal({ isOpen, onClose, householdData, onSubmit
           gia đình được đặt.
         </Text>
         {summary && <FormErrors errors={summary} />}
-        <FormInput
+        <FormDateInput
           label="Ngày chuyển đi"
           labelColor={textColor}
           showRequired
-          type="date"
           name="moveOutDate"
           value={moveOutDate}
           onChange={(e) => {

@@ -3,6 +3,7 @@ import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
+import FormDateInput from 'components/fields/FormDateInput';
 import FormSelect from 'components/fields/FormSelect';
 import BaseModal from 'components/modals/BaseModal';
 import {
@@ -316,8 +317,8 @@ const ResidentModal = ({
   const showTemp = formData.residenceType === 'TEMPORARY';
   const tempFields = (
     <>
-      <FormInput label="Ngày bắt đầu tạm trú" labelColor={textColor} type="date" name="tempFromDate" value={formData.tempFromDate} onChange={handleChange} errorText={fieldErrors.tempFromDate} />
-      <FormInput label="Ngày kết thúc tạm trú" labelColor={textColor} showRequired type="date" name="tempToDate" value={formData.tempToDate} onChange={handleChange} errorText={fieldErrors.tempToDate} />
+      <FormDateInput label="Ngày bắt đầu tạm trú" labelColor={textColor} name="tempFromDate" value={formData.tempFromDate} onChange={handleChange} errorText={fieldErrors.tempFromDate} />
+      <FormDateInput label="Ngày kết thúc tạm trú" labelColor={textColor} showRequired name="tempToDate" value={formData.tempToDate} onChange={handleChange} errorText={fieldErrors.tempToDate} />
       <FormInput label="Lý do tạm trú" labelColor={textColor} name="tempReason" value={formData.tempReason} onChange={handleChange} errorText={fieldErrors.tempReason} />
     </>
   );
@@ -367,13 +368,13 @@ const ResidentModal = ({
         {isExisting ? (
           <>
             <FormInput label="Mã nhân khẩu" labelColor={textColor} showRequired type="number" name="residentId" value={formData.residentId} onChange={handleChange} errorText={fieldErrors.residentId} />
-            <FormInput label="Ngày chuyển đến" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
+            <FormDateInput label="Ngày chuyển đến" labelColor={textColor} showRequired name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
             <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} errorText={fieldErrors.note} />
           </>
         ) : (
           <>
             <FormInput label="Họ và tên" labelColor={textColor} showRequired={!readOnly} name="fullName" value={formData.fullName} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.fullName} />
-            <FormInput label="Ngày sinh" labelColor={textColor} showRequired={!readOnly} type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.dateOfBirth} />
+            <FormDateInput label="Ngày sinh" labelColor={textColor} showRequired={!readOnly} name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.dateOfBirth} />
             {readOnly ? (
               <FormInput label="Giới tính" labelColor={textColor} name="gender" value={formatEnumLabel(formData.gender)} isReadOnly />
             ) : (
@@ -392,7 +393,7 @@ const ResidentModal = ({
                   <option value="MOVE_IN">Chuyển đến</option>
                 </FormSelect>
                 {formData.changeType === 'MOVE_IN' && (
-                  <FormInput label="Ngày chuyển đến" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
+                  <FormDateInput label="Ngày chuyển đến" labelColor={textColor} showRequired name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
                 )}
                 <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} errorText={fieldErrors.note} />
               </>
@@ -574,7 +575,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, householdO
             </FormSelect>
           </>
         )}
-        <FormInput label="Ngày thay đổi" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
+        <FormDateInput label="Ngày thay đổi" labelColor={textColor} showRequired name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
         <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} errorText={fieldErrors.note} />
         {showNewHead && (
           <>

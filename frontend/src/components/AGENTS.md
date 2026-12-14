@@ -25,6 +25,13 @@ preserve `default` exports.
   per-field server errors), `FormSelect.js`. `showRequired` controls
   the red asterisk independently of `isRequired`; pass `name` for controlled
   forms.
+- `fields/FormDateInput.js` — date field built on `FormInput`: renders and
+  accepts `dd/mm/yyyy` (digits masked while typing, pasted ISO accepted) but
+  reports API `yyyy-MM-dd` through the same `onChange({ target: { name, value } })`
+  shape. An incomplete or impossible calendar date reports `''` and stays
+  visible, so required/ordering validation and `04#chung`'s date format are
+  unchanged. Use it instead of `type="date"` (whose `mm/dd/yyyy` rendering
+  follows the browser locale and cannot be forced).
 - `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`
   (see [modals/AGENTS.md](modals/AGENTS.md)).
 - `tables/ServerTable.js` — shared server-rendered (server-paginated)

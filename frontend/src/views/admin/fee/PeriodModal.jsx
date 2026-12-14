@@ -7,6 +7,7 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import BaseModal from 'components/modals/BaseModal';
+import FormDateInput from 'components/fields/FormDateInput';
 import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
 import FormErrors from 'components/errors/FormErrors';
@@ -162,15 +163,14 @@ export default function PeriodModal({
               <option value="MONTHLY">{formatEnumLabel('MONTHLY')}</option>
               <option value="CAMPAIGN">{formatEnumLabel('CAMPAIGN')}</option>
             </FormSelect>
-            <FormInput label="Ngày bắt đầu" aria-label="Ngày bắt đầu" name="startDate" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} isRequired mb="0" />
-            <FormInput label="Ngày kết thúc" aria-label="Ngày kết thúc" name="endDate" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} isRequired mb="0" />
+            <FormDateInput label="Ngày bắt đầu" aria-label="Ngày bắt đầu" name="startDate" value={startDate} onChange={(event) => setStartDate(event.target.value)} isRequired mb="0" />
+            <FormDateInput label="Ngày kết thúc" aria-label="Ngày kết thúc" name="endDate" value={endDate} onChange={(event) => setEndDate(event.target.value)} isRequired mb="0" />
           </>
         )}
-        <FormInput
+        <FormDateInput
           label="Hạn nộp"
           aria-label="Hạn nộp"
           name="paymentDueDate"
-          type="date"
           value={paymentDueDate}
           onChange={(event) => setPaymentDueDate(event.target.value)}
           isRequired={isDraft}

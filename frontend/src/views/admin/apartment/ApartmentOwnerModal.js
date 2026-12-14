@@ -14,6 +14,7 @@ import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
+import FormDateInput from 'components/fields/FormDateInput';
 import BaseModal from 'components/modals/BaseModal';
 import { useApartmentOwnersQuery } from 'hooks/admin/useAdminApartments';
 import { parseApiError } from 'services/apiErrors';
@@ -313,21 +314,19 @@ const ApartmentOwnerModal = ({
                 Đại diện chính (thông báo phí)
               </Text>
             </Checkbox>
-            <FormInput
+            <FormDateInput
               label="Ngày bắt đầu"
               labelColor={textColor}
               showRequired
-              type="date"
               name="fromDate"
               value={formData.fromDate}
               onChange={handleChange}
               errorText={fieldErrors.fromDate}
             />
             {editing && (
-              <FormInput
+              <FormDateInput
                 label="Ngày kết thúc"
                 labelColor={textColor}
-                type="date"
                 name="toDate"
                 value={formData.toDate}
                 onChange={handleChange}

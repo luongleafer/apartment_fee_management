@@ -2,6 +2,7 @@ import { Flex, useColorModeValue } from '@chakra-ui/react';
 import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
+import FormDateInput from 'components/fields/FormDateInput';
 import FormInput from 'components/fields/FormInput';
 import BaseModal from 'components/modals/BaseModal';
 import { isFormError } from 'components/tables/ServerTable';
@@ -106,21 +107,19 @@ export default function TempModal({ isOpen, onClose, kind = 'residence', onSubmi
           onChange={handleChange}
           errorText={fieldErrors.residentId}
         />
-        <FormInput
+        <FormDateInput
           label="Ngày bắt đầu"
           labelColor={textColor}
           showRequired
-          type="date"
           name="fromDate"
           value={formData.fromDate}
           onChange={handleChange}
           errorText={fieldErrors.fromDate}
         />
-        <FormInput
+        <FormDateInput
           label="Ngày kết thúc"
           labelColor={textColor}
           showRequired
-          type="date"
           name="toDate"
           value={formData.toDate}
           onChange={handleChange}

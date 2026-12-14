@@ -3,6 +3,7 @@ import * as React from 'react';
 import ActionButton from 'components/buttons/ActionButton';
 import FormErrors from 'components/errors/FormErrors';
 import FormInput from 'components/fields/FormInput';
+import FormDateInput from 'components/fields/FormDateInput';
 import FormSelect from 'components/fields/FormSelect';
 import BaseModal from 'components/modals/BaseModal';
 import { formatEnumLabel } from 'utils/formatters';
@@ -371,11 +372,10 @@ const ApartmentModal = ({ isOpen, onClose, mode, apartmentData, onSubmit }) => {
                     Đại diện chính (thông báo phí)
                   </Text>
                 </Checkbox>
-                <FormInput
+                <FormDateInput
                   label="Ngày bắt đầu"
                   labelColor={textColor}
                   showRequired
-                  type="date"
                   name="fromDate"
                   value={owner.fromDate}
                   onChange={handleOwnerChange(index)}
