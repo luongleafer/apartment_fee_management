@@ -1,11 +1,11 @@
-// Billing fixtures built from docs/knowledge-base/03-erd.md and
-// modules/billing.md (baseline 2026-12-09). `paymentRequest` is copied from
-// the documented `POST /payments` example; receipt/notice fields are still
-// TODO in the module doc, so they are not invented here.
+// Request fixtures follow the documented flat POST /payments body
+// (billing.md:235-245); payment/paymentDetail are response shapes.
+// Payment submission remains gated until its request DTO is confirmed.
 
 export const obligation = {
   id: 501,
   periodId: 7,
+  apartmentId: 2,
   householdId: 12,
   feeTypeId: 4,
   quantity: 85.5,
@@ -27,17 +27,18 @@ export const paymentRequest = {
   householdId: 12,
   method: 'CASH',
   note: 'Nộp tại văn phòng BQT',
-  items: [
-    { obligationId: 501, amount: 525000 },
-    { obligationId: 502, amount: 300000 },
-    { periodId: 7, feeTypeId: 4, amount: 100000 },
-  ],
+  obligationId: 501,
+  periodId: 7,
+  feeTypeId: 4,
+  amount: 525000,
 };
 
 export const payment = {
   id: 1001,
   obligationId: 501,
+  apartmentId: 2,
   householdId: 12,
+  payerName: 'Nguyễn Văn A',
   periodId: 7,
   feeTypeId: 4,
   amount: 525000,
@@ -47,6 +48,26 @@ export const payment = {
   collectedBy: 3,
   status: 'VALID',
   cancelReason: null,
+};
+
+export const paymentDetail = {
+  id: 1001,
+  apartmentId: 2,
+  householdId: 12,
+  payerName: 'Nguyễn Văn A',
+  status: 'VALID',
+  note: 'Nộp tại văn phòng BQT',
+  method: 'CASH',
+  amount: 525000,
+  paidAt: '2026-12-08T09:30:00',
+  payer: { name: 'Nguyễn Văn A' },
+  paidFor: {
+    obligation: { id: 501, unitPrice: 7000, quantity: 75, total: 525000 },
+    apartment: { id: 2, code: 'A-101', floor: 1 },
+    feeType: { id: 4, name: 'Phí quản lý' },
+    collectionPeriod: { id: 7, name: 'Đợt tháng 12/2026' },
+  },
+  collectedBy: { id: 3, fullName: 'Nhân viên thu phí' },
 };
 
 export const paymentPage = {
@@ -61,5 +82,8 @@ export const partialPaymentRequest = {
   householdId: 12,
   method: 'TRANSFER',
   note: null,
-  items: [{ obligationId: 501, amount: 300000 }],
+  obligationId: 501,
+  periodId: 7,
+  feeTypeId: 4,
+  amount: 300000,
 };

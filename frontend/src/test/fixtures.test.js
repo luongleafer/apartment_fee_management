@@ -30,7 +30,18 @@ const ERROR_FIXTURES = {
   selfModificationError: errors.selfModificationError,
   lastAdminError: errors.lastAdminError,
   overpaymentError: errors.overpaymentError,
-  periodAlreadyPublishedError: errors.periodAlreadyPublishedError,
+  conflictObligationIdError: errors.conflictObligationIdError,
+  periodPublishedError: errors.periodPublishedError,
+  cannotPublishError: errors.cannotPublishError,
+  unpublishedPeriodError: errors.unpublishedPeriodError,
+  periodClosedError: errors.periodClosedError,
+  invalidAmountError: errors.invalidAmountError,
+  alreadyPublishedPeriodError: errors.alreadyPublishedPeriodError,
+  feeTypeExistsError: errors.feeTypeExistsError,
+  usedFeeTypeError: errors.usedFeeTypeError,
+  unmodifiableFieldError: errors.unmodifiableFieldError,
+  inactiveFeeTypeError: errors.inactiveFeeTypeError,
+  invalidDueDateError: errors.invalidDueDateError,
   invalidPrimaryOwnerError: errors.invalidPrimaryOwnerError,
   ownerEndedError: errors.ownerEndedError,
   invalidDateRangeError: errors.invalidDateRangeError,
@@ -109,6 +120,37 @@ describe('fixture contract', () => {
         return Number.isInteger(value) ? null : path.join('.');
       }),
     ).toEqual([]);
+  });
+
+  it('uses apartment scope and flat single-payment fixtures', () => {
+    expect(billing.obligation.apartmentId).toBe(2);
+    expect(billing.payment.apartmentId).toBe(2);
+    expect(billing.payment.householdId).toBe(12);
+    expect(billing.payment.payerName).toBe('Nguyễn Văn A');
+    expect(billing.paymentRequest).toEqual({
+      householdId: 12,
+      method: 'CASH',
+      note: 'Nộp tại văn phòng BQT',
+      obligationId: 501,
+      periodId: 7,
+      feeTypeId: 4,
+      amount: 525000,
+    });
+    expect(billing.paymentRequest).not.toHaveProperty('apartmentId');
+    expect(billing.paymentRequest).not.toHaveProperty('payerName');
+    expect(billing.paymentRequest).not.toHaveProperty('items');
+    expect(billing.partialPaymentRequest).toEqual({
+      householdId: 12,
+      method: 'TRANSFER',
+      note: null,
+      obligationId: 501,
+      periodId: 7,
+      feeTypeId: 4,
+      amount: 300000,
+    });
+    expect(billing.partialPaymentRequest).not.toHaveProperty('apartmentId');
+    expect(billing.partialPaymentRequest).not.toHaveProperty('payerName');
+    expect(billing.partialPaymentRequest).not.toHaveProperty('items');
   });
 
   it('uses enum values that have Vietnamese labels', () => {

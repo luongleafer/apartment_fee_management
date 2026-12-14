@@ -16,7 +16,6 @@ import {
     Link,
   } from '@chakra-ui/react';
   import * as React from 'react';
-  import { useToast } from '@chakra-ui/react';
   import {
     createColumnHelper,
     flexRender,
@@ -25,7 +24,6 @@ import {
     useReactTable,
   } from '@tanstack/react-table';
   import { MdCheckCircle, MdCancel, MdHourglassEmpty, MdAutorenew } from 'react-icons/md';
-  import api from 'services/apiConfig';
   // Custom components
   import Card from 'components/card/Card';
   import PaymentModal from './PaymentModal';
@@ -35,57 +33,18 @@ import { formatEnumLabel } from 'utils/formatters';
   
   const columnHelper = createColumnHelper();
   
-  export default function BillPaymentTable({ tableData, columnsConfig, refreshData }) {
+  export default function BillPaymentTable({ tableData, columnsConfig }) {
     const [sorting, setSorting] = React.useState([]);
     const textColor = useColorModeValue('secondaryGray.900', 'white');
     const borderColor = useColorModeValue('gray.200', 'whiteAlpha.100');
-    const toast = useToast();
     const [data, setData] = React.useState([]);
     const [originalData, setOriginalData] = React.useState([]);
-    const [error, setError] = React.useState('');
     const [currentPage, setCurrentPage] = React.useState(1);
-    const [isVisible, setIsVisible] = React.useState(true);
     const rowsPerPage = 5;
-    const [mode, setMode] = React.useState('');
     const [selectedBillId, setSelectedBillId] = React.useState(null);
     const [selectedContent, setSelectedContent] = React.useState('');
     const { isOpen, onOpen, onClose } = useDisclosure(); // For PaymentModal
     const contentDisclosure = useDisclosure(); // For content view modal
-    const [newPayment, setNewPayment] = React.useState({
-      title: '',
-      content: '',
-      type: 'Payment',
-    });
-  
-    const handleSubmit = async (formData) => {
-      setError([]);
-      try {
-        const response = await api.post('/payments/process', formData);
-  
-        if (response.status === 200) {
-          toast({
-            title: 'Đã gửi thanh toán!',
-            description: 'Thanh toán của bạn đã được gửi thành công.',
-            status: 'success',
-            duration: 2000,
-            isClosable: true,
-          });
-          refreshData();
-          onClose();
-        }
-      } catch (err) {
-        console.error('Submit Error:', err);
-        const errorMessage = err.response?.data?.message || 'Lỗi máy chủ, vui lòng thử lại sau.';
-        setError([errorMessage]);
-        toast({
-          title: 'Thanh toán thất bại!',
-          description: errorMessage,
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-        });
-      }
-    };
   
     React.useEffect(() => {
       if (Array.isArray(tableData)) {
@@ -240,7 +199,6 @@ import { formatEnumLabel } from 'utils/formatters';
               isDisabled={isDisabled}
               onClick={() => {
                 setSelectedBillId(row.id);
-                setMode('pay');
                 onOpen();
               }}
             >
@@ -290,8 +248,6 @@ import { formatEnumLabel } from 'utils/formatters';
           </Flex>
         </Flex>
   
-        {isVisible && (
-          <>
             <Box px="25px" mb="12px">
               <Input
                 placeholder="Tìm theo tiêu đề hóa đơn..."
@@ -379,8 +335,6 @@ import { formatEnumLabel } from 'utils/formatters';
                 Sau
               </Button>
             </Flex>
-          </>
-        )}
   
             <PaymentModal
             isOpen={isOpen}

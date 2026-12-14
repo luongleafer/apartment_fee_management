@@ -24,9 +24,71 @@ export const adminKeys = {
     ],
     detail: (id) => ['admin', 'users', 'detail', id],
   },
-  bills: {
-    root: ['admin', 'bills'],
-    list: (filters) => ['admin', 'bills', 'list', filters],
+  feeTypes: {
+    root: ['admin', 'fee-types'],
+    list: (filters = {}) => [
+      'admin',
+      'fee-types',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: {
+          name: filters.name,
+          calcMethod: filters.calcMethod,
+          active: filters.active,
+        },
+      }),
+    ],
+    detail: (id) => ['admin', 'fee-types', 'detail', id],
+  },
+  periods: {
+    root: ['admin', 'periods'],
+    list: (filters = {}) => [
+      'admin',
+      'periods',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: { type: filters.type, status: filters.status },
+      }),
+    ],
+    detail: (id) => ['admin', 'periods', 'detail', id],
+    fees: (id) => ['admin', 'periods', 'fees', id],
+    notices: (id) => ['admin', 'periods', 'notices', id],
+  },
+  obligations: {
+    root: ['admin', 'obligations'],
+    list: (filters = {}) => [
+      'admin',
+      'obligations',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: {
+          periodId: filters.periodId,
+          householdId: filters.householdId,
+          feeTypeId: filters.feeTypeId,
+          status: filters.status,
+        },
+      }),
+    ],
+    detail: (id) => ['admin', 'obligations', 'detail', id],
+  },
+  payments: {
+    root: ['admin', 'payments'],
+    list: (filters = {}) => [
+      'admin',
+      'payments',
+      'list',
+      buildPageQuery({ page: filters.page, size: filters.size, sort: filters.sort }),
+    ],
+    receipt: (id) => ['admin', 'payments', 'receipt', id],
   },
   apartments: {
     root: ['admin', 'apartments'],

@@ -7,8 +7,21 @@ import {
 } from './apiErrors';
 import {
   accountLockedError,
+  alreadyPublishedPeriodError,
   badCredentialsError,
+  cannotPublishError,
+  conflictObligationIdError,
+  feeTypeExistsError,
+  inactiveFeeTypeError,
+  invalidAmountError,
+  invalidDueDateError,
+  overpaymentError,
   passwordChangeRequiredError,
+  periodClosedError,
+  periodPublishedError,
+  unpublishedPeriodError,
+  unmodifiableFieldError,
+  usedFeeTypeError,
   validationError,
   axiosError,
 } from '../test/fixtures/errors';
@@ -64,6 +77,31 @@ describe('parseApiError', () => {
     expect(getApiErrorMessage(axiosError(401, badCredentialsError))).toBe(
       'Sai tên đăng nhập hoặc mật khẩu',
     );
+  });
+
+  it.each([
+    [409, conflictObligationIdError],
+    [409, periodPublishedError],
+    [422, cannotPublishError],
+    [409, unpublishedPeriodError],
+    [409, periodClosedError],
+    [422, periodClosedError],
+    [422, invalidAmountError],
+    [422, alreadyPublishedPeriodError],
+    [422, overpaymentError],
+    [409, feeTypeExistsError],
+    [422, usedFeeTypeError],
+    [422, unmodifiableFieldError],
+    [422, inactiveFeeTypeError],
+    [422, invalidDueDateError],
+  ])('recognizes billing/fee code %s', (status, fixture) => {
+    const error = axiosError(status, fixture);
+    const parsed = parseApiError(error);
+
+    expect(parsed.status).toBe(status);
+    expect(parsed.code).toBe(fixture.code);
+    expect(isApiErrorCode(error, fixture.code)).toBe(true);
+    expect(parsed.message).toBe(fixture.message);
   });
 
   it('accepts a plain string payload from the legacy backend', () => {

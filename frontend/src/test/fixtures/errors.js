@@ -83,9 +83,86 @@ export const overpaymentError = {
   timestamp,
 };
 
-export const periodAlreadyPublishedError = {
-  code: 'PERIOD_ALREADY_PUBLISHED',
-  message: 'Đợt thu đã được phát hành',
+export const conflictObligationIdError = {
+  code: 'CONFLICT_OBLIGATION_ID',
+  message: 'Mã công nợ mâu thuẫn với mã đợt thu và mã loại phí',
+  errors: [],
+  timestamp,
+};
+
+export const periodPublishedError = {
+  code: 'PERIOD_PUBLISHED',
+  message: 'Không thể phát hành đợt thu đã phát hành hoặc đã đóng',
+  errors: [],
+  timestamp,
+};
+
+export const cannotPublishError = {
+  code: 'CANNOT_PUBLISH',
+  message: 'Không thể phát hành đợt thu sau hạn nộp phí',
+  errors: [],
+  timestamp,
+};
+
+export const unpublishedPeriodError = {
+  code: 'UNPUBLISHED_PERIOD',
+  message: 'Không thể đóng đợt thu chưa phát hành',
+  errors: [],
+  timestamp,
+};
+
+export const periodClosedError = {
+  code: 'PERIOD_CLOSED',
+  message: 'Đợt thu đã được đóng',
+  errors: [],
+  timestamp,
+};
+
+export const invalidAmountError = {
+  code: 'INVALID_AMOUNT',
+  message: 'Không thể nhập khoản phí âm',
+  errors: [],
+  timestamp,
+};
+
+export const alreadyPublishedPeriodError = {
+  code: 'ALREADY_PUBLISHED_PERIOD',
+  message: 'Không thể nhập khoản phí cho đợt thu đã phát hành',
+  errors: [],
+  timestamp,
+};
+
+export const feeTypeExistsError = {
+  code: 'FEE_TYPE_EXISTS',
+  message: 'Tên loại phí đã tồn tại',
+  errors: [],
+  timestamp,
+};
+
+export const usedFeeTypeError = {
+  code: 'USED_FEE_TYPE',
+  message: 'Không thể thay đổi cách tính phí cho loại phí đã được sử dụng',
+  errors: [],
+  timestamp,
+};
+
+export const unmodifiableFieldError = {
+  code: 'UNMODIFIABLE_FIELD',
+  message: 'Không thể chỉnh sửa thuộc tính đợt thu',
+  errors: [],
+  timestamp,
+};
+
+export const inactiveFeeTypeError = {
+  code: 'INACTIVE_FEE_TYPE',
+  message: 'Không thể thêm loại phí với mã {id} do đã ngừng thu',
+  errors: [],
+  timestamp,
+};
+
+export const invalidDueDateError = {
+  code: 'INVALID_DUE_DATE',
+  message: 'Hạn nộp phí phải ở sau hoặc trùng với ngày kết thúc đợt thu',
   errors: [],
   timestamp,
 };

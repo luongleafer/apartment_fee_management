@@ -60,7 +60,6 @@ const ApartmentList = ({ apartmentNumbers = [] }) => {
   };
 
   const textColorPrimary = useColorModeValue("secondaryGray.900", "white");
-  const textColorSecondary = "gray.400";
   const bgColor = useColorModeValue("gray.100", "gray.700");
 
   return (

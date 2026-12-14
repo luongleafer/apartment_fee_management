@@ -19,6 +19,7 @@ export const ACTIONS = Object.freeze({
   PERIOD_MANAGE: 'period:manage',
   BILLING_READ: 'billing:read',
   BILLING_PUBLISH: 'billing:publish',
+  BILLING_PRINT: 'billing:print',
   PAYMENT_RECORD: 'payment:record',
   PAYMENT_CANCEL: 'payment:cancel',
   REPORT_VIEW: 'report:view',
@@ -39,6 +40,7 @@ export const ACTION_POLICIES = Object.freeze({
   [ACTIONS.PERIOD_MANAGE]: [ROLES.ADMIN, ROLES.ACCOUNTANT],
   [ACTIONS.BILLING_READ]: ALL_ROLES,
   [ACTIONS.BILLING_PUBLISH]: [ROLES.ADMIN, ROLES.ACCOUNTANT],
+  [ACTIONS.BILLING_PRINT]: [ROLES.ADMIN, ROLES.ACCOUNTANT],
   [ACTIONS.PAYMENT_RECORD]: [ROLES.ADMIN, ROLES.ACCOUNTANT],
   [ACTIONS.PAYMENT_CANCEL]: [ROLES.ADMIN],
   [ACTIONS.REPORT_VIEW]: ALL_ROLES,
@@ -52,6 +54,7 @@ export const ROUTE_POLICIES = Object.freeze({
   '/admin/apartment': ACTIONS.RESIDENCE_READ,
   '/admin/resident': ACTIONS.ACCOUNT_MANAGE,
   '/admin/residence': ACTIONS.RESIDENCE_READ,
+  '/admin/fee': ACTIONS.FEE_READ,
   '/admin/bill': ACTIONS.BILLING_READ,
 });
 

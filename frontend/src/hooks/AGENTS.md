@@ -37,9 +37,14 @@ wrapper around a caller-supplied blob-export request, not server state.
   — this hook is mock-verified, real-backend smoke outstanding. `update` takes `{ id, payload }` like
   `useAdminUsers` (the legacy payload-with-id shape and `batchUpdateStatus`
   are removed).
-- `useAdminBills.js` — `useBillsQuery(filters)` + `useBillMutations()` (`create`,
-  `update({ id, payload })`, `remove`, `confirmPayment`, `batchUpdateStatus({ ids, status })`;
-  invalidates `adminKeys.bills.root`).
+- `useAdminFee.js` — fee-type/period list and detail queries plus create,
+  update, deactivation, and period-fee mutations; keys are centralized in
+  `services/adminKeys.js`.
+- `useAdminBilling.js` — obligations/payment list and obligation/receipt/notice
+  detail queries; publish and close mutations (`useBillingMutations`) invalidate
+  the shared period, obligation, and payment roots. There is no cancel mutation
+  and payment submission is intentionally absent pending billing decisions 7
+  and 8.
 - `useAdminUsers.js` — `useUsersQuery(params)` + `useUserMutations()`
   (`create`, `update({ id, payload })`, `changeRole`, `changeStatus`,
   `resetPassword`) via `services/identityApi.js` (`listAdminUsers`/
@@ -68,9 +73,7 @@ wrapper around a caller-supplied blob-export request, not server state.
 - Add transport in [services/](../services/AGENTS.md) and keys in `services/adminKeys.js` before
   adding a hook; the API-boundary rule is in [../../AGENTS.md](../../AGENTS.md).
 - Query errors are surfaced by consuming views/tables, not translated here.
-- Note: Several current bill mutations (`remove`, `confirmPayment`,
-  `batchUpdateStatus`, and the legacy bill `create`/`update` paths) belong to the
-  legacy contract, among others; their replacement is owned by the M4 rows
-  in [../../PROGRESS.md](../../PROGRESS.md). Account mutations migrated in M1
-  (see `useAdminUsers.js` above); apartment mutations migrated in M2 (see
-  `useAdminApartments.js` above).
+- Manual bill mutations and their `useAdminBills.js` hook were removed with
+  M4-14; obligations and payments use `useAdminBilling.js` instead. Account
+  mutations migrated in M1 (see `useAdminUsers.js` above); apartment mutations
+  migrated in M2 (see `useAdminApartments.js` above).
