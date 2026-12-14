@@ -118,7 +118,8 @@ residence (PR đầu tiên có bảng cần dữ liệu).
 
   | File | Người phụ trách | Nội dung |
   |---|---|---|
-  | `R__10_residence_seed.sql` | Sơn | Căn hộ, chủ sở hữu, hộ, nhân khẩu, tạm trú/tạm vắng |
+  | `R__10_residence_seed.sql` | Sơn | Căn hộ, chủ sở hữu |
+  | `R__20_residence_household_seed.sql` | Sơn | Hộ gia đình, nhân khẩu, lịch sử biến đổi vào/ra hộ, tạm trú |
   | `R__20_fee_seed.sql` | Lượng | Loại phí, đợt thu |
   | `R__30_billing_seed.sql` | Lượng | Công nợ, thanh toán mẫu |
 
@@ -130,6 +131,11 @@ residence (PR đầu tiên có bảng cần dữ liệu).
   Không dùng dữ liệu người thật, kể cả của người trong team: repo đang public.
 - **Không seed tài khoản đăng nhập.** Tài khoản `admin` do app tạo lúc khởi động từ
   `ADMIN_INIT_PASSWORD`; tài khoản khác tạo qua giao diện quản trị.
+- **Giới hạn `R__20_residence_household_seed.sql` trên DB mới chưa có `ADMIN`:** dòng
+  `residence_change` cần `recorded_by` trỏ tới tài khoản `ADMIN`, nên toàn bộ lệnh chèn của file này
+  chỉ chạy khi `user_account` đã có `ADMIN` (tránh lỗi khóa ngoại khi Flyway chạy trước
+  `AdminBootstrap`). Với DB mới tinh, chạy app một lần để tạo `admin`, xóa dòng
+  `R__20_residence_household_seed.sql` khỏi bảng `flyway_schema_history` rồi chạy lại để nạp seed hộ.
 
 ## Reset DB trên máy mình
 
@@ -142,7 +148,11 @@ CREATE DATABASE bluemoon_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Flyway tạo lại bảng và nạp lại seed. User `bluemoon` vẫn giữ quyền vì quyền gắn với tên DB.
+Flyway tạo lại bảng và nạp lại seed. Riêng `R__20_residence_household_seed.sql` sẽ nạp 0 dòng ở lần
+chạy đầu tiên vì DB mới chưa có tài khoản `ADMIN` (xem mục giới hạn `R__20_residence_household_seed.sql`
+ở trên); sau khi app khởi động xong và tạo `admin`, xóa dòng `R__20_residence_household_seed.sql` khỏi
+`flyway_schema_history` rồi chạy lại app để nạp seed hộ. User `bluemoon` vẫn giữ quyền vì quyền gắn
+với tên DB.
 
 ## DB dùng chung
 
@@ -199,6 +209,10 @@ Nhân khẩu có họ tên, ngày sinh, CCCD, số điện thoại: là dữ li�
 - File dump, file Excel xuất ra có chứa dữ liệu: không đăng lên chỗ công khai.
 - Xuất thông tin dân cư chỉ ADMIN và STAFF làm được
   ([ma trận phân quyền](modules/identity.md#ma-trận-phân-quyền)).
+- Không ghi CCCD, số điện thoại ra log; log SQL lỗi của Hibernate
+  (`org.hibernate.engine.jdbc.spi.SqlExceptionHelper`) bị tắt trong `application.properties` để lỗi
+  vi phạm `UNIQUE` không làm lộ CCCD, còn `residence` chỉ log tên constraint (cùng
+  `SQLState`/`errorCode`) khi đổi lỗi toàn vẹn thành 409.
 
 ### Trong code
 
