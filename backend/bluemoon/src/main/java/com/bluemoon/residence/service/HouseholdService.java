@@ -9,6 +9,7 @@ import com.bluemoon.residence.dto.CreateHouseholdRequest;
 import com.bluemoon.residence.dto.HeadRequest;
 import com.bluemoon.residence.dto.HouseholdDetailResponse;
 import com.bluemoon.residence.dto.HouseholdResponse;
+import com.bluemoon.residence.dto.MoveOutRequest;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.Household;
 import com.bluemoon.residence.entity.RelationToHead;
@@ -174,6 +175,32 @@ public class HouseholdService {
         eventWriter.occupy(apartment);
 
         return HouseholdDetailResponse.of(household, List.of(headResident));
+    }
+
+    @Transactional
+    public HouseholdDetailResponse moveOut(Long householdId, MoveOutRequest request) {
+        eventWriter.requireNotFuture(request.moveOutDate(), "moveOutDate");
+        Household household = eventWriter.requireActiveHousehold(householdId);
+        List<Resident> activeMembers = residentRepository.findByHouseholdIdAndStatus(
+                householdId,
+                ResidentStatus.ACTIVE
+        );
+        eventWriter.endHousehold(household, request.moveOutDate());
+        for (Resident member : activeMembers) {
+            member.setStatus(ResidentStatus.MOVED_OUT);
+            eventWriter.log(
+                    ResidenceChangeType.MOVE_OUT,
+                    member,
+                    household,
+                    null,
+                    null,
+                    null,
+                    request.moveOutDate(),
+                    request.note()
+            );
+        }
+        eventWriter.flushOrConflict();
+        return HouseholdDetailResponse.of(household, List.of());
     }
 
     private void validateNewHeadCreateRequest(CreateHouseholdRequest request, HeadRequest head) {

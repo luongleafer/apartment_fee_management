@@ -2,10 +2,12 @@ package com.bluemoon.residence.controller;
 
 import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.residence.dto.AddResidentRequest;
+import com.bluemoon.residence.dto.ResidenceChangeRequest;
 import com.bluemoon.residence.dto.ResidenceChangeResponse;
 import com.bluemoon.residence.dto.ResidentResponse;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.ResidentStatus;
+import com.bluemoon.residence.service.ResidenceChangeService;
 import com.bluemoon.residence.service.ResidentService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -31,9 +33,14 @@ import java.util.List;
 public class ResidentController {
 
     private final ResidentService residentService;
+    private final ResidenceChangeService residenceChangeService;
 
-    public ResidentController(ResidentService residentService) {
+    public ResidentController(
+            ResidentService residentService,
+            ResidenceChangeService residenceChangeService
+    ) {
         this.residentService = residentService;
+        this.residenceChangeService = residenceChangeService;
     }
 
     @GetMapping("/residents")
@@ -69,5 +76,15 @@ public class ResidentController {
             @Valid @RequestBody AddResidentRequest request
     ) {
         return residentService.add(id, request);
+    }
+
+    @PostMapping("/residents/{id}/changes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public List<ResidenceChangeResponse> recordChange(
+            @PathVariable Long id,
+            @Valid @RequestBody ResidenceChangeRequest request
+    ) {
+        return residenceChangeService.record(id, request);
     }
 }

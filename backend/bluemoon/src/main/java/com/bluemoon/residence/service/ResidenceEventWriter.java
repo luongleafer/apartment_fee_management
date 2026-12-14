@@ -6,6 +6,7 @@ import com.bluemoon.common.exception.FieldErrorItem;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.exception.RequestValidationException;
 import com.bluemoon.common.security.SecurityUtils;
+import com.bluemoon.residence.dto.NewHeadRequest;
 import com.bluemoon.residence.dto.TemporaryResidenceInput;
 import com.bluemoon.residence.entity.Apartment;
 import com.bluemoon.residence.entity.ApartmentStatus;
@@ -225,5 +226,88 @@ public class ResidenceEventWriter {
         resident.setResidenceType(residenceType);
         resident.setStatus(ResidentStatus.ACTIVE);
         return saveOrConflict(residentRepository, resident);
+    }
+
+    public void endHousehold(Household household, LocalDate date) {
+        requireNotBefore(date, household.getMoveInDate());
+        LocalDate latestHouseholdChange = residenceChangeRepository
+                .findLatestChangeDateTouchingHousehold(household.getId())
+                .orElse(null);
+        requireNotBefore(date, latestHouseholdChange);
+        household.setMoveOutDate(date);
+        vacate(household.getApartment());
+    }
+
+    public List<ResidenceChange> leave(
+            Resident leaver,
+            ResidenceChangeType type,
+            LocalDate date,
+            String note,
+            Household target,
+            RelationToHead targetRelation,
+            NewHeadRequest newHead
+    ) {
+        if (type != ResidenceChangeType.DEATH
+                && type != ResidenceChangeType.MOVE_OUT
+                && type != ResidenceChangeType.TRANSFER) {
+            throw new IllegalArgumentException("Unsupported departure type: " + type);
+        }
+
+        Household source = requireActiveHousehold(leaver.getHousehold().getId());
+        boolean isHead = leaver.getRelationToHead() == RelationToHead.HEAD;
+        long activeCount = residentRepository.countByHouseholdIdAndStatus(source.getId(), ResidentStatus.ACTIVE);
+
+        if (isHead && activeCount > 1) {
+            throw new UnsupportedOperationException("Head succession on departure is not implemented yet");
+        }
+        if (newHead != null) {
+            throw new RequestValidationException("newHead", FIELD_NOT_APPLICABLE_MESSAGE);
+        }
+
+        LocalDate latestResidentChange = residenceChangeRepository
+                .findLatestChangeDateOfResident(leaver.getId())
+                .orElse(null);
+        requireNotBefore(date, latestResidentChange);
+
+        if (isHead) {
+            endHousehold(source, date);
+        }
+
+        applyDeparture(leaver, type, target, targetRelation);
+        flushOrConflict();
+        ResidenceChange primary = logDeparture(leaver, type, source, target, targetRelation, date, note);
+        return List.of(primary);
+    }
+
+    private void applyDeparture(
+            Resident leaver,
+            ResidenceChangeType type,
+            Household target,
+            RelationToHead targetRelation
+    ) {
+        switch (type) {
+            case DEATH -> leaver.setStatus(ResidentStatus.DECEASED);
+            case MOVE_OUT -> leaver.setStatus(ResidentStatus.MOVED_OUT);
+            case TRANSFER -> {
+                leaver.setHousehold(target);
+                leaver.setRelationToHead(targetRelation);
+            }
+            default -> throw new IllegalArgumentException("Unsupported departure type: " + type);
+        }
+    }
+
+    private ResidenceChange logDeparture(
+            Resident leaver,
+            ResidenceChangeType type,
+            Household source,
+            Household target,
+            RelationToHead targetRelation,
+            LocalDate date,
+            String note
+    ) {
+        if (type == ResidenceChangeType.TRANSFER) {
+            return log(type, leaver, target, source, null, targetRelation, date, note);
+        }
+        return log(type, leaver, source, null, null, null, date, note);
     }
 }

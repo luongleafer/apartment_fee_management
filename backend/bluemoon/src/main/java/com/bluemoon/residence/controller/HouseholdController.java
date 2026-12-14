@@ -4,6 +4,7 @@ import com.bluemoon.common.web.PageResponse;
 import com.bluemoon.residence.dto.CreateHouseholdRequest;
 import com.bluemoon.residence.dto.HouseholdDetailResponse;
 import com.bluemoon.residence.dto.HouseholdResponse;
+import com.bluemoon.residence.dto.MoveOutRequest;
 import com.bluemoon.residence.service.HouseholdService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -54,5 +55,14 @@ public class HouseholdController {
     @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
     public HouseholdDetailResponse create(@Valid @RequestBody CreateHouseholdRequest request) {
         return householdService.create(request);
+    }
+
+    @PostMapping("/{id}/move-out")
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public HouseholdDetailResponse moveOut(
+            @PathVariable Long id,
+            @Valid @RequestBody MoveOutRequest request
+    ) {
+        return householdService.moveOut(id, request);
     }
 }
