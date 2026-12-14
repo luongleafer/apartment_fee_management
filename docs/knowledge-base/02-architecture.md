@@ -78,13 +78,15 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   │                             # HouseholdService, ResidentService, ResidenceChangeService,
 │   │                             # ResidenceEventWriter, ResidenceQuerySupport
 │   ├── repository/               # ApartmentRepository, ApartmentOwnerRepository, HouseholdRepository,
-│   │                             # HouseholdMemberCount, ResidentRepository, ResidenceChangeRepository,
-│   │                             # TempResidenceRepository
+│   │                             # HouseholdMemberCount, ActiveHouseholdHeadProjection,
+│   │                             # CurrentOwnerContactProjection, ResidentRepository,
+│   │                             # ResidenceChangeRepository, TempResidenceRepository
 │   ├── entity/                   # Apartment, ApartmentType, ApartmentStatus, ApartmentOwner, Household,
 │   │                             # Resident, Gender, RelationToHead, ResidenceType, ResidentStatus,
 │   │                             # ResidenceChange, ResidenceChangeType, TempResidence
 │   ├── dto/                      # request/response của /api/apartments, /api/households, /api/residents; RequestNormalizer
-│   └── api/                      # ApartmentQueryService + BillingApartmentDTO
+│   └── api/                      # ApartmentQueryService, BillingApartmentDTO, ApartmentSummaryDTO,
+│                                 # NoticeRecipientDTO, NoticeRecipientType
 ├── fee/                          # loại phí, đợt thu, bộ tính phí
 │   ├── controller/               # FeeTypeController (/api/fee-types), CollectionPeriodController (/api/periods)
 │   ├── service/                  # FeeTypeService, CollectionPeriodService, FeeModuleApiService (cài đặt api/)
@@ -94,7 +96,13 @@ backend/bluemoon/src/main/java/com/bluemoon/
 │   ├── dto/                      # request/response của /api/fee-types, /api/periods
 │   └── api/                      # FeeCalculator(Service), FeeQueryService, PeriodLifecycleService,
 │                                 # FeeTypeInfo, PeriodInfo, PeriodFeeInfo, CalcMethod, PeriodStatus, PeriodType
-├── billing/                      # (chưa có)
+├── billing/                      # phát hành/đóng đợt thu, công nợ, khoản nộp (thông báo thu tiền chưa có)
+│   ├── controller/               # BillingPeriodController, ObligationController, PaymentController
+│   ├── service/                  # BillingPeriodService, ObligationService, PaymentService
+│   ├── repository/               # FeeObligationRepository, PaymentRepository
+│   ├── entity/                   # FeeObligation, ObligationStatus, Payment, PaymentMethod, PaymentStatus
+│   └── dto/                      # PublishPeriodResponse, ObligationResponse, CreatePaymentRequest,
+│                                 # CancelPaymentRequest, PaymentResponse
 └── reporting/                    # (chưa có)
 ```
 
@@ -127,7 +135,7 @@ Migration: đặt tên `V<yyyyMMdd>_<n>__<mô_tả>.sql` để hai người tạ
 số phiên bản. Hiện có `V20261209_1__create_user_account.sql`, `V20261211_1__create_fee_tables.sql`,
 `V20261212_1__add_password_changed_at.sql`, `V20261212_2__add_collection_period_payment_due_date_check.sql`,
 `V20261213_1__create_residence_tables.sql`, `V20261213_2__add_apartment_owner_version.sql`,
-`V20261214_1__add_residence_change_correction.sql`.
+`V20261214_1__add_residence_change_correction.sql`, `V20261214_2__create_billing_tables.sql`.
 
 ### Liên kết giữa các package (hiện tại)
 
@@ -150,6 +158,12 @@ flowchart LR
     fee --> common_ex
     fee --> common_web
     fee --> fee_api["fee.api"]
+    billing --> common_ex
+    billing --> common_sec
+    billing --> common_web
+    billing --> residence_api
+    billing --> fee_api
+    billing --> id_api
 ```
 
 | Package | Được dùng bởi | Ghi chú |
@@ -157,9 +171,9 @@ flowchart LR
 | `common.*` | mọi module, `config` | `common` **không** import module nào. Vì vậy `CurrentUser.role` là `String`, không phải enum `Role` của identity |
 | `identity.security` | `config.SecurityConfig` | `SecurityConfig` tự `new` hai filter (không khai báo bean) |
 | `identity.repository` | `identity`, `config.SecurityConfig` (truyền vào JWT filter) | Module khác **không** được dùng; cần thông tin tài khoản thì identity mở `api/` |
-| `identity.api` | `identity` (implementation), `residence`; sau này: `billing` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
-| `residence.api` | `residence` (cài đặt), sau này: `billing` | Đã có `ApartmentQueryServiceImpl`, chờ `billing` gọi |
-| `fee.api` | `fee` (cài đặt), sau này: `billing`, `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
+| `identity.api` | `identity` (cài đặt), `residence`, `billing` | Chỉ trả `id` + `fullName`. Đây là cửa duy nhất để module khác đọc thông tin tài khoản |
+| `residence.api` | `residence` (cài đặt), `billing` | `ApartmentQueryServiceImpl`: danh sách căn phát hành phí, tra cứu mã căn và người nhận thông báo theo lô |
+| `fee.api` | `fee` (cài đặt), `billing`; sau này: `reporting` | Cửa duy nhất để module khác đọc loại phí/đợt thu, đổi trạng thái đợt và tính phí |
 
 Cách module lấy "ai đang đăng nhập": gọi `SecurityUtils.currentUserId()` (ở `common`), không import gì
 từ `identity`. `fee`, `billing`, `residence` cần lưu người thao tác thì lưu `Long` id này.
@@ -195,11 +209,17 @@ Số xe cho phí gửi xe thêm vào DTO khi làm v2.
 ```java
 // residence/api/ApartmentQueryService.java
 List<BillingApartmentDTO> getApartmentsForBilling();
+Map<Long, ApartmentSummaryDTO> getApartmentSummaries(Collection<Long> apartmentIds);
+Map<Long, NoticeRecipientDTO> getNoticeRecipients(Collection<Long> apartmentIds);
 Optional<Long> findActiveHouseholdId(Long apartmentId);
 Long getApartmentIdOfHousehold(Long householdId);
 
 record BillingApartmentDTO(Long apartmentId, String apartmentCode, BigDecimal areaM2,
                            Long activeHouseholdId /* null nếu căn trống */) {}
+record ApartmentSummaryDTO(Long id, String code) {}
+record NoticeRecipientDTO(Long apartmentId, String apartmentCode, Long activeHouseholdId,
+                          String fullName, String phone, NoticeRecipientType type) {}
+enum NoticeRecipientType { HOUSEHOLD_HEAD, PRIMARY_OWNER }
 ```
 
 ### Điểm nối giữa identity và module khác

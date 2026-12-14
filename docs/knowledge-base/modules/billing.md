@@ -14,12 +14,12 @@
 Phụ thuộc: `residence` (qua `ApartmentQueryService`), `fee` (`FeeQueryService`, `PeriodLifecycleService`,
 `FeeCalculatorService`), `identity` (tên người nhập khoản nộp, qua `AccountQueryService`).
 
-> Lưu ý hợp đồng `residence/api/`: `ApartmentQueryService` hiện có `getApartmentsForBilling()`,
-> `findActiveHouseholdId(Long apartmentId)` và `getApartmentIdOfHousehold(Long householdId)`. Để trả về `apartment.code`
-> trong `GET /obligations`, `GET /obligations/{id}`, `GET /payments/{id}` (tránh nạp toàn bộ căn hộ) và thông tin
-> `recipient` trong `GET /periods/{id}/notices`, cần phối hợp bổ sung thêm các method tra cứu theo danh sách
-> `apartmentId`
-> vào `residence/api/` (tương tự `AccountQueryService.getAccountSummaries(ids)`).
+> Hợp đồng `residence/api/`: `ApartmentQueryService` cung cấp `getApartmentsForBilling()`,
+> `getApartmentSummaries(Collection<Long> apartmentIds)`, `getNoticeRecipients(Collection<Long> apartmentIds)`,
+> `findActiveHouseholdId(Long apartmentId)` và `getApartmentIdOfHousehold(Long householdId)`. `billing` dùng
+> `getApartmentSummaries(ids)` để tra `apartment.code` theo lô cho `GET /obligations`, `GET /obligations/{id}`,
+> `GET /households/{id}/obligations`, `POST /payments`, `GET /payments`, `GET /payments/{id}`, và dùng
+> `getNoticeRecipients(ids)` cho `GET /periods/{id}/notices`.
 
 ## Dữ liệu
 
@@ -150,7 +150,7 @@ Path tính từ `/api`. Role: xem [ma trận phân quyền](identity.md#ma-trậ
 | GET    | `/obligations/{id}`                | all               | 🟢 implemented | `GET /api/admin/bills/{id}`, `GET /api/bills/{id}`                                                                                                                            |
 | GET    | `/households/{id}/obligations`     | all               | 🟢 implemented | —                                                                                                                                                                             |
 | POST   | `/payments`                        | ADMIN, ACCOUNTANT | 🟢 implemented | `POST /api/admin/bills/{id}/confirm-payment`, `POST /api/bills/{id}/mark-paid`, `POST /api/bills/batch-update-status`                                                         |
-| GET    | `/payments`                        | all               | 🟡 planned     |                                                                                                                                                                               |
+| GET    | `/payments`                        | all               | 🟢 implemented | —                                                                                                                                                                             |
 | GET    | `/payments/{id}`                   | all               | 🟢 implemented | —                                                                                                                                                                             |
 | GET    | `/periods/{id}/notices`            | ADMIN, ACCOUNTANT | 🟡 planned     | —                                                                                                                                                                             |
 | POST   | `/payments/{id}/cancel`            | ADMIN             | 🟢 implemented | —                                                                                                                                                                             |
@@ -302,6 +302,8 @@ Query parameter (tùy chọn):
 - `feeTypeId`: mã loại phí
 - `apartmentId`: mã căn hộ
 - `status`: trạng thái công nợ (`UNPAID`, `PARTIAL`, `PAID`, không phân biệt chữ hoa - chữ thường)
+- `unpaidOnly` *(planned — cần bổ sung cho `reporting`)*: `boolean`, mặc định `false` (khi `true` chỉ lấy công nợ còn nợ: `UNPAID` và `PARTIAL`, tức `amountPaid < amountDue`)
+- `overdue` *(planned — cần bổ sung cho `reporting`)*: `boolean`, mặc định `false` (khi `true` chỉ lấy công nợ quá hạn: `amountPaid < amountDue` và `collection_period.payment_due_date < hôm nay`)
 - `page`, `size`, `sort`: phân trang theo [04-api-conventions.md](../04-api-conventions.md#response-thành-công). Mặc
   định `page=0`, `size=20`, `sort=id,asc`; `size` tối đa 100. `sort` chỉ nhận `id`, `periodId`, `feeTypeId`,
   `apartmentId`, `unitPrice`, `quantity`, `amountDue`, `amountPaid`.
@@ -331,6 +333,8 @@ Query parameter (tùy chọn):
 - `periodId`: mã đợt thu
 - `feeTypeId`: mã loại phí
 - `status`: trạng thái công nợ (`UNPAID`, `PARTIAL`, `PAID`, không phân biệt chữ hoa - chữ thường)
+- `unpaidOnly` *(planned — cần bổ sung cho `reporting`)*: `boolean`, mặc định `false` (khi `true` chỉ lấy công nợ còn nợ: `UNPAID` và `PARTIAL`, tức `amountPaid < amountDue`)
+- `overdue` *(planned — cần bổ sung cho `reporting`)*: `boolean`, mặc định `false` (khi `true` chỉ lấy công nợ quá hạn: `amountPaid < amountDue` và `collection_period.payment_due_date < hôm nay`)
 - `page`, `size`, `sort`: phân trang theo [04-api-conventions.md](../04-api-conventions.md#response-thành-công). Mặc
   định `page=0`, `size=20`, `sort=id,asc`; `size` tối đa 100. `sort` chỉ nhận `id`, `periodId`, `feeTypeId`,
   `unitPrice`, `quantity`, `amountDue`, `amountPaid`.
@@ -480,17 +484,22 @@ Trường hợp lỗi:
 
 ### `GET /payments`
 
-Lấy danh sách các khoản nộp
+Lấy danh sách các khoản nộp.
+
 Query parameter (tùy chọn):
+
 - `periodId`: mã đợt thu
-- `periodType`: loại đợt thu (`monthly` hoặc `campaign`)
+- `periodType`: loại đợt thu (`MONTHLY` hoặc `CAMPAIGN`, không phân biệt chữ hoa - chữ thường)
 - `feeTypeId`: mã loại phí
-- `feeTypeCalcMethod`: cách tính phí ([[02-architecture#Bộ tính phí (Strategy)| bộ tính phí]])
-- `paidFrom`: nộp sau thời điểm này 
-- `paidTo`: nộp trước thời điểm này
+- `feeTypeCalcMethod`: cách tính phí (`PER_M2`, `VOLUNTARY`, `PER_VEHICLE`, `IMPORTED`, không phân biệt chữ hoa - chữ thường; xem [bộ tính phí](../02-architecture.md#bộ-tính-phí-strategy))
+- `paidFrom`: nộp từ thời điểm này (`yyyy-MM-ddTHH:mm:ss`, bao gồm đầu mút `>=`)
+- `paidTo`: nộp đến thời điểm này (`yyyy-MM-ddTHH:mm:ss`, bao gồm đầu mút `<=`)
 - `apartmentId`: căn hộ tương ứng với khoản nộp
+- `status` *(planned — cần bổ sung cho `reporting`)*: trạng thái khoản nộp (`VALID` hoặc `CANCELLED`, không phân biệt chữ hoa - chữ thường; bỏ trống trả về cả hai). Để đối chiếu 1-1 với `GET /reports/payments` và `GET /reports/payments/export`, FE truyền `status=VALID`.
 - `page`, `size`, `sort`: phân trang theo [04-api-conventions.md](../04-api-conventions.md#response-thành-công). Mặc
-  định `page=0`, `size=20`, `sort=id,asc`; `size` tối đa 100. `sort` chỉ nhận `id`, `status`, `note`, `method`, `amount`, `paidAt`
+  định `page=0`, `size=20`, `sort=id,asc`; `size` tối đa 100. `sort` chỉ nhận `id`, `status`, `note`, `method`, `amount`, `paidAt`.
+
+Lưu ý: nếu `paidFrom` và `paidTo` cùng được truyền và `paidFrom > paidTo` → *(planned)* trả `422 INVALID_DATE_RANGE` (`Thời điểm bắt đầu phải trước hoặc bằng thời điểm kết thúc`) để đồng nhất với `reporting` (hiện tại trả trang rỗng).
 
 Response mẫu:
 
@@ -574,9 +583,10 @@ Response mẫu (`200`, dạng phân trang):
 ```
 
 Lưu ý về `recipient` ([ADR 0009](../decisions/0009-billing-by-apartment.md)): người nhận thông báo được xác định tại
-thời điểm in — là chủ hộ đang ở (`type = "HOUSEHOLD_HEAD"`) nếu căn hộ đang có hộ ở, hoặc chủ sở hữu đại diện
-(`type = "PRIMARY_OWNER"`) nếu căn trống. Dữ liệu này lấy từ `residence/api/` (cần bổ sung method tra cứu người nhận
-theo danh sách `apartmentId` khi `residence` hoàn thiện phần nhân khẩu).
+thời điểm in — là chủ hộ đang ở (`type = "HOUSEHOLD_HEAD"`, `phone` lấy từ `apartment_owner` nếu chủ hộ đồng thời là chủ
+sở hữu hiện tại của căn đó, ngược lại `null` vì `resident` không có cột SĐT) nếu căn hộ đang có hộ ở, hoặc chủ sở hữu
+đại diện (`type = "PRIMARY_OWNER"`) nếu căn trống. Dữ liệu này lấy theo lô qua
+`residence.api.ApartmentQueryService.getNoticeRecipients(ids)`.
 
 Trường hợp lỗi:
 
