@@ -118,10 +118,14 @@ residence (PR đầu tiên có bảng cần dữ liệu).
 
   | File | Người phụ trách | Nội dung |
   |---|---|---|
-  | `R__10_residence_seed.sql` | Sơn | Căn hộ, chủ sở hữu |
-  | `R__20_residence_household_seed.sql` | Sơn | Hộ gia đình, nhân khẩu, lịch sử biến đổi vào/ra hộ, tạm trú |
-  | `R__20_fee_seed.sql` | Lượng | Loại phí, đợt thu |
-  | `R__30_billing_seed.sql` | Lượng | Công nợ, thanh toán mẫu |
+  | `R__10_residence_seed.sql` | Sơn | 38 căn hộ (`id` 1–38: tầng 6–14 và 2 penthouse), chủ sở hữu |
+  | `R__20_residence_household_seed.sql` | Sơn | 30 hộ (1 hộ đã chuyển đi), ~100 nhân khẩu, lịch sử biến đổi (vào/ra hộ, khai sinh, qua đời), tạm trú, tạm vắng |
+  | `R__20_fee_seed.sql` | Lượng | 8 loại phí, 6 đợt thu (2 đợt tháng `CLOSED`, 1 `OPEN`, 1 `DRAFT`, 2 đợt đóng góp) |
+  | `R__30_billing_seed.sql` | Lượng | Công nợ phí theo m² của 3 đợt đã phát hành, khoản nộp (đủ, một phần, đã hủy, đóng góp tự nguyện) |
+
+  Bộ seed đủ để demo từ đầu đến cuối (căn hộ → hộ → nhân khẩu → đợt thu → công nợ → thu tiền).
+  Số liệu sinh một lần từ seed ngẫu nhiên cố định rồi commit nguyên văn, nên mọi máy ra cùng một bộ dữ
+  liệu. `amount_paid` của công nợ luôn bằng tổng khoản nộp `VALID`.
 
 - Flyway chạy lại file repeatable mỗi khi nội dung đổi, nên file phải **chạy lại được nhiều lần**:
   dùng `INSERT IGNORE` với **ID cố định**, để file sau tham chiếu được dữ liệu của file trước
@@ -131,11 +135,11 @@ residence (PR đầu tiên có bảng cần dữ liệu).
   Không dùng dữ liệu người thật, kể cả của người trong team: repo đang public.
 - **Không seed tài khoản đăng nhập.** Tài khoản `admin` do app tạo lúc khởi động từ
   `ADMIN_INIT_PASSWORD`; tài khoản khác tạo qua giao diện quản trị.
-- **Giới hạn `R__20_residence_household_seed.sql` trên DB mới chưa có `ADMIN`:** dòng
-  `residence_change` cần `recorded_by` trỏ tới tài khoản `ADMIN`, nên toàn bộ lệnh chèn của file này
-  chỉ chạy khi `user_account` đã có `ADMIN` (tránh lỗi khóa ngoại khi Flyway chạy trước
-  `AdminBootstrap`). Với DB mới tinh, chạy app một lần để tạo `admin`, xóa dòng
-  `R__20_residence_household_seed.sql` khỏi bảng `flyway_schema_history` rồi chạy lại để nạp seed hộ.
+- **Giới hạn `R__20_residence_household_seed.sql` và `R__30_billing_seed.sql` trên DB mới chưa có
+  `ADMIN`:** `residence_change.recorded_by` và `payment.collected_by` cần trỏ tới tài khoản `ADMIN`,
+  nên toàn bộ lệnh chèn của hai file này chỉ chạy khi `user_account` đã có `ADMIN` (tránh lỗi khóa
+  ngoại khi Flyway chạy trước `AdminBootstrap`). Với DB mới tinh, chạy app một lần để tạo `admin`, xóa
+  dòng của hai file này khỏi bảng `flyway_schema_history` rồi chạy lại để nạp seed hộ và công nợ.
 
 ## Reset DB trên máy mình
 
@@ -148,10 +152,16 @@ CREATE DATABASE bluemoon_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Flyway tạo lại bảng và nạp lại seed. Riêng `R__20_residence_household_seed.sql` sẽ nạp 0 dòng ở lần
-chạy đầu tiên vì DB mới chưa có tài khoản `ADMIN` (xem mục giới hạn `R__20_residence_household_seed.sql`
-ở trên); sau khi app khởi động xong và tạo `admin`, xóa dòng `R__20_residence_household_seed.sql` khỏi
-`flyway_schema_history` rồi chạy lại app để nạp seed hộ. User `bluemoon` vẫn giữ quyền vì quyền gắn
+Flyway tạo lại bảng và nạp lại seed. Riêng `R__20_residence_household_seed.sql` và
+`R__30_billing_seed.sql` sẽ nạp 0 dòng ở lần chạy đầu tiên vì DB mới chưa có tài khoản `ADMIN` (xem
+mục giới hạn ở trên); sau khi app khởi động xong và tạo `admin`, dừng app, chạy
+
+```sql
+DELETE FROM flyway_schema_history
+WHERE script IN ('R__20_residence_household_seed.sql', 'R__30_billing_seed.sql');
+```
+
+rồi chạy lại app để nạp seed hộ và công nợ. User `bluemoon` vẫn giữ quyền vì quyền gắn
 với tên DB.
 
 ## DB dùng chung
