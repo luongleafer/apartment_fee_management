@@ -24,10 +24,14 @@ import com.bluemoon.residence.repository.HouseholdRepository;
 import com.bluemoon.residence.repository.ResidenceChangeRepository;
 import com.bluemoon.residence.repository.ResidentRepository;
 import com.bluemoon.residence.repository.TempResidenceRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,6 +49,8 @@ import java.util.Set;
  */
 @Component
 public class ResidenceEventWriter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ResidenceEventWriter.class);
 
     static final String CONCURRENT_MODIFICATION_MESSAGE =
             "Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại";
@@ -253,6 +259,7 @@ public class ResidenceEventWriter {
         try {
             return repository.saveAndFlush(entity);
         } catch (DataIntegrityViolationException ex) {
+            logIntegrityViolation(ex);
             throw new ConflictException(CONCURRENT_MODIFICATION_MESSAGE);
         }
     }
@@ -261,7 +268,25 @@ public class ResidenceEventWriter {
         try {
             residentRepository.flush();
         } catch (DataIntegrityViolationException ex) {
+            logIntegrityViolation(ex);
             throw new ConflictException(CONCURRENT_MODIFICATION_MESSAGE);
+        }
+    }
+
+    private void logIntegrityViolation(DataIntegrityViolationException ex) {
+        String constraint = ex.getCause() instanceof ConstraintViolationException c
+                ? c.getConstraintName()
+                : null;
+        Throwable specificCause = ex.getMostSpecificCause();
+        if (specificCause instanceof SQLException sqlEx) {
+            LOGGER.warn(
+                    "Integrity violation converted to 409: constraint={}, sqlState={}, errorCode={}",
+                    constraint,
+                    sqlEx.getSQLState(),
+                    sqlEx.getErrorCode()
+            );
+        } else {
+            LOGGER.warn("Integrity violation converted to 409: constraint={}", constraint);
         }
     }
 

@@ -25,10 +25,12 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -92,7 +94,12 @@ class ResidentSqlLoggingIntegrationTest {
         }));
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
-        assertFalse(output.getAll().contains(idNumber), "Logs must not expose resident ID number");
+        String logs = output.getAll();
+        assertTrue(
+                logs.toLowerCase(Locale.ROOT).contains("uk_resident_id_number"),
+                "Logs should record the violated constraint name"
+        );
+        assertFalse(logs.contains(idNumber), "Logs must not expose resident ID number");
     }
 
     @Test
@@ -129,6 +136,11 @@ class ResidentSqlLoggingIntegrationTest {
         }));
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
-        assertFalse(output.getAll().contains(idNumber), "Logs must not expose resident ID number");
+        String logs = output.getAll();
+        assertTrue(
+                logs.toLowerCase(Locale.ROOT).contains("uk_resident_id_number"),
+                "Logs should record the violated constraint name"
+        );
+        assertFalse(logs.contains(idNumber), "Logs must not expose resident ID number");
     }
 }
