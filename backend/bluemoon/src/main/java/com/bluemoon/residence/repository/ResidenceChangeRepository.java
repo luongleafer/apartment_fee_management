@@ -61,4 +61,14 @@ public interface ResidenceChangeRepository extends JpaRepository<ResidenceChange
             @Param("residentId") Long residentId,
             @Param("beforeChangeId") Long beforeChangeId
     );
+
+    @Query("""
+            select max(c.changeDate) from ResidenceChange c
+            where c.resident.id = :residentId
+              and c.type in (
+                  com.bluemoon.residence.entity.ResidenceChangeType.BIRTH,
+                  com.bluemoon.residence.entity.ResidenceChangeType.MOVE_IN
+              )
+            """)
+    Optional<LocalDate> findLatestEntryDateOfResident(@Param("residentId") Long residentId);
 }

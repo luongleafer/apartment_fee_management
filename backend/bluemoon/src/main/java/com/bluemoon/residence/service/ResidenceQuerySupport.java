@@ -26,6 +26,24 @@ final class ResidenceQuerySupport {
             String defaultField,
             Map<String, String> propertyMapping
     ) {
+        return normalizePageable(
+                pageable,
+                allowed,
+                ignoreCaseAllowed,
+                defaultField,
+                Sort.Direction.ASC,
+                propertyMapping
+        );
+    }
+
+    static Pageable normalizePageable(
+            Pageable pageable,
+            Set<String> allowed,
+            Set<String> ignoreCaseAllowed,
+            String defaultField,
+            Sort.Direction defaultDirection,
+            Map<String, String> propertyMapping
+    ) {
         Sort clientSort = pageable.getSort();
         List<Sort.Order> mappedOrders = new ArrayList<>();
         for (Sort.Order order : clientSort) {
@@ -40,9 +58,9 @@ final class ResidenceQuerySupport {
             mappedOrders.add(order.withProperty(mappedProperty));
         }
         Sort baseSort = mappedOrders.isEmpty()
-                ? Sort.by(Sort.Order.asc(propertyMapping.getOrDefault(defaultField, defaultField)))
+                ? Sort.by(new Sort.Order(defaultDirection, propertyMapping.getOrDefault(defaultField, defaultField)))
                 : Sort.by(mappedOrders);
-        Sort effectiveSort = baseSort.and(Sort.by(Sort.Order.asc("id")));
+        Sort effectiveSort = baseSort.and(Sort.by(new Sort.Order(defaultDirection, "id")));
         if (pageable.isUnpaged()) {
             return Pageable.unpaged(effectiveSort);
         }

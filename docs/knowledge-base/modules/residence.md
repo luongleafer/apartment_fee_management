@@ -247,8 +247,9 @@ vì như vậy mỗi người chỉ có một bản ghi và phải ghi đè lị
 | `destination` | VARCHAR(255) | NULL | Nơi đến |
 | `reason` | VARCHAR(255) | NULL | Lý do tạm vắng |
 
-Các khoảng tạm trú (hoặc tạm vắng) của **cùng một người** không được chồng lên nhau; service
-kiểm tra khi thêm, vi phạm trả `409 CONFLICT`.
+Các khoảng tạm trú (hoặc tạm vắng) của **cùng một người** không được chồng lên nhau (kể cả ngày
+biên: `from_date ≤ other.to_date` và `to_date ≥ other.from_date`); service kiểm tra khi thêm,
+vi phạm trả `409 CONFLICT`.
 
 > TODO (Sơn): bổ sung từ điển dữ liệu `vehicle` (v2).
 
@@ -315,7 +316,7 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | PUT | `/apartments/{id}` | 🟢 implemented | `POST /api/admin/apartment-list/edit-apartment` |
 | DELETE | `/apartments/{id}` | 🟢 implemented | `DELETE /api/admin/apartment-list/delete/{id}` |
 | GET | `/apartments/floors` | 🟢 implemented | `GET /api/apartments/floors` |
-| GET | `/apartments/export` | 🟡 planned | `GET /api/export/apartments` (chưa từng có ở backend) |
+| GET | `/apartments/export` | 🟢 implemented | `GET /api/export/apartments` (chưa từng có ở backend) |
 | — | — | — | `POST /api/apartments/batch-update-status` — **bỏ** (trạng thái tự suy ra) |
 | GET | `/apartments/{id}/owners` | 🟢 implemented | — (mới, ADR 0008; `?current=true` chỉ lấy chủ đang sở hữu) |
 | POST | `/apartments/{id}/owners` | 🟢 implemented | — (mới: thêm chủ sở hữu hoặc đồng sở hữu) |
@@ -331,16 +332,17 @@ Role: ghi = ADMIN, STAFF; đọc = tất cả. Riêng `GET /apartments/export` v
 | PUT | `/residents/{id}` | 🟢 implemented | — |
 | GET | `/residents/{id}/changes` | 🟢 implemented | — |
 | POST | `/residents/{id}/changes` | 🟢 implemented | — (body theo `type`; `TRANSFER` kèm hộ đích, chủ hộ rời hộ kèm `newHead`, `HEAD_CHANGE` kèm `relations`) |
-| GET | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
-| POST | `/temp-residences` · `/temp-absences` | 🟡 planned | — |
-| GET | `/residents/export` | 🟡 planned | `GET /api/export/users` (chưa từng có ở backend) |
+| GET | `/temp-residences` | 🟢 implemented | — |
+| POST | `/temp-residences` | 🟢 implemented | — |
+| GET | `/temp-absences` | 🟢 implemented | — |
+| POST | `/temp-absences` | 🟢 implemented | — |
+| GET | `/residents/export` | 🟢 implemented | `GET /api/export/users` (chưa từng có ở backend) |
 | GET | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
 | POST | `/households/{id}/vehicles` (v2) | 🟡 planned | — |
 | PUT | `/vehicles/{id}` (v2) | 🟡 planned | — |
 
 Contract hộ, nhân khẩu, biến đổi nhân khẩu (PR 2): [mục bên dưới](#contract-hộ-nhân-khẩu-biến-đổi-nhân-khẩu).
-
-> TODO (Sơn): bổ sung contract tạm trú/tạm vắng, chuyển tạm trú ↔ thường trú và export ở PR 3.
+Contract tạm trú, tạm vắng, xuất dữ liệu (PR 3): [mục bên dưới](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu).
 
 ### Contract: căn hộ và chủ sở hữu
 
@@ -445,8 +447,7 @@ Contract hộ, nhân khẩu, biến đổi nhân khẩu (PR 2): [mục bên dư�
 
 ### Contract: hộ, nhân khẩu, biến đổi nhân khẩu
 
-Chốt 2026-12-14 (PR 2). Lý do và phương án đã cân nhắc:
-[design](../../superpowers/specs/2026-12-14-be-residence-pr2-contract-design.md).
+Chốt 2026-12-14 (PR 2).
 
 #### Quyết định
 
@@ -629,6 +630,7 @@ Kết quả: A `DECEASED`, W `HEAD`, C `CHILD`; log `DEATH` (A, giữ `note` c�
 | 404 | `NOT_FOUND` | `Không tìm thấy hộ` / `Không tìm thấy nhân khẩu` / `Không tìm thấy căn hộ` | id trên path, `apartmentId`, `toHouseholdId`, `residentId` không tồn tại |
 | 409 | `CONFLICT` | `Căn hộ đang có hộ ở` | `POST /households` vào căn đang có hộ ở |
 | 409 | `CONFLICT` | `CCCD đã tồn tại` | CCCD trùng nhân khẩu khác |
+| 409 | `CONFLICT` | `Thời gian tạm trú trùng với lần đăng ký khác` | `POST /households` hoặc `POST /households/{id}/residents` với nhân khẩu `TEMPORARY` (kể cả người `MOVED_OUT` được kích hoạt lại) có khoảng tạm trú chồng với lần đăng ký khác của người đó (xem [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu)) |
 | 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | vi phạm `UNIQUE` (một hộ đang ở mỗi căn, một chủ hộ mỗi hộ) do request đồng thời, hoặc nhân khẩu bị request khác thay đổi (rời hộ, chuyển hộ) giữa chừng |
 | 422 | `HOUSEHOLD_ENDED` | `Hộ đã chuyển đi, không thể thay đổi` | ghi trên hộ đã kết thúc (kể cả `TRANSFER` vào hộ đó) |
 | 422 | `RESIDENT_INACTIVE` | `Nhân khẩu không còn ở BlueMoon, không thể thay đổi` | ghi trên nhân khẩu không `ACTIVE` (trừ kích hoạt lại người `MOVED_OUT`) |
@@ -675,13 +677,137 @@ trên (vd `gender` → `Vui lòng chọn giới tính`).
 - Xung đột đồng thời (vi phạm `UNIQUE` lúc ghi/`flush` hoặc nhân khẩu bị request khác chuyển/rời hộ giữa
   chừng) trả `409 CONFLICT` với thông điệp chuẩn `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại`.
 
+### Contract: tạm trú, tạm vắng, xuất dữ liệu
+
+Chốt 2026-12-14 (PR 3).
+
+#### Quyết định
+
+| Điểm | Quyết định |
+|---|---|
+| Chuẩn hóa chuỗi | Như phần căn hộ và hộ/nhân khẩu: mọi `String` trong request trim, rỗng hoặc toàn khoảng trắng → `null`. Trường ngoài contract → `400 VALIDATION_ERROR` |
+| Ai được đăng ký tạm trú | Nhân khẩu `ACTIVE` **và** `residenceType = TEMPORARY` (gia hạn hoặc đăng ký lần mới). Không chỉ kiểm `TEMPORARY` vì người `MOVED_OUT`/`DECEASED` vẫn giữ `residenceType` cũ |
+| Ai được đăng ký tạm vắng | Mọi nhân khẩu `ACTIVE` (thường trú hoặc tạm trú). Khoảng tạm vắng độc lập với khoảng tạm trú (được phép chồng giữa hai loại). Người đang tạm vắng rồi `MOVED_OUT`/`DECEASED` không bị chặn và không tự cắt khoảng; lịch sử giữ nguyên |
+| Người chuyển căn (`TRANSFER`) | Vẫn `ACTIVE`, đăng ký tạm trú/tạm vắng bình thường; bản ghi gắn với nhân khẩu, không gắn với hộ |
+| Thứ tự ngày khi đăng ký | `fromDate ≤ toDate`, và `fromDate ≥` ngày vào BlueMoon lần gần nhất của người đó (`max(change_date)` trong các dòng `residence_change` của người đó có `type` là `BIRTH` hoặc `MOVE_IN`; bỏ qua `TRANSFER`, `HEAD_CHANGE`). Ngày tương lai được phép (đăng ký trước kỳ gia hạn / tạm vắng). Luật `fromDate ≥` ngày vào gần nhất chỉ kiểm **lúc đăng ký**: sửa `moveInDate` hộ (`PUT /households/{id}`) chỉ kiểm lại các dòng `temp_residence` có `from_date ≥ moveInDate` cũ của chủ hộ sáng lập (luật PR 2), còn sửa `moveInDate` hộ hay sửa `dateOfBirth` (`PUT /residents/{id}`) sau đó không kiểm lại các khoảng `temp_absence` đã có (để sau v1) |
+| Chồng khoảng | Hai khoảng cùng loại (tạm trú với tạm trú, tạm vắng với tạm vắng) của cùng một người không được chồng nhau, **kể cả ngày biên** (`other.from_date ≤ toDate` và `other.to_date ≥ fromDate`) → `409 CONFLICT`. Kiểm chồng khoảng tạm trú đặt ở `ResidenceEventWriter.addTemporaryResidence`, nên áp cả cho các đường ghi PR 2 (thêm người hoặc kích hoạt lại người `MOVED_OUT` với `residenceType = TEMPORARY`) |
+| Thứ tự kiểm tra khi `POST` | `404 NOT_FOUND` → khóa hộ và nhân khẩu → `409 CONFLICT` (đổi hộ giữa chừng) → `422 RESIDENT_INACTIVE` → (`422 BUSINESS_RULE_VIOLATION` với tạm trú nếu `PERMANENT`) → `422 INVALID_DATE_RANGE` → `409 CONFLICT` (chồng khoảng) → ghi |
+| `current=true` và "Tạm trú đến" / "Tạm vắng đến" | Tính theo ngày hôm nay từ bean `Clock` (`LocalDate.now(clock)`), **chỉ tính với nhân khẩu `ACTIVE`**. Nếu có nhiều khoảng chứa hôm nay (vd dữ liệu cũ/seed), cột xuất lấy `toDate` lớn nhất |
+| Định dạng xuất (`format`) | Bỏ trống hoặc toàn khoảng trắng = `xlsx`; nhận `xlsx` không phân biệt hoa thường; giá trị khác → `400 VALIDATION_ERROR` (field `format`: `Chỉ hỗ trợ định dạng xlsx`). Lỗi xảy ra trước khi ghi file trả body lỗi JSON chuẩn (`Content-Type: application/json`), kể cả khi client gửi `Accept: */*` |
+| File xuất `.xlsx` | Dựng trong bộ nhớ bằng `ExcelExportUtil` (`XSSFWorkbook`): dòng 0 tiêu đề báo cáo, dòng 1 `"Xuất báo cáo lúc: dd/MM/yyyy HH:mm:ss"` (theo bean `Clock`), dòng 2 header, dữ liệu từ dòng 3, tự căn độ rộng cột. `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="<base>_yyyyMMdd_HHmmss.xlsx"`. Enum hiển thị nhãn tiếng Việt (`ResidenceLabels`), ngày định dạng `dd/MM/yyyy`, ô diện tích định dạng 2 số lẻ (`#,##0.00`). File xuất nhân khẩu chứa CCCD đầy đủ để nộp cơ quan chức năng; không log nội dung file hay CCCD |
+| Role | Đọc (`GET /temp-residences`, `GET /temp-absences`): mọi role đã đăng nhập; ghi (`POST`) và xuất file (`GET /apartments/export`, `GET /residents/export`): ADMIN, STAFF |
+
+#### DTO
+
+`TempResidenceResponse` (`GET`/`POST /temp-residences`):
+
+```json
+{
+  "id": 5,
+  "residentId": 42,
+  "residentFullName": "Trần Văn A",
+  "householdId": 10,
+  "apartmentCode": "1203",
+  "fromDate": "2027-07-01",
+  "toDate": "2027-12-31",
+  "reason": "Gia hạn thuê nhà"
+}
+```
+
+`TempAbsenceResponse` (`GET`/`POST /temp-absences`) — như `TempResidenceResponse`, thêm `destination`:
+
+```json
+{
+  "id": 8,
+  "residentId": 42,
+  "residentFullName": "Trần Văn A",
+  "householdId": 10,
+  "apartmentCode": "1203",
+  "fromDate": "2027-02-01",
+  "toDate": "2027-02-15",
+  "destination": "Hải Phòng",
+  "reason": "Công tác"
+}
+```
+
+`householdId` và `apartmentCode` là hộ/căn hiện tại của nhân khẩu (với người đã `MOVED_OUT`/`DECEASED` là hộ cuối cùng).
+
+#### Endpoint
+
+| Endpoint | Body | Thành công |
+|---|---|---|
+| `GET /temp-residences` | — | `200` `PageResponse<TempResidenceResponse>` |
+| `POST /temp-residences` | `{residentId, fromDate, toDate, reason}` | `201` `TempResidenceResponse` |
+| `GET /temp-absences` | — | `200` `PageResponse<TempAbsenceResponse>` |
+| `POST /temp-absences` | `{residentId, fromDate, toDate, destination, reason}` | `201` `TempAbsenceResponse` |
+| `GET /apartments/export` | — | `200` file `.xlsx` (`apartments_yyyyMMdd_HHmmss.xlsx`) |
+| `GET /residents/export` | — | `200` file `.xlsx` (`residents_yyyyMMdd_HHmmss.xlsx`) |
+
+**`GET /temp-residences`** và **`GET /temp-absences`**: query `residentId`, `householdId` (hộ **hiện tại** của nhân khẩu), `current` (`true` = khoảng chứa ngày hôm nay **và** nhân khẩu đang `ACTIVE`; bỏ trống hoặc `false` = tất cả), `page`, `size`, `sort` (chỉ nhận `fromDate`, `toDate`, không nhận `ignorecase`; mặc định `fromDate,desc`; luôn nối `id,desc`; trường khác hoặc có `ignorecase` → `400 VALIDATION_ERROR`).
+
+**`GET /apartments/export`**: query giống `GET /apartments` (`keyword`, `floor`, `status`, `type`) + `format`. Không phân trang, sắp theo mã căn (`code`) tăng dần. Sheet `Căn hộ`, tiêu đề `DANH SÁCH CĂN HỘ`, 8 cột đúng thứ tự:
+
+| Mã căn | Tầng | Loại | Diện tích (m²) | Trạng thái | Chủ sở hữu đại diện | Chủ hộ | Số nhân khẩu |
+|---|---|---|---|---|---|---|---|
+
+- Ô `Diện tích (m²)` định dạng 2 số lẻ (`#,##0.00`).
+- `Chủ hộ` là chủ hộ `ACTIVE` của hộ đang ở; `Số nhân khẩu` là số nhân khẩu `ACTIVE` của hộ đang ở (căn trống: `Chủ hộ` trống `""`, `Số nhân khẩu` = `0`).
+
+**`GET /residents/export`**: query giống `GET /residents` (`keyword`, `householdId`, `apartmentId`, `status`, `residenceType`) + `format`. Không phân trang, sắp theo: mã căn tăng dần → hộ vào sau đứng trước (`moveInDate` giảm dần, rồi `household.id` giảm dần) → chủ hộ (`HEAD`) trước → họ tên (thứ tự tiếng Việt, `Collator` locale `vi`) → `id` tăng dần. Sheet `Nhân khẩu`, tiêu đề `DANH SÁCH NHÂN KHẨU`, 11 cột đúng thứ tự:
+
+| Họ tên | Ngày sinh | Giới tính | CCCD | Mã căn | Chủ hộ | Quan hệ với chủ hộ | Thường trú/Tạm trú | Tạm trú đến | Tạm vắng đến | Trạng thái |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+- `Chủ hộ` là chủ hộ đang `ACTIVE` của hộ người đó khi hộ đang ở (hộ đã kết thúc → trống `""`).
+- `Tạm trú đến` / `Tạm vắng đến`: `toDate` (`dd/MM/yyyy`) của khoảng chứa hôm nay, chỉ tính với nhân khẩu `ACTIVE` (nhiều khoảng chứa hôm nay → lấy `toDate` lớn nhất); trống `""` nếu không có hoặc nhân khẩu không `ACTIVE`.
+- Nhãn tiếng Việt của các enum (`ResidenceLabels`): `VACANT` Trống, `OCCUPIED` Đang ở; `STANDARD` Tiêu chuẩn, `PENTHOUSE` Penthouse; `MALE` Nam, `FEMALE` Nữ; `PERMANENT` Thường trú, `TEMPORARY` Tạm trú; `ACTIVE` Đang ở, `MOVED_OUT` Đã chuyển đi, `DECEASED` Đã mất; `HEAD` Chủ hộ, `SPOUSE` Vợ/Chồng, `CHILD` Con, `PARENT` Cha/Mẹ, `SIBLING` Anh/chị/em, `GRANDPARENT` Ông/Bà, `GRANDCHILD` Cháu, `CHILD_IN_LAW` Con dâu/rể, `OTHER` Khác.
+
+#### Mã lỗi
+
+| HTTP | `code` | `message` | Khi nào |
+|---|---|---|---|
+| 404 | `NOT_FOUND` | `Không tìm thấy nhân khẩu` | `residentId` không tồn tại |
+| 409 | `CONFLICT` | `Thời gian tạm trú trùng với lần đăng ký khác` | khoảng tạm trú chồng (kể cả từ đường ghi PR 2) |
+| 409 | `CONFLICT` | `Thời gian tạm vắng trùng với lần đăng ký khác` | khoảng tạm vắng chồng |
+| 409 | `CONFLICT` | `Dữ liệu vừa được thay đổi, vui lòng tải lại và thử lại` | người bị chuyển hộ giữa lúc đọc `household_id` và lúc khóa |
+| 422 | `RESIDENT_INACTIVE` | `Nhân khẩu không còn ở BlueMoon, không thể thay đổi` | người không `ACTIVE` |
+| 422 | `BUSINESS_RULE_VIOLATION` | `Nhân khẩu thường trú không đăng ký tạm trú` | tạm trú cho người `PERMANENT` |
+| 422 | `INVALID_DATE_RANGE` | `Thời hạn tạm trú không hợp lệ` | tạm trú: `toDate < fromDate` hoặc `fromDate` < ngày vào BlueMoon gần nhất |
+| 422 | `INVALID_DATE_RANGE` | `Thời hạn tạm vắng không hợp lệ` | tạm vắng: `toDate < fromDate` hoặc `fromDate` < ngày vào BlueMoon gần nhất |
+| 400 | `VALIDATION_ERROR` | field `format`: `Chỉ hỗ trợ định dạng xlsx` | export với `format` khác `xlsx` (bỏ trống = `xlsx`) |
+
+#### Thông điệp validation
+
+| Trường | Annotation / Kiểm tra | `message` |
+|---|---|---|
+| `residentId`, `fromDate`, `toDate` | `@NotNull` | `Không được để trống` |
+| `reason`, `destination` | `@Size(max = 255)` | `Tối đa 255 ký tự` |
+| `format` (query export) | kiểm ở controller (`ExportResponses.requireXlsx`) | `Chỉ hỗ trợ định dạng xlsx` |
+
+#### Đồng thời
+
+Theo luật khóa ở mục [Đồng thời](#đồng-thời) của PR 2: mọi `POST /temp-residences` và `POST /temp-absences`
+trong `TempRegistrationService` chạy với mức cô lập `READ_COMMITTED`. Trước khi khóa hộ không nạp
+entity `Resident` (chỉ đọc scalar `household_id`); khóa dòng hộ hiện tại (`SELECT … FOR UPDATE`) trước,
+rồi khóa dòng nhân khẩu (`SELECT … FOR UPDATE`), kiểm nhân khẩu vẫn thuộc hộ vừa khóa (đổi hộ giữa chừng
+→ `409 CONFLICT`), sau đó mới kiểm chồng khoảng và ghi. Hai request đồng thời cho cùng một người vì vậy
+chạy tuần tự, không lọt hai khoảng chồng nhau. Kiểm chồng khoảng tạm trú đặt ở
+`ResidenceEventWriter.addTemporaryResidence` (mọi đường ghi `temp_residence` đều đi qua), còn kiểm chồng
+khoảng tạm vắng nằm trong `TempRegistrationService` (đường ghi duy nhất hiện nay); bất kỳ đường ghi
+`temp_absence` mới nào sau này phải đi qua cùng quy trình khóa và kiểm chồng khoảng này.
+
 ## Việc cần chốt
 
-- Mẫu xuất thông tin cho cơ quan chức năng gồm những cột nào.
+- Mẫu xuất thông tin cho cơ quan chức năng: **đã chốt** (2026-12-14, PR 3) — danh sách `.xlsx` theo dữ
+  liệu nghiệp vụ, cùng bộ lọc với màn danh sách (xem
+  [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu)).
 - **Tách hộ** (một phần nhân khẩu tách ra lập hộ mới): ngoài v1. Nếu cần, làm bằng cách tạo hộ
   mới rồi `TRANSFER` từng người.
+- Để sau v1 (PR 3): sửa/xóa một lần đăng ký tạm trú/tạm vắng (`PUT`/`DELETE`) — xem
+  [Contract: tạm trú, tạm vắng, xuất dữ liệu](#contract-tạm-trú-tạm-vắng-xuất-dữ-liệu).
 - Để sau v1: log `RELATION_CHANGE` (lịch sử quan hệ khi đổi chủ hộ), log `RESIDENCE_TYPE_CHANGE`
-  (chuyển từ tạm trú sang thường trú) — [ADR 0007](../decisions/0007-residence-state-and-history.md).
+  (chuyển từ tạm trú sang thường trú) —
+  [ADR 0007](../decisions/0007-residence-state-and-history.md).
 - Đưa `version` vào contract `PUT /apartment-owners/{id}` (`OwnerResponse` trả `version`, request
   bắt buộc gửi lại, lệch → `409`) để chặn ghi đè từ form cũ: tạm hoãn, chốt sau (2026-12-13). Phía
   FE (`frontend/src/services/residenceApi.js` — `apartmentOwnerBody` — và `ApartmentOwnerModal.js`,
