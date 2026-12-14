@@ -52,7 +52,7 @@ export const ROUTE_POLICIES = Object.freeze({
   '/admin/dashboard': ACTIONS.REPORT_VIEW,
   '/admin/profile': ACTIONS.PROFILE_READ,
   '/admin/apartment': ACTIONS.RESIDENCE_READ,
-  '/admin/resident': ACTIONS.ACCOUNT_MANAGE,
+  '/admin/users': ACTIONS.ACCOUNT_MANAGE,
   '/admin/residence': ACTIONS.RESIDENCE_READ,
   '/admin/fee': ACTIONS.FEE_READ,
   '/admin/bill': ACTIONS.BILLING_READ,

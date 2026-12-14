@@ -11,8 +11,8 @@ import { apartmentColumns } from './ColumnsData';
  * Apartment management (/admin/apartment). Reads are visible to every role;
  * writes (create/edit/delete/owner-write) are gated by RESIDENCE_WRITE
  * (ADMIN/STAFF) per residence.md — ACCOUNTANT is read-only. Endpoints are
- * planned backend endpoints — this screen is mock/contract verified only.
- * Note: /admin/resident is account administration, /admin/residence is
+ * implemented per the residence.md API table.
+ * Note: /admin/users is account administration, /admin/residence is
  * households/residents — this screen is the distinct /admin/apartment.
  */
 export default function Settings() {

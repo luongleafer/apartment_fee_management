@@ -15,8 +15,9 @@ import {
   updateResident,
 } from 'services/residenceApi';
 
-// Residence hooks (M2-06..M2-12). Endpoints are 🟢 per NEW_residence.md
-// PR2/PR3 (mock-verified); transport lives in services/residenceApi.js.
+// Residence hooks (M2-06..M2-12). Endpoints are 🟢 per
+// docs/knowledge-base/modules/residence.md (mock-verified);
+// transport lives in services/residenceApi.js.
 
 export function useHouseholdsQuery(params) {
   return useQuery({
@@ -56,11 +57,18 @@ export function useResidenceMutations() {
     invalidateHouseholds();
     invalidateResidents();
   };
+  const invalidateApartments = () =>
+    queryClient.invalidateQueries({ queryKey: adminKeys.apartments.root });
+  // Household membership changes apartment derived status (OCCUPIED/VACANT).
+  const invalidateHouseholdWithApartment = () => {
+    invalidateBoth();
+    invalidateApartments();
+  };
 
   return {
     createHousehold: useMutation({
       mutationFn: (payload) => createHousehold(payload),
-      onSuccess: invalidateBoth,
+      onSuccess: invalidateHouseholdWithApartment,
     }),
     updateHousehold: useMutation({
       mutationFn: ({ id, payload }) => updateHousehold(id, payload),
@@ -69,23 +77,23 @@ export function useResidenceMutations() {
     moveOutHousehold: useMutation({
       mutationFn: ({ id, payload, moveOutDate }) =>
         moveOutHousehold(id, payload ?? moveOutDate),
-      onSuccess: invalidateBoth,
+      onSuccess: invalidateHouseholdWithApartment,
     }),
     createResident: useMutation({
       mutationFn: ({ householdId, payload }) =>
         createResident(householdId, payload),
-      onSuccess: invalidateResidents,
+      onSuccess: invalidateBoth,
     }),
     updateResident: useMutation({
       mutationFn: ({ id, payload }) => updateResident(id, payload),
-      onSuccess: invalidateResidents,
+      onSuccess: invalidateBoth,
     }),
     // TRANSFER/HEAD_CHANGE/MOVE_OUT/DEATH can change household composition
     // or end a household (residence rule 7), so both roots are refreshed.
     createChange: useMutation({
       mutationFn: ({ residentId, payload }) =>
         createResidenceChange(residentId, payload),
-      onSuccess: invalidateBoth,
+      onSuccess: invalidateHouseholdWithApartment,
     }),
     createTempResidence: useMutation({
       mutationFn: (payload) => createTempResidence(payload),

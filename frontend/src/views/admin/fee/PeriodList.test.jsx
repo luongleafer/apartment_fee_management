@@ -111,6 +111,19 @@ describe('PeriodList state rules', () => {
     });
   }, 15000);
 
+  it('does not send a fee update when the existing period price is cleared in DRAFT edit', async () => {
+    updatePeriodFees.mockResolvedValue([]);
+    updatePeriod.mockResolvedValue(fee.period);
+    renderWithProviders(<PeriodList canWrite />);
+    fireEvent.click(await screen.findByRole('button', { name: fee.period.name }));
+    fireEvent.click(await screen.findByRole('button', { name: /^sửa đợt thu$/i }));
+    await screen.findByLabelText('Đơn giá đợt 1 (VND)');
+    fireEvent.change(screen.getByLabelText('Đơn giá đợt 1 (VND)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /^lưu$/i }));
+    expect(await screen.findByText(/không thể xóa đơn giá đợt của loại phí đã có trong đợt/i)).toBeInTheDocument();
+    expect(updatePeriodFees).not.toHaveBeenCalled();
+  });
+
   it('loads period notices and opens the browser-print view for authorized roles', async () => {
     renderWithProviders(<PeriodList canPrintNotices />);
     fireEvent.click(await screen.findByRole('button', { name: openPeriod.name }));

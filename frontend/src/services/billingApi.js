@@ -1,10 +1,10 @@
 import api from 'services/apiConfig';
 import { buildPageQuery, normalizePageResponse } from 'services/pagination';
 
-// Billing transport per NEW_billing.md (frontend/NEW_billing.md, source of
-// truth where it differs from docs/). Publish/close/obligations/payments/
-// receipt/cancel are 🟢; notices and utility-bills are 🟡 planned.
-// There is NO GET /payments list endpoint in NEW — detail lookup by id only.
+// Billing transport per docs/knowledge-base/modules/billing.md.
+// Publish/close/obligations/payments/receipt/cancel are 🟢; notices and
+// utility-bills are planned. GET /payments list is implemented by the
+// backend (PaymentController, isAuthenticated) per billing.md GET /payments.
 
 const omitEmpty = (value) =>
   value === undefined || value === null || value === '' ? undefined : value;
@@ -83,7 +83,99 @@ export function getReceipt(id) {
   return api.get(`/payments/${id}`).then((response) => response.data);
 }
 
+// GET /payments list (backend PaymentController.list; billing.md
+// "GET /payments"). Whitelist only: periodId, periodType, feeTypeId,
+// feeTypeCalcMethod, paidFrom, paidTo, apartmentId + page/size/sort.
+// Elements have the same shape as GET /payments/{id}.
+export function listPayments({
+  periodId,
+  periodType,
+  feeTypeId,
+  feeTypeCalcMethod,
+  paidFrom,
+  paidTo,
+  apartmentId,
+  page,
+  size,
+  sort,
+} = {}) {
+  const params = buildPageQuery({
+    page,
+    size,
+    sort,
+    filters: { periodId, periodType, feeTypeId, feeTypeCalcMethod, paidFrom, paidTo, apartmentId },
+  });
+  return api.get('/payments', { params }).then((response) =>
+    normalizePageResponse(response.data, params),
+  );
+}
+
+// 🟡 MOCK until backend GET /periods/{id}/notices lands (per
+// 05-frontend-guide planned rule): returns doc-shaped data (billing.md
+// "GET /periods/{id}/notices" example) WITHOUT calling HTTP. Filtered by
+// apartmentId / onlyUnpaid (default true) and paginated by page/size;
+// the result passes through normalizePageResponse like a real page.
+function mockPeriodNotices(periodId) {
+  const collectionPeriod = {
+    id: periodId,
+    name: 'Thu phí tháng 12/2026',
+    type: 'MONTHLY',
+    startDate: '2026-12-01',
+    endDate: '2026-12-31',
+    paymentDueDate: '2027-01-05',
+    status: 'OPEN',
+  };
+  const notice = (apartment, householdId, recipient, items) => {
+    const totalAmountDue = items.reduce((sum, item) => sum + item.amountDue, 0);
+    const totalAmountPaid = items.reduce((sum, item) => sum + item.amountPaid, 0);
+    return {
+      collectionPeriod,
+      apartment,
+      householdId,
+      recipient,
+      items,
+      totalAmountDue,
+      totalAmountPaid,
+      totalAmountRemaining: totalAmountDue - totalAmountPaid,
+    };
+  };
+  const item = (obligationId, feeType, unitPrice, quantity, amountDue, amountPaid, status) => ({
+    obligationId,
+    feeType,
+    unitPrice,
+    quantity,
+    amountDue,
+    amountPaid,
+    amountRemaining: amountDue - amountPaid,
+    status,
+  });
+  return [
+    notice(
+      { id: 10, code: '1203' },
+      5,
+      { fullName: 'Nguyễn Văn A', phone: '0900000001', type: 'HOUSEHOLD_HEAD' },
+      [item(101, { id: 1, name: 'Phí dịch vụ' }, 7000, 75.5, 528500, 0, 'UNPAID')],
+    ),
+    notice(
+      { id: 11, code: '1204' },
+      6,
+      { fullName: 'Trần Thị B', phone: '0900000002', type: 'HOUSEHOLD_HEAD' },
+      [
+        item(102, { id: 1, name: 'Phí dịch vụ' }, 7000, 60, 420000, 200000, 'PARTIAL'),
+        item(103, { id: 4, name: 'Phí quản lý' }, 7000, 60, 420000, 0, 'UNPAID'),
+      ],
+    ),
+    notice(
+      { id: 12, code: '1205' },
+      7,
+      { fullName: 'Lê Văn C', phone: '0900000003', type: 'PRIMARY_OWNER' },
+      [item(104, { id: 1, name: 'Phí dịch vụ' }, 7000, 50, 350000, 350000, 'PAID')],
+    ),
+  ];
+}
+
 export function getPeriodNotices(periodId, { apartmentId, onlyUnpaid, page, size, sort } = {}) {
+  void sort; // mock rows are pre-sorted by apartmentId,asc (the only documented sort)
   const params = buildPageQuery({
     page,
     size,
@@ -93,7 +185,21 @@ export function getPeriodNotices(periodId, { apartmentId, onlyUnpaid, page, size
       onlyUnpaid: onlyUnpaid === undefined || onlyUnpaid === null ? undefined : onlyUnpaid,
     },
   });
-  return api.get(`/periods/${periodId}/notices`, { params }).then((response) => response.data);
+  const unpaidOnly = params.onlyUnpaid === undefined ? true : params.onlyUnpaid === true || params.onlyUnpaid === 'true';
+  let rows = [...mockPeriodNotices(periodId)].sort((a, b) => a.apartment.id - b.apartment.id);
+  if (params.apartmentId !== undefined) {
+    rows = rows.filter((row) => row.apartment.id === Number(params.apartmentId));
+  }
+  if (unpaidOnly) {
+    rows = rows.filter((row) => row.totalAmountRemaining > 0);
+  }
+  const pageNum = params.page;
+  const pageSize = params.size;
+  const content = rows.slice(pageNum * pageSize, pageNum * pageSize + pageSize);
+  return Promise.resolve(normalizePageResponse(
+    { content, page: pageNum, size: pageSize, totalElements: rows.length, totalPages: Math.ceil(rows.length / pageSize) },
+    params,
+  ));
 }
 
 // Transport only (v2, 🟡 planned) — no UI.

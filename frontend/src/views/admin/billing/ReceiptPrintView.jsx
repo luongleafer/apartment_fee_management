@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Button, Heading, Text, VStack } from '@chakra-ui/react';
 import { formatDateTime, formatEnumLabel, formatVnd } from 'utils/formatters';
 
-// Primary NEW GET /payments/{id} shape only (no legacy fallbacks).
+// Primary GET /payments/{id} shape per billing.md only (no legacy fallbacks).
 export default function ReceiptPrintView({ receipt }) {
   const payment = receipt || {};
   const paidFor = payment.paidFor || {};

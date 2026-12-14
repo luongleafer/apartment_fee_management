@@ -47,14 +47,21 @@ export function getPaginationItems(currentPage, totalPages) {
   return items;
 }
 
-export function toFormError(error) {
+export function toFormError(error, isMappedField) {
   const parsed = parseApiError(error);
   const hasFields = Object.keys(parsed.fieldErrors).length > 0;
+  // Callers that remap nested server paths (e.g. head.idNumber -> headIdNumber)
+  // pass isMappedField: the summary message survives whenever any errors[]
+  // entry has no form field, so nothing is silently swallowed. Without a
+  // predicate the legacy behaviour is kept (per-field errors only).
+  const hasUnmapped = isMappedField
+    ? parsed.errors.some((item) => !item.field || !isMappedField(item.field))
+    : false;
   return {
     fieldErrors: parsed.fieldErrors,
     // Field errors render per-field; otherwise surface the server message
     // (incl. 409 CONFLICT overlaps).
-    message: hasFields ? null : parsed.message,
+    message: hasFields && !hasUnmapped ? null : parsed.message,
   };
 }
 

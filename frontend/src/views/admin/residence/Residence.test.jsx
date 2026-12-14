@@ -382,6 +382,7 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xem' }));
+    expect(await screen.findByText(/Ngày chuyển đến: 01\/02\/2024/)).toBeInTheDocument();
     expect(await screen.findByText(/Ngày chuyển đi: —/)).toBeInTheDocument();
     expect(screen.getByText(/Chủ hộ: Nguyễn Văn A/)).toBeInTheDocument();
     expect(screen.getByText(/Số nhân khẩu đang ở: 3/)).toBeInTheDocument();
@@ -464,6 +465,118 @@ describe('Residence management screen (contract-mocked, M2-06..M2-12)', () => {
     expect(await screen.findByText(/Resident export failed/)).toBeInTheDocument();
     expect(screen.getAllByText('Nguyễn Văn A').length).toBeGreaterThan(0);
     expect(saveBlobAsFile).not.toHaveBeenCalled();
+  });
+
+  it('household create maps nested head.idNumber and head.temporaryResidence.toDate errors to fields', async () => {
+    createHousehold.mockRejectedValueOnce(
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ',
+        errors: [
+          { field: 'head.idNumber', message: 'CCCD phải gồm đúng 12 chữ số' },
+          { field: 'head.temporaryResidence.toDate', message: 'Ngày kết thúc không được để trống' },
+        ],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Hộ gia đình mới' }));
+    fireEvent.change(screen.getByLabelText(/Mã căn hộ/), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Ngày chuyển đến/), { target: { value: '2024-02-01' } });
+    fireEvent.change(screen.getByLabelText(/Họ và tên chủ hộ/), { target: { value: 'Nguyễn Văn A' } });
+    fireEvent.change(screen.getByLabelText(/Ngày sinh của chủ hộ/), { target: { value: '1985-05-20' } });
+    fireEvent.change(screen.getByLabelText(/Giới tính của chủ hộ/), { target: { value: 'MALE' } });
+    fireEvent.change(screen.getByLabelText(/Số CCCD\/Định danh của chủ hộ/), { target: { value: '123' } });
+    fireEvent.change(screen.getByLabelText(/Loại cư trú của chủ hộ/), { target: { value: 'TEMPORARY' } });
+    fireEvent.change(screen.getByLabelText(/Ngày kết thúc tạm trú/), { target: { value: '2026-12-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('CCCD phải gồm đúng 12 chữ số')).toBeInTheDocument();
+    expect(await screen.findByText('Ngày kết thúc không được để trống')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Số CCCD\/Định danh của chủ hộ/)).toHaveValue('123');
+  });
+
+  it('resident create maps temporaryResidence.toDate error to the temp end-date field', async () => {
+    createResident.mockRejectedValueOnce(
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ',
+        errors: [
+          { field: 'temporaryResidence.toDate', message: 'Ngày kết thúc tạm trú không được để trống' },
+        ],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhân khẩu mới' }));
+    fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: 'Nguyễn Văn B' } });
+    fireEvent.change(screen.getByLabelText(/Ngày sinh/), { target: { value: '2015-05-20' } });
+    fireEvent.change(screen.getByLabelText(/Giới tính/), { target: { value: 'MALE' } });
+    fireEvent.change(screen.getByLabelText(/Loại cư trú/), { target: { value: 'TEMPORARY' } });
+    fireEvent.change(screen.getByLabelText(/Ngày kết thúc tạm trú/), { target: { value: '2026-12-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Ngày kết thúc tạm trú không được để trống')).toBeInTheDocument();
+  });
+
+  it('resident create renders a changeType server error under the change-type select', async () => {
+    createResident.mockRejectedValueOnce(
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ',
+        errors: [{ field: 'changeType', message: 'Loại chuyển đến không hợp lệ' }],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân khẩu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhân khẩu mới' }));
+    fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: 'Nguyễn Văn B' } });
+    fireEvent.change(screen.getByLabelText(/Ngày sinh/), { target: { value: '2015-05-20' } });
+    fireEvent.change(screen.getByLabelText(/Giới tính/), { target: { value: 'MALE' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Loại chuyển đến không hợp lệ')).toBeInTheDocument();
+  });
+
+  it('change modal renders a relations[i].relationToHead server error on the relation row', async () => {
+    await openResidentDetail();
+    fireEvent.change(screen.getByLabelText(/Loại thay đổi/), { target: { value: 'HEAD_CHANGE' } });
+    fireEvent.change(screen.getByLabelText(/Ngày thay đổi/), { target: { value: '2026-03-02' } });
+    fireEvent.change(screen.getByLabelText(/Chủ hộ mới/), { target: { value: '102' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm quan hệ' }));
+    fireEvent.change(screen.getByLabelText(/Nhân khẩu 1/), { target: { value: '101' } });
+    fireEvent.change(screen.getByLabelText(/Quan hệ 1/), { target: { value: 'SPOUSE' } });
+    createResidenceChange.mockRejectedValueOnce(
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ',
+        errors: [{ field: 'relations[0].relationToHead', message: 'Quan hệ không hợp lệ với chủ hộ mới' }],
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Quan hệ không hợp lệ với chủ hộ mới')).toBeInTheDocument();
+  });
+
+  it('household create renders a list-level newHead relations server error in existing mode', async () => {
+    createHousehold.mockRejectedValueOnce(
+      axiosError(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ',
+        errors: [{ field: 'head.newHead.relations', message: 'Danh sách quan hệ chủ hộ mới không đầy đủ' }],
+      }),
+    );
+    renderWithProviders(<Settings />);
+    await screen.findByText(/1–1 trong 2/);
+    fireEvent.click(screen.getByRole('button', { name: 'Hộ gia đình mới' }));
+    fireEvent.change(screen.getByLabelText(/Mã căn hộ/), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Ngày chuyển đến/), { target: { value: '2024-02-01' } });
+    fireEvent.change(screen.getByLabelText(/Loại chủ hộ/), { target: { value: 'existing' } });
+    fireEvent.change(screen.getByLabelText(/Mã nhân khẩu chủ hộ/), { target: { value: '101' } });
+    fireEvent.change(screen.getByLabelText(/Mã chủ hộ mới của hộ cũ/), { target: { value: '102' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm quan hệ chủ hộ mới' }));
+    fireEvent.change(screen.getByLabelText(/Mã nhân khẩu 1/), { target: { value: '103' } });
+    fireEvent.change(screen.getByLabelText(/Quan hệ 1/), { target: { value: 'CHILD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Danh sách quan hệ chủ hộ mới không đầy đủ')).toBeInTheDocument();
   });
 
   it('ACCOUNTANT sees reads but no write actions', async () => {

@@ -95,6 +95,13 @@ describe('SignIn', () => {
     );
   });
 
+  it('renders no decorative remember-login checkbox', () => {
+    renderSignIn();
+
+    expect(screen.queryByLabelText(/Ghi nhớ đăng nhập/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Ghi nhớ đăng nhập')).not.toBeInTheDocument();
+  });
+
   it('submits via form submission (Enter key path)', async () => {
     const data = loginResponse('ADMIN');
     api.post.mockResolvedValue({ data });

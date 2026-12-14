@@ -16,7 +16,6 @@ import FormInput from 'components/fields/FormInput';
 import FormSelect from 'components/fields/FormSelect';
 import ActionButton from 'components/buttons/ActionButton';
 import BaseModal from './BaseModal';
-import FormErrors from 'components/errors/FormErrors';
 
 const DEFAULT_FILTER_LOGIC = 'AND';
 
@@ -60,25 +59,23 @@ export default function FilterModal({
   const [filters, setFilters] = React.useState(() =>
     buildInitialFilters(fields, initialValues),
   );
+  const timerRef = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(timerRef.current), []);
 
   // Reseed from the caller's currently-applied params each time the modal
   // opens, so a previously applied search/filter is not silently dropped.
   React.useEffect(() => {
     if (isOpen) {
       setFilters(buildInitialFilters(fields, initialValues));
-      setError([]);
     }
     // fields/initialValues are config for this mount; only reseed on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
   const [isFiltering, setIsFiltering] = React.useState(false);
   const [filterSuccess, setFilterSuccess] = React.useState(false);
-  const [error, setError] = React.useState([]);
 
   // Modal chỉ tạo filter params và gửi lên parent; parent/Query chịu trách nhiệm gọi API.
   const applyFilters = () => {
-    setError([]);
-
     const filterParams = Object.entries(filters).reduce((acc, [key, value]) => {
       if (value === '' || value === null || value === 'None') {
         return acc;
@@ -96,7 +93,8 @@ export default function FilterModal({
 
     setIsFiltering(true);
     setFilterSuccess(true);
-    setTimeout(() => {
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
       setIsFiltering(false);
       setFilterSuccess(false);
       onFilterSuccess(filterParams);
@@ -120,7 +118,6 @@ export default function FilterModal({
 
   const handleResetFilters = () => {
     setFilters(buildInitialFilters(fields));
-    setError([]);
   };
 
   const renderField = (field) => {
@@ -197,7 +194,6 @@ export default function FilterModal({
     <Box flex="1">
       {fields.filter((field) => (field.column ?? 0) === column).map(renderField)}
       {filterLogicColumn === column && filterLogicGroup}
-      {errorColumn === column && <FormErrors errors={error} />}
     </Box>
   );
 

@@ -12,7 +12,11 @@ import {
 import { parseApiError } from 'services/apiErrors';
 import { formatDate, formatEnumLabel, RESIDENT_LABELS } from 'utils/formatters';
 import ServerTable, { toFormError } from 'components/tables/ServerTable';
-import ResidentModal, { ResidenceChangeModal } from './ResidentModal';
+import ResidentModal, {
+  ResidenceChangeModal,
+  mapResidentServerField,
+  mapResidenceChangeServerField,
+} from './ResidentModal';
 import { ResidentFilterModal } from './FilterModal';
 
 const EMPTY_RESIDENT = {};
@@ -173,7 +177,7 @@ export default function ResidentTable({
       }
       return null;
     } catch (error) {
-      return toFormError(error);
+      return toFormError(error, (field) => mapResidentServerField(field, mode, formData.createMode) !== null);
     }
   };
 
@@ -217,7 +221,7 @@ export default function ResidentTable({
       reopenDetailRef.current = true;
       return null;
     } catch (error) {
-      return toFormError(error);
+      return toFormError(error, (field) => mapResidenceChangeServerField(field) !== null);
     }
   };
 

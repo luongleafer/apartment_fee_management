@@ -2,9 +2,9 @@ import api from 'services/apiConfig';
 import { parseApiError } from 'services/apiErrors';
 import { buildPageQuery, buildQueryParams, normalizePageResponse } from 'services/pagination';
 
-// Transport for the residence endpoints per NEW_residence.md
-// (frontend/NEW_residence.md; wins over docs/). Apartment/owner endpoints were
-// already 🟢; households/residents/changes/temp/exports are now 🟢 per NEW
+// Transport for the residence endpoints per
+// docs/knowledge-base/modules/residence.md. Apartment/owner endpoints were
+// already 🟢; households/residents/changes/temp/exports are now 🟢 per its
 // API tables — mock-verified in residenceApi.test.js (see PROGRESS M2 rows).
 //
 // Payloads are whitelisted by destructuring so stray fields are dropped
@@ -534,7 +534,7 @@ export function updateApartmentOwner(id, payload = {}) {
 
 // --- Excel exports (M2-05 apartments, M2-13 residents) ----------------------
 //
-// Exports are 🟢 per NEW_residence.md PR3: same filters as the list
+// Exports are 🟢 per residence.md: same filters as the list
 // endpoints + format=xlsx, no page/size/sort. Filename comes from
 // Content-Disposition (server generates `<base>_yyyyMMdd_HHmmss.xlsx`).
 

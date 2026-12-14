@@ -20,8 +20,8 @@ import {
 /**
  * Residence management (households / residents / temporary stays).
  * Reads are visible to every role (RESIDENCE_READ); writes are gated by
- * RESIDENCE_WRITE (ADMIN/STAFF) per NEW_residence.md (🟢 PR2/PR3 contracts).
- * Note: /admin/resident is account administration (user/), this screen is
+ * RESIDENCE_WRITE (ADMIN/STAFF) per docs/knowledge-base/modules/residence.md (🟢 contracts).
+ * Note: /admin/users is account administration (user/), this screen is
  * the distinct /admin/residence prefix.
  */
 export default function Settings() {

@@ -52,7 +52,7 @@ const HomePage = () => {
               <li>
                 <Box display="flex" alignItems="center">
                   <Icon as={CheckCircleIcon} w={4} h={4} mr={2} color="green.500" />
-                  Hệ thống quản lý tòa nhà thông minh, hỗ trợ cư dân qua ứng dụng di động.
+                  Hệ thống quản lý tòa nhà thông minh dành cho ban quản trị.
                 </Box>
               </li>
               <li>

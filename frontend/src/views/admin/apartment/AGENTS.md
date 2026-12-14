@@ -9,11 +9,11 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
 > + ADR 0008. The backend apartment/owner endpoints are 🟢 implemented per
 > residence.md API table :301-306, :309-311, mock-verified and live-smoked
 > 2026-12-14 (recorded H2 smoke; see PROGRESS M2-01..M2-04/M2-16/M2-17
-> evidence). Excel export (M2-05, 🟢 per NEW_residence PR3 — mock-verified):
+> evidence). Excel export (M2-05, 🟢 per residence.md — mock-verified):
 > "Export Excel" in the `ServerTable` header (`ApartmentTable.handleExport`,
 > gated by `RESIDENCE_EXPORT` via `canExport` from `index.jsx`) — mechanism
 > in [hooks/AGENTS.md](../../../hooks/AGENTS.md) (`useBlobExport`).
-> `/admin/resident` is account administration (`user/`), `/admin/residence`
+> `/admin/users` is account administration (`user/`), `/admin/residence`
 > is households/residents — this screen is the distinct `/admin/apartment`
 > prefix.
 
@@ -56,8 +56,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Data layer:
   to 0. Keyword search lives in the table search box.
 - `ColumnsData.js` — target column configs (`code`, `floor`, `areaM2`,
   `type`, `status`) + type/status value lists. (Owner columns are hardcoded
-  in `ApartmentOwnerModal.js`, not here.) The legacy
-  `variables/columnsData` re-export is gone from this folder.
+  in `ApartmentOwnerModal.js`, not here.)
 
 ## Protections
 

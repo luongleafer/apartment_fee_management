@@ -224,7 +224,7 @@ export const inactiveFeeTypeError = {
   timestamp,
 };
 
-// Publish context (NEW_billing publish table): distinct message.
+// Publish context (billing.md publish table): distinct message.
 export const inactiveFeeTypePublishError = {
   code: 'INACTIVE_FEE_TYPE',
   message: 'Đợt thu phí chứa loại phí không hợp lệ.',

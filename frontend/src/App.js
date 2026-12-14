@@ -2,7 +2,6 @@ import './assets/css/App.css';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AuthLayout from './layouts/auth';
 import AdminLayout from './layouts/admin';
-import UserLayout from './layouts/user';
 import { ChakraProvider, useToast } from '@chakra-ui/react';
 import initialTheme from './theme/theme';
 import { useEffect } from 'react';
@@ -39,7 +38,7 @@ export default function Main() {
       <Routes>
         <Route path="auth/*" element={<AuthLayout />} />
 
-        {/* Bọc admin và user bằng AuthGuard đúng cách */}
+        {/* Bọc admin bằng AuthGuard đúng cách */}
         <Route
           key={location.pathname}
           path="admin/*"
@@ -49,15 +48,6 @@ export default function Main() {
             </AuthGuard>
           }
         />
-        <Route
-          path="user/*"
-          element={
-            <AuthGuard>
-              <UserLayout />
-            </AuthGuard>
-          }
-        />
-
         <Route path="/" element={<Navigate to="/auth/sign-in" replace />} />
       </Routes>
     </ChakraProvider>

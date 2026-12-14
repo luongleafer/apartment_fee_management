@@ -109,8 +109,26 @@ export const adminKeys = {
   },
   payments: {
     root: ['admin', 'payments'],
+    list: (filters = {}) => [
+      'admin',
+      'payments',
+      'list',
+      buildPageQuery({
+        page: filters.page,
+        size: filters.size,
+        sort: filters.sort,
+        filters: {
+          periodId: filters.periodId,
+          periodType: filters.periodType,
+          feeTypeId: filters.feeTypeId,
+          feeTypeCalcMethod: filters.feeTypeCalcMethod,
+          paidFrom: filters.paidFrom,
+          paidTo: filters.paidTo,
+          apartmentId: filters.apartmentId,
+        },
+      }),
+    ],
     receipt: (id) => ['admin', 'payments', 'receipt', id],
-    detail: (id) => ['admin', 'payments', 'receipt', id],
   },
   apartments: {
     root: ['admin', 'apartments'],

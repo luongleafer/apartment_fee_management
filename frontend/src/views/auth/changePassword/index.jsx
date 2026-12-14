@@ -80,7 +80,8 @@ function ChangePassword() {
     return errors;
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
     if (submitting) return;
     const errors = validate();
     setFormError('');
@@ -208,6 +209,8 @@ function ChangePassword() {
           </Text>
         </Box>
         <Flex
+          as="form"
+          onSubmit={handleSubmit}
           zIndex="2"
           direction="column"
           w={{ base: '100%', md: '420px' }}
@@ -250,6 +253,7 @@ function ChangePassword() {
           />
           <FormErrors errors={formError} />
           <Button
+            type="submit"
             fontSize="sm"
             variant="brand"
             fontWeight="500"
@@ -257,7 +261,6 @@ function ChangePassword() {
             h="50"
             mb="24px"
             isDisabled={submitting}
-            onClick={handleSubmit}
           >
             Đổi mật khẩu
           </Button>

@@ -1,4 +1,5 @@
-// Fixtures follow NEW_billing.md. There is no GET /payments list endpoint.
+// Fixtures follow billing.md. GET /payments list elements match
+// GET /payments/{id} (paymentDetail).
 
 export const obligation = {
   id: 501,
@@ -56,6 +57,14 @@ export const paymentDetail = {
   },
   collectedBy: { id: 3, fullName: 'Nhân viên thu phí' },
   cancelReason: null,
+};
+
+export const paymentPage = {
+  content: [paymentDetail],
+  page: 0,
+  size: 20,
+  totalElements: 1,
+  totalPages: 1,
 };
 
 export const cancelledPaymentDetail = {

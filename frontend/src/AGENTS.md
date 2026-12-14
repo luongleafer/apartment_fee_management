@@ -10,9 +10,9 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
   [theme/AGENTS.md](theme/AGENTS.md)).
 - `App.js` — wraps routes in `ChakraProvider` (`theme/theme.js`) and owns the
   top-level route tree: `/auth/*` (`AuthLayout`, public), `/admin/*`
-  (`AuthGuard` + `AdminLayout`), `/user/*` (`AuthGuard` + `UserLayout`, legacy
-  per M5-01), and `/` → `/auth/sign-in`.
-- `routes.js` — single route/navigation registry (`adminRoutes`, `userRoutes`,
+  (`AuthGuard` + `AdminLayout`), and `/` → `/auth/sign-in`. (The legacy
+  resident `/user/*` shell was removed.)
+- `routes.js` — single route/navigation registry (`adminRoutes`,
   `authRoutes`). Entries use `{ name, layout, path, icon, component, secondary?, action? }`
   with `path` relative to `layout`. Layouts build `<Route>`s and the sidebar
   renders links only for entries that have an `icon` (iconless routes remain
@@ -48,7 +48,7 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
 
 ## Core subfolders (condensed)
 
-- `authguard/AuthGuard.js` — wraps `/admin/*` and `/user/*`; bootstraps the
+- `authguard/AuthGuard.js` — wraps `/admin/*`; bootstraps the
   current user via `hooks/useMe.js:useMeQuery` (`GET /me`, which also syncs
   the stored user). No token or a past stored `expiresAt`
   (`services/session.js:isSessionExpired`, checked on mount and every 60 s)
@@ -63,16 +63,14 @@ Parent rules: [../AGENTS.md](../AGENTS.md).
 - `assets/` — `css/App.css` imports `Be Vietnam Pro` font and sets black `<option>`
   text (imported in `index.js` and `App.js`). `img/` holds `auth/auth.png`,
   `auth/banner.png`, and `avatars/avatar-default.png` imported as modules.
-- `variables/columnsData.js` — shared TanStack Table `{ Header, accessor }`
-  configs (`columnsDataColumns`, `columnsAppartmentDataColumns`,
-  `columnsBillDataColumns`; ignore `columnsDataDevelopment/Check/Complex`
-  template leftovers). `accessor` must match the DTO field name; format inside
-  table cell renderers.
-
 ## Gotchas
 
-- Layouts derive active navbar title via `window.location.href.indexOf(layout + path)`:
-  keep route paths unique prefixes.
+- Layouts derive the active navbar title segment-exactly from
+  `window.location.pathname` (`pathname === layout + path` or
+  `pathname.startsWith(layout + path + '/')`), and the sidebar matches the
+  same way (`components/sidebar/components/Links.js:isActivePath`). The
+  account-administration route is `/admin/users`,
+  distinct from `/admin/residence`.
 - Import from `src/` with absolute aliases (`services/apiConfig`, `components/...`).
-- Legacy default redirects: admin `/` → `/admin/dashboard`, user `/` →
-  `/user/profile`, auth `/` → `/auth/sign-in`.
+- Default redirects: admin `/` → `/admin/dashboard`, auth `/` →
+  `/auth/sign-in`.

@@ -6,7 +6,7 @@ import { getHousehold } from 'services/residenceApi';
 import { parseApiError } from 'services/apiErrors';
 import { formatDate } from 'utils/formatters';
 import ServerTable, { toFormError } from 'components/tables/ServerTable';
-import HouseholdModal, { MoveOutHouseholdModal } from './HouseholdModal';
+import HouseholdModal, { MoveOutHouseholdModal, mapHouseholdServerField } from './HouseholdModal';
 import { HouseholdFilterModal } from './FilterModal';
 
 const EMPTY_HOUSEHOLD = {};
@@ -138,7 +138,7 @@ export default function HouseholdTable({
       }
       return null;
     } catch (error) {
-      return toFormError(error);
+      return toFormError(error, (field) => mapHouseholdServerField(field, formData.headMode) !== null);
     }
   };
 
@@ -150,7 +150,7 @@ export default function HouseholdTable({
       });
       return null;
     } catch (error) {
-      return toFormError(error);
+      return toFormError(error, (field) => ['moveOutDate', 'note'].includes(field));
     }
   };
 

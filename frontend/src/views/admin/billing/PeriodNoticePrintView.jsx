@@ -2,7 +2,8 @@ import React from 'react';
 import { Box, Button, Heading, Text, VStack } from '@chakra-ui/react';
 import { formatDate, formatEnumLabel, formatVnd } from 'utils/formatters';
 
-// Renders the documented paginated NEW notices payload:
+// Renders the documented paginated notices payload (billing.md
+// "GET /periods/{id}/notices"):
 // { content: [{ collectionPeriod, apartment, householdId, recipient,
 //   items: [{obligationId, feeType, unitPrice, quantity, amountDue,
 //   amountPaid, amountRemaining, status}], totalAmountDue, totalAmountPaid,

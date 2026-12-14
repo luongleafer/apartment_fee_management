@@ -107,7 +107,7 @@ Fee transport per [fee.md](../../../docs/knowledge-base/modules/fee.md)
 `listPeriods`/`getPeriod`/`getPeriodFees`/`createPeriod`/`updatePeriod`/
 `updatePeriodFees` (PATCH `/periods/{id}/fees` with
 `{ feeTypeId, overrideUnitPrice, action }`). Billing transport per
-[`NEW_billing.md`](../../../NEW_billing.md) (🟢 except notices/
+[billing.md](../../../docs/knowledge-base/modules/billing.md) (🟢 except notices/
 utility-bills 🟡): `listObligations` (filters
 `periodId`/`apartmentId`/`feeTypeId`/`status`)/`getObligation`,
 `listHouseholdObligations(householdId, params)` (no apartmentId),
@@ -117,17 +117,20 @@ periodId,feeTypeId,payerName?,amount}` — never `householdId`, optionals
 omitted), `cancelPayment(id,{reason})` → `POST /payments/{id}/cancel`,
 `getReceipt` (`GET /payments/{id}`, role=all — no BILLING_PRINT gate),
 `getPeriodNotices(periodId,{apartmentId,onlyUnpaid,page,size,sort})`
-(BILLING_PRINT ADMIN/ACCOUNTANT; 🟡 planned), `createUtilityBill`
-(transport-only, v2 🟡). There is NO `GET /payments` list endpoint.
+(BILLING_PRINT ADMIN/ACCOUNTANT; 🟡 planned — returns doc-shaped mock data, no HTTP call),
+`createUtilityBill` (transport-only, v2 🟡), `listPayments` (filters
+`periodId,periodType,feeTypeId,feeTypeCalcMethod,paidFrom,paidTo,apartmentId`; backend-implemented
+per billing.md GET /payments — billing.md still labels it 🟡, owner delta pending in docs/).
+Payments are also looked up by id (`GET /payments/{id}`).
 Lists use `buildPageQuery`/`normalizePageResponse`; query keys live in
 `adminKeys.js`.
 
 ### `residenceApi.js`
 
-Residence transport per [`NEW_residence.md`](../../../NEW_residence.md)
-(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; all 🟢 per NEW PR1/PR2/PR3 —
+Residence transport per [residence.md](../../../docs/knowledge-base/modules/residence.md)
+(M2-01..M2-05, M2-06..M2-13, M2-16/M2-17; all 🟢 per its API table —
 apartments/owners also live-smoked 2026-12-14; households/residents/temp +
-exports mock-verified against the NEW 🟢 contracts): apartments
+exports mock-verified against the 🟢 contracts): apartments
 `listApartments`/`getApartment`/`createApartment`/`updateApartment`/`deleteApartment`/
 `listApartmentFloors`, owners `listApartmentOwners`/`createApartmentOwner`/`updateApartmentOwner`
 (no delete — transfers close `toDate`, ADR 0008), then `listHouseholds`/`getHousehold`/
@@ -144,15 +147,15 @@ like `identityApi.listAdminUsers`; payloads are whitelisted by destructuring (up
 household sends `{moveInDate}` ONLY; resident update sends exactly
 `{fullName,dateOfBirth,gender,idNumber,relationToHead}` — never `residenceType`/
 `householdId`; empty `idNumber` is sent as `null`; sort fields are guarded per
-endpoint and dropped client-side when outside the NEW allow-list).
-**NEW PR2/PR3 bodies**: create-household `{apartmentId,moveInDate,note?,head}`
+endpoint and dropped client-side when outside the residence.md allow-list).
+**Request bodies**: create-household `{apartmentId,moveInDate,note?,head}`
 (head = new person or existing `{residentId,...,newHead?}`), move-out
 `{moveOutDate,note?}`, resident create BIRTH (no `changeDate`)/MOVE_IN/
 reactivation shapes, change bodies ONLY DEATH/MOVE_OUT/TRANSFER
 (`toHouseholdId`)/HEAD_CHANGE (`relations`) with `newHead={residentId,relations}`;
 `listResidenceChanges` is a bare array; temp lists take
 `householdId`/`current` with sort `fromDate|toDate` (default `fromDate,desc`).
-Apartment/owner shapes are documented in the [residence.md Contract section :332-431](../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu) (apartment_owner columns :99-111, ADR 0008); households/residents/temp shapes come from NEW_residence.md PR2/PR3:
+Apartment/owner shapes are documented in the [residence.md Contract section :332-431](../../../docs/knowledge-base/modules/residence.md#contract-căn-hộ-và-chủ-sở-hữu) (apartment_owner columns :99-111, ADR 0008); households/residents/temp shapes come from residence.md:
 list filter params `keyword`/`type`/`status`/`floor` (only in `listApartments`, with a
 sort whitelist `code|floor|areaM2`), floors is a plain `number[]`, apartment create body
 exactly `{code,floor,areaM2,type,owners:[{fullName,idNumber,phone,isPrimary,fromDate}]}`,

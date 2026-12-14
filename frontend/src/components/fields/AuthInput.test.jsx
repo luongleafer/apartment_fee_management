@@ -36,13 +36,15 @@ describe('AuthInput', () => {
     const input = screen.getByLabelText(/Password/);
     expect(input).toHaveAttribute('type', 'password');
 
-    const eyeIcon = container.querySelector('.chakra-input__right-element svg');
-    expect(eyeIcon).not.toBeNull();
+    const eyeToggle = screen.getByRole('button', { name: 'Hiển thị mật khẩu' });
+    expect(eyeToggle).not.toBeNull();
+    expect(container.querySelector('.chakra-input__right-element svg')).not.toBeNull();
 
-    fireEvent.click(eyeIcon);
+    fireEvent.click(eyeToggle);
     expect(input).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' })).toBeInTheDocument();
 
-    fireEvent.click(container.querySelector('.chakra-input__right-element svg'));
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
     expect(input).toHaveAttribute('type', 'password');
   });
 

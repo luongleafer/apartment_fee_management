@@ -43,11 +43,13 @@ wrapper around a caller-supplied blob-export request, not server state.
   update, deactivation, and period-fee mutations; keys are centralized in
   `services/adminKeys.js`.
 - `useAdminBilling.js` — obligation list/detail + household-obligations
-  queries, receipt-by-id query (`GET /payments/{id}`, role=all), and the
-  period-notices query (periodId + params); `useBillingMutations` provides
-  publish/close, `createPayment`, and `cancelPayment`, invalidating the
-  shared period, obligation, and payment roots (plus the payment receipt
-  detail). There is no payments-list query (no such endpoint in NEW_billing).
+  queries, payments-list query (`usePaymentsQuery(params)` →
+  `GET /payments`, key `adminKeys.payments.list`, nested under
+  `adminKeys.payments.root`), receipt-by-id query (`GET /payments/{id}`,
+  role=all), and the period-notices query (periodId + params);
+  `useBillingMutations` provides publish/close, `createPayment`, and
+  `cancelPayment`, invalidating the shared period, obligation, and payment
+  roots (plus the payment receipt detail).
 - `useAdminUsers.js` — `useUsersQuery(params)` + `useUserMutations()`
   (`create`, `update({ id, payload })`, `changeRole`, `changeStatus`,
   `resetPassword`) via `services/identityApi.js` (`listAdminUsers`/
@@ -66,8 +68,10 @@ wrapper around a caller-supplied blob-export request, not server state.
   `updateResident`, `createChange`, `createTempResidence`, `createTempAbsence`)
   via `services/residenceApi.js`; mutations invalidate the relevant
   `adminKeys.households`/`residents`/`tempResidences`/`tempAbsences` roots
-  (household create/move-out and changes invalidate households+residents).
-  The residence backend endpoints are 🟢 per NEW_residence.md PR2/PR3 —
+  (household create/move-out and residence changes also invalidate
+  `adminKeys.apartments.root` for derived apartment status; resident
+  create/update also invalidate `adminKeys.households.root`).
+  The residence backend endpoints are 🟢 per [residence.md](../../../docs/knowledge-base/modules/residence.md) —
   this hook is mock-verified against those contracts. Detail/changes are fetched directly via
   `residenceApi.getHousehold`/`getResident`/`listResidenceChanges` in the
   residence tables (view/edit prefill + change history).

@@ -63,7 +63,7 @@ temporary password can be used, so self-service goes through the profile flow.
 No `LAST_ADMIN` branch applies, because the caller must be another ADMIN for
 the target not to be the caller. (identity.md rule 4 also exempts a same-value
 no-op role/status change from `422 SELF_MODIFICATION_NOT_ALLOWED`.) Routing is ADMIN-only:
-`routes.js` tags `/admin/resident` with `ACTIONS.ACCOUNT_MANAGE` and
+`routes.js` tags `/admin/users` with `ACTIONS.ACCOUNT_MANAGE` and
 `constants/policy.js:ROUTE_POLICIES` maps it to `ACCOUNT_MANAGE`;
 `layouts/admin/index.js` filters the desktop sidebar and `<Route>`s, and
 passes the same authorized routes through `Navbar` to the mobile drawer

@@ -6,7 +6,9 @@ import HeaderLinks from './NavbarLinksAdmin';
 jest.mock('components/sidebar/Sidebar', () => ({
   SidebarResponsive: ({ routes }) => (
     <div data-testid="mobile-routes">
-      {(routes || []).map((route) => route.name).join('|')}
+      {(routes || [])
+        .map((route) => `${route.name}:${route.layout || ''}${route.path || ''}`)
+        .join('|')}
     </div>
   ),
 }));
@@ -31,7 +33,7 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
 
       const names = screen.getByTestId('mobile-routes').textContent;
       expect(names).not.toContain('Quản lý tài khoản');
-      expect(names).not.toContain('/admin/resident');
+      expect(names).not.toContain('/admin/users');
       expect(names).toContain('Bảng điều khiển');
     },
   );
@@ -40,9 +42,9 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
     seedStoredUser('ADMIN');
     renderWithProviders(<HeaderLinks />);
 
-    expect(screen.getByTestId('mobile-routes').textContent).toContain(
-      'Quản lý tài khoản',
-    );
+    const text = screen.getByTestId('mobile-routes').textContent;
+    expect(text).toContain('Quản lý tài khoản');
+    expect(text).toContain('/admin/users');
   });
 
   it('clears the session immediately on logout (no delayed clear)', async () => {
@@ -68,8 +70,8 @@ describe('NavbarLinksAdmin mobile drawer routes', () => {
     ];
     renderWithProviders(<HeaderLinks routes={authorized} />);
 
-    expect(screen.getByTestId('mobile-routes').textContent).toBe(
-      'Bảng điều khiển',
+    expect(screen.getByTestId('mobile-routes').textContent).toContain(
+      'Bảng điều khiển:/admin/dashboard',
     );
   });
 });

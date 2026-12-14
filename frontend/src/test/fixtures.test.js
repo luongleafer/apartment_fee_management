@@ -140,7 +140,9 @@ describe('fixture contract', () => {
     expect(billing.partialPaymentRequest).not.toHaveProperty('items');
     expect(billing.voluntaryPaymentRequest).not.toHaveProperty('obligationId');
     expect(billing.payment).toBeUndefined();
-    expect(billing.paymentPage).toBeUndefined();
+    // GET /payments list page: elements match GET /payments/{id}.
+    expect(billing.paymentPage.content).toEqual([billing.paymentDetail]);
+    expect(billing.paymentPage).toMatchObject({ page: 0, size: 20, totalElements: 1, totalPages: 1 });
     // NEW payment-detail shape.
     expect(billing.paymentDetail.payerName).toBe('Nguyễn Văn A');
     expect(billing.paymentDetail.cancelReason).toBeNull();

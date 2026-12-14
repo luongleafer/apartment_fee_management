@@ -4,7 +4,6 @@ import {
   MdPerson,
   MdLock,
   MdHome,
-  MdPayment,
   MdReceiptLong,
   MdPeople,
   MdLocationCity,
@@ -15,7 +14,6 @@ import {
 import Profile from 'views/common/Profile';
 import Billing from 'views/admin/billing';
 import FeeManagement from 'views/admin/fee';
-import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
 import ChangePassword from 'views/auth/changePassword';
@@ -58,7 +56,7 @@ export const adminRoutes = [
   {
     name: 'Quản lý tài khoản',
     layout: '/admin',
-    path: '/resident',
+    path: '/users',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
     component: <UserTable />,
     action: ACTIONS.ACCOUNT_MANAGE,
@@ -88,31 +86,6 @@ export const adminRoutes = [
   },
 ];
 
-// User routes
-export const userRoutes = [
-    {
-    name: 'Hồ sơ người dùng',
-    layout: '/user',
-    path: '/profile-user',
-    icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <Profile />,
-  },
-  {
-    name: 'Trang chủ người dùng',
-    layout: '/user',
-    path: '/profile',
-    icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
-    component: <HomePage />,
-  },
-  {
-    name: 'Dịch vụ thanh toán hóa đơn',
-    layout: '/user',
-    path: '/payment',
-    icon: <Icon as={MdPayment} width="20px" height="20px" color="inherit" />,
-    component: <UserPay />,
-  },
-];
-
 // Auth routes
 export const authRoutes = [
   {
@@ -131,6 +104,6 @@ export const authRoutes = [
 ];
 
 // Combine all routes
-const routes = [...adminRoutes, ...userRoutes, ...authRoutes];
+const routes = [...adminRoutes, ...authRoutes];
 
 export default routes;

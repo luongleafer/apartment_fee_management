@@ -19,10 +19,7 @@ import { isRole } from 'constants/roles';
 import {
   Box,
   Button,
-  Checkbox,
   Flex,
-  FormControl,
-  FormLabel,
   Heading,
   Text,
   useColorModeValue,
@@ -34,8 +31,7 @@ import AuthInput from 'components/fields/AuthInput';
 import illustration from 'assets/img/auth/auth.png';
 
 // Single landing page for every valid role. The docs define no per-role landing
-// page (M1-04), and the only live shell is the board app: the resident `/user/*`
-// shell is legacy and scheduled for removal (M5-01). Revisit if a landing-page
+// page (M1-04), and the only shell is the board app. Revisit if a landing-page
 // policy lands in docs/knowledge-base.
 const LANDING_PATH = '/admin/dashboard';
 
@@ -210,24 +206,6 @@ function SignIn() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <Flex justifyContent="space-between" align="center" mb="24px">
-            <FormControl display="flex" alignItems="center">
-              <Checkbox
-                id="remember-login"
-                colorScheme="brandScheme"
-                me="10px"
-              />
-              <FormLabel
-                htmlFor="remember-login"
-                mb="0"
-                fontWeight="normal"
-                color={textColor}
-                fontSize="sm"
-              >
-                Ghi nhớ đăng nhập
-              </FormLabel>
-            </FormControl>
-          </Flex>
           <Button
             type="submit"
             fontSize="sm"

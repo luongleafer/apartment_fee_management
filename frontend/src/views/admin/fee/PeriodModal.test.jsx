@@ -68,6 +68,27 @@ describe('PeriodModal API fields and state rules', () => {
     });
   });
 
+  it('blocks clearing the period price of a fee already in a DRAFT period', async () => {
+    const onSave = jest.fn();
+    renderWithProviders(
+      <PeriodModal
+        isOpen
+        onClose={jest.fn()}
+        onSave={onSave}
+        initialValues={{
+          ...fee.period,
+          status: 'DRAFT',
+          periodFees: [{ ...fee.feeType, feeTypeId: fee.feeType.id, unitPrice: 8000 }],
+        }}
+      />,
+    );
+    await screen.findByRole('option', { name: fee.feeType.name });
+    fireEvent.change(screen.getByLabelText('Đơn giá đợt 1 (VND)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /^lưu$/i }));
+    expect(await screen.findByText(/không thể xóa đơn giá đợt của loại phí đã có trong đợt/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('shows a parsed server message when the errors array is empty', () => {
     renderWithProviders(
       <PeriodModal

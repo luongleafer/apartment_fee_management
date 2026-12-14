@@ -17,7 +17,10 @@ Contract (Vietnamese source of truth): [fee.md](../../../../../docs/knowledge-ba
   fees separately and composes publish/close/notice actions.
 - `PeriodModal.jsx` — period fields use `paymentDueDate`; DRAFT edits fee
   selection and `overrideUnitPrice`, OPEN permits only name/due-date edits,
-  CLOSED is read-only.
+  CLOSED is read-only. Clearing `overrideUnitPrice` is blocked for a fee
+  already in the period (backend treats null/omitted as "keep existing
+  period price", fee.md PATCH `/periods/{id}/fees` — no reset semantics);
+  empty remains valid only when adding a new fee.
   The effective-date rule for overrides is open decision 5 — the field is
   presentational only; do not encode a disabling rule here.
 - `index.jsx` — re-exports.

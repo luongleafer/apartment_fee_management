@@ -13,12 +13,26 @@ jest.mock('./ObligationsList', () => ({
 }));
 jest.mock('./PaymentForm', () => ({
   __esModule: true,
-  default: () => <div data-testid="payment-form">Ghi nhận thanh toán</div>,
+  default: ({ onCreated }) => (
+    <div data-testid="payment-form">
+      Ghi nhận thanh toán
+      <button type="button" onClick={() => onCreated?.({ id: 2002 })}>mock-create</button>
+    </div>
+  ),
+}));
+jest.mock('./PaymentsList', () => ({
+  __esModule: true,
+  default: ({ onSelect }) => (
+    <div data-testid="payments-list">
+      Danh sách thanh toán
+      <button type="button" onClick={() => onSelect?.({ id: 1001 })}>mock-row</button>
+    </div>
+  ),
 }));
 jest.mock('./PaymentDetailLookup', () => ({
   __esModule: true,
-  default: ({ canCancel }) => (
-    <div data-testid="payment-lookup" data-can-cancel={String(canCancel)}>Tra cứu thanh toán</div>
+  default: ({ canCancel, initialId }) => (
+    <div data-testid="payment-lookup" data-can-cancel={String(canCancel)} data-initial-id={initialId ?? ''}>Tra cứu thanh toán</div>
   ),
 }));
 
@@ -41,6 +55,23 @@ describe('BillingPage', () => {
     expect(screen.queryByText(/chưa được triển khai gửi yêu cầu/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('payment-form')).toBeInTheDocument();
     expect(screen.getByTestId('payment-lookup')).toBeInTheDocument();
+  });
+
+  it('payments list row click feeds the id lookup', () => {
+    renderWithProviders(<BillingPage />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Thanh toán' }));
+    expect(screen.getByTestId('payments-list')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'mock-row' }));
+    expect(screen.getByTestId('payment-lookup')).toHaveAttribute('data-initial-id', '1001');
+  });
+
+  it('a newly created payment wins over an earlier row-click lookup', () => {
+    renderWithProviders(<BillingPage />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Thanh toán' }));
+    fireEvent.click(screen.getByRole('button', { name: 'mock-row' }));
+    expect(screen.getByTestId('payment-lookup')).toHaveAttribute('data-initial-id', '1001');
+    fireEvent.click(screen.getByRole('button', { name: 'mock-create' }));
+    expect(screen.getByTestId('payment-lookup')).toHaveAttribute('data-initial-id', '2002');
   });
 
   it.each([

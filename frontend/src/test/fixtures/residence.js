@@ -1,4 +1,4 @@
-// Residence fixtures follow NEW_residence.md DTOs (HouseholdResponse,
+// Residence fixtures follow residence.md DTOs (HouseholdResponse,
 // ResidentResponse, ResidenceChangeResponse, Temp*Response) and request
 // bodies. gender is MALE|FEMALE; household head is {id,fullName}.
 

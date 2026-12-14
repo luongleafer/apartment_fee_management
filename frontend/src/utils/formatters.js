@@ -130,7 +130,7 @@ export const RESIDENCE_CHANGE_LABELS = Object.freeze({
 });
 
 // Resident lifecycle ACTIVE means "living in the building" ('Đang ở' per
-// NEW_residence ResidenceLabels), unlike account ACTIVE ('Đang hoạt động').
+// residence.md ResidenceLabels), unlike account ACTIVE ('Đang hoạt động').
 export const RESIDENT_LABELS = Object.freeze({
   ...ENUM_LABELS,
   ACTIVE: 'Đang ở',

@@ -9,6 +9,7 @@ import {
   getReceipt,
   listHouseholdObligations,
   listObligations,
+  listPayments,
   publishPeriod,
 } from 'services/billingApi';
 
@@ -32,6 +33,13 @@ export function useObligationQuery(id) {
     queryKey: adminKeys.obligations.detail(id),
     queryFn: () => getObligation(id),
     enabled: id !== null && id !== undefined && id !== '',
+  });
+}
+
+export function usePaymentsQuery(params) {
+  return useQuery({
+    queryKey: adminKeys.payments.list(params),
+    queryFn: () => listPayments(params),
   });
 }
 

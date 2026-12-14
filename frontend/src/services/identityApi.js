@@ -7,7 +7,7 @@ import { isRole } from 'constants/roles';
 // Transport for the identity endpoints in
 // docs/knowledge-base/modules/identity.md: self-service GET /me, PUT /me,
 // PUT /me/password, plus account administration under /admin/users*
-// (planned backend endpoints, built against the frozen contract).
+// (implemented per the frozen contract in identity.md).
 // The user is taken from the JWT by the backend, so no userId is ever sent
 // for self-service calls.
 

@@ -87,6 +87,19 @@ describe('ChangePassword screen', () => {
     expect(getMe).toHaveBeenCalledTimes(2);
   });
 
+  it('submits via form submission (Enter key path) and button is type=submit', async () => {
+    seedSession();
+    changePassword.mockResolvedValue(undefined);
+    renderScreen();
+    await fillForm();
+
+    expect(screen.getByRole('button', { name: 'Đổi mật khẩu' })).toHaveAttribute('type', 'submit');
+    fireEvent.submit(screen.getByLabelText(/Mật khẩu hiện tại/).closest('form'));
+
+    expect(await screen.findByText(DASHBOARD)).toBeInTheDocument();
+    expect(changePassword).toHaveBeenCalledTimes(1);
+  });
+
   it('patches the me cache flag to false after success even if refetched /me still reports true', async () => {
     seedSession();
     getMe.mockResolvedValue(mustChangeUser);

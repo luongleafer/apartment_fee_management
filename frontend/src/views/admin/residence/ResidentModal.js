@@ -41,6 +41,59 @@ const emptyResident = {
 
 const has = (value) => value !== undefined && value !== null && String(value).trim() !== '';
 
+// Map nested backend paths (AddResidentRequest + TemporaryResidenceInput)
+// to ResidentModal form keys; a stray head.* prefix is stripped defensively.
+export function mapResidentServerField(field, mode, createMode) {
+  if (!field) return null;
+  const direct = field.startsWith('head.') ? field.slice('head.'.length) : field;
+  // Mode-aware: unrendered keys stay unmapped so the summary fallback fires.
+  const allowed =
+    mode === 'edit'
+      ? ['fullName', 'dateOfBirth', 'gender', 'idNumber', 'relationToHead']
+      : createMode === 'existing'
+        ? ['residentId', 'relationToHead', 'residenceType', 'changeDate', 'note']
+        : [
+            'householdId', 'residentId', 'fullName', 'dateOfBirth', 'gender', 'idNumber',
+            'relationToHead', 'residenceType', 'changeType', 'changeDate', 'note',
+          ];
+  if (allowed.includes(direct)) return direct;
+  // temporaryResidence stays mapped in create modes (fields render when
+  // TEMPORARY); in edit it is never sent/rendered -> summary fallback.
+  if (mode === 'edit') return null;
+  const tempMatch = direct.match(/^temporaryResidence\.(\w+)$/);
+  if (tempMatch) {
+    return { fromDate: 'tempFromDate', toDate: 'tempToDate', reason: 'tempReason' }[tempMatch[1]] || null;
+  }
+  return null;
+}
+
+// Map ResidenceChangeRequest paths: newHead.residentId -> newHeadResidentId,
+// newHead.relations[i].* -> newHeadRelations[i].*, relations[i].* stays.
+export function mapResidenceChangeServerField(field) {
+  if (!field) return null;
+  if (['type', 'changeDate', 'note', 'toHouseholdId', 'relationToHead'].includes(field)) return field;
+  const newHeadRelation = field.match(/^newHead\.relations\[(\d+)\]\.(\w+)$/);
+  if (newHeadRelation) return `newHeadRelations[${newHeadRelation[1]}].${newHeadRelation[2]}`;
+  if (field === 'newHead.relations') return 'newHeadRelations';
+  if (field === 'newHead.residentId') return 'newHeadResidentId';
+  if (/^relations\[\d+\]\.\w+$/.test(field) || field === 'relations') return field;
+  return null;
+}
+
+function applyMappedServerErrors(result, mapField) {
+  const mapped = {};
+  const unmappedMessages = [];
+  Object.entries(result.fieldErrors || {}).forEach(([field, message]) => {
+    const key = mapField(field);
+    if (key) mapped[key] = message;
+    else unmappedMessages.push(message);
+  });
+  return {
+    fieldErrors: mapped,
+    summary: result.message || (unmappedMessages.length ? unmappedMessages.join(' | ') : null),
+  };
+}
+
 // Validation for POST /residents/{id}/changes (NEW types only).
 export function validateResidenceChange(form = {}) {
   const errors = {};
@@ -89,7 +142,7 @@ function changeFieldValue(row, accessor) {
 
 // Pragmatic relations editor: resident select (from household members when
 // available, numeric input otherwise) + non-HEAD relation select per row.
-export function RelationsEditor({ label, members = [], rows = [], onChange, textColor }) {
+export function RelationsEditor({ label, members = [], rows = [], onChange, textColor, rowErrors = {} }) {
   const setRow = (idx, key, value) =>
     onChange(rows.map((r, i) => (i === idx ? { ...r, [key]: value } : r)));
   return (
@@ -103,6 +156,7 @@ export function RelationsEditor({ label, members = [], rows = [], onChange, text
               labelColor={textColor}
               value={String(row.residentId || '')}
               onChange={(e) => setRow(idx, 'residentId', e.target.value)}
+              errorText={rowErrors[`${idx}.residentId`]}
             >
               <option value="">Chọn nhân khẩu</option>
               {members.map((m) => (
@@ -116,6 +170,7 @@ export function RelationsEditor({ label, members = [], rows = [], onChange, text
               type="number"
               value={row.residentId}
               onChange={(e) => setRow(idx, 'residentId', e.target.value)}
+              errorText={rowErrors[`${idx}.residentId`]}
             />
           )}
           <FormSelect
@@ -123,6 +178,7 @@ export function RelationsEditor({ label, members = [], rows = [], onChange, text
             labelColor={textColor}
             value={row.relationToHead}
             onChange={(e) => setRow(idx, 'relationToHead', e.target.value)}
+            errorText={rowErrors[`${idx}.relationToHead`]}
           >
             <option value="">Chọn quan hệ</option>
             {NON_HEAD_RELATION_VALUES.map((value) => (
@@ -235,8 +291,10 @@ const ResidentModal = ({
     try {
       const result = await onSubmit(formData);
       if (isFormError(result)) {
-        setFieldErrors(result.fieldErrors || {});
-        setSummary(result.message || null);
+        const applied = applyMappedServerErrors(result, (field) =>
+          mapResidentServerField(field, mode, formData.createMode));
+        setFieldErrors(applied.fieldErrors);
+        setSummary(applied.summary);
       } else {
         onClose();
       }
@@ -258,9 +316,9 @@ const ResidentModal = ({
   const showTemp = formData.residenceType === 'TEMPORARY';
   const tempFields = (
     <>
-      <FormInput label="Ngày bắt đầu tạm trú" labelColor={textColor} type="date" name="tempFromDate" value={formData.tempFromDate} onChange={handleChange} />
+      <FormInput label="Ngày bắt đầu tạm trú" labelColor={textColor} type="date" name="tempFromDate" value={formData.tempFromDate} onChange={handleChange} errorText={fieldErrors.tempFromDate} />
       <FormInput label="Ngày kết thúc tạm trú" labelColor={textColor} showRequired type="date" name="tempToDate" value={formData.tempToDate} onChange={handleChange} errorText={fieldErrors.tempToDate} />
-      <FormInput label="Lý do tạm trú" labelColor={textColor} name="tempReason" value={formData.tempReason} onChange={handleChange} />
+      <FormInput label="Lý do tạm trú" labelColor={textColor} name="tempReason" value={formData.tempReason} onChange={handleChange} errorText={fieldErrors.tempReason} />
     </>
   );
 
@@ -310,7 +368,7 @@ const ResidentModal = ({
           <>
             <FormInput label="Mã nhân khẩu" labelColor={textColor} showRequired type="number" name="residentId" value={formData.residentId} onChange={handleChange} errorText={fieldErrors.residentId} />
             <FormInput label="Ngày chuyển đến" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
-            <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} />
+            <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} errorText={fieldErrors.note} />
           </>
         ) : (
           <>
@@ -329,14 +387,14 @@ const ResidentModal = ({
             <FormInput label="Số CCCD/Định danh" labelColor={textColor} name="idNumber" value={formData.idNumber} onChange={handleChange} isReadOnly={readOnly} errorText={fieldErrors.idNumber} />
             {isCreate && (
               <>
-                <FormSelect label="Loại chuyển đến" labelColor={textColor} name="changeType" value={formData.changeType} onChange={handleChange}>
+                <FormSelect label="Loại chuyển đến" labelColor={textColor} name="changeType" value={formData.changeType} onChange={handleChange} errorText={fieldErrors.changeType}>
                   <option value="BIRTH">Sinh</option>
                   <option value="MOVE_IN">Chuyển đến</option>
                 </FormSelect>
                 {formData.changeType === 'MOVE_IN' && (
                   <FormInput label="Ngày chuyển đến" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
                 )}
-                <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} />
+                <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} errorText={fieldErrors.note} />
               </>
             )}
           </>
@@ -449,8 +507,9 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, householdO
     try {
       const result = await onSubmit(formData);
       if (isFormError(result)) {
-        setFieldErrors(result.fieldErrors || {});
-        setSummary(result.message || null);
+        const applied = applyMappedServerErrors(result, mapResidenceChangeServerField);
+        setFieldErrors(applied.fieldErrors);
+        setSummary(applied.summary);
       } else {
         onClose();
       }
@@ -460,6 +519,15 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, householdO
   };
 
   const type = formData.type;
+  const rowErrorsFor = (prefix) =>
+    Object.fromEntries(
+      Object.entries(fieldErrors)
+        .map(([key, message]) => {
+          const match = key.match(new RegExp(`^${prefix}\\[(\\d+)\\]\\.(\\w+)$`));
+          return match ? [`${match[1]}.${match[2]}`, message] : null;
+        })
+        .filter(Boolean),
+    );
   const showNewHead = ['DEATH', 'MOVE_OUT', 'TRANSFER'].includes(type);
   const memberOptions = members.length > 0 ? members : [];
   // HEAD_CHANGE candidates: ACTIVE members who are not the current head.
@@ -507,7 +575,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, householdO
           </>
         )}
         <FormInput label="Ngày thay đổi" labelColor={textColor} showRequired type="date" name="changeDate" value={formData.changeDate} onChange={handleChange} errorText={fieldErrors.changeDate} />
-        <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} />
+        <FormInput label="Ghi chú" labelColor={textColor} name="note" value={formData.note} onChange={handleChange} errorText={fieldErrors.note} />
         {showNewHead && (
           <>
             <FormInput label="Mã chủ hộ mới (khi chủ hộ rời hộ)" labelColor={textColor} type="number" name="newHeadResidentId" value={formData.newHeadResidentId} onChange={handleChange} errorText={fieldErrors.newHeadResidentId} />
@@ -517,6 +585,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, householdO
               rows={formData.newHeadRelations}
               onChange={(rows) => setFormData((p) => ({ ...p, newHeadRelations: rows }))}
               textColor={textColor}
+              rowErrors={rowErrorsFor('newHeadRelations')}
             />
             {fieldErrors.newHeadRelations && <Text color="red.500" fontSize="sm">{fieldErrors.newHeadRelations}</Text>}
           </>
@@ -539,6 +608,7 @@ export function ResidenceChangeModal({ isOpen, onClose, residentData, householdO
               rows={formData.relations}
               onChange={(rows) => setFormData((p) => ({ ...p, relations: rows }))}
               textColor={textColor}
+              rowErrors={rowErrorsFor('relations')}
             />
             {fieldErrors.relations && <Text color="red.500" fontSize="sm">{fieldErrors.relations}</Text>}
           </>

@@ -3,6 +3,7 @@ import {
   FormControl,
   FormLabel,
   Icon,
+  IconButton,
   Input,
   InputGroup,
   InputRightElement,
@@ -55,10 +56,16 @@ export default function AuthInput({
         <InputGroup size="md">
           {input}
           <InputRightElement display="flex" alignItems="center" mt="4px">
-            <Icon
-              color={textColorSecondary}
-              _hover={{ cursor: 'pointer' }}
-              as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
+            <IconButton
+              aria-label={show ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+              variant="ghost"
+              size="sm"
+              icon={
+                <Icon
+                  color={textColorSecondary}
+                  as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
+                />
+              }
               onClick={() => setShow((prev) => !prev)}
             />
           </InputRightElement>

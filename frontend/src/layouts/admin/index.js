@@ -16,6 +16,14 @@ export default function Dashboard(props) {
   // states and functions
   const [fixed] = useState(false);
   const [toggleSidebar, setToggleSidebar] = useState(false);
+  // Segment-exact match: pathname equals layout+path or continues with
+  // '/', so '/admin/residence' never matches the '/admin/users' route (or
+  // any other route that is only a string prefix of the current path).
+  const isRouteActive = (route) => {
+    const fullPath = `${route.layout}${route.path}`;
+    const { pathname } = window.location;
+    return pathname === fullPath || pathname.startsWith(`${fullPath}/`);
+  };
   // functions for changing the states from components
   const getActiveRoute = (routes) => {
     let activeRoute = 'Bảng điều khiển';
@@ -31,11 +39,7 @@ export default function Dashboard(props) {
           return categoryActiveRoute;
         }
       } else {
-        if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !==
-            -1 &&
-          routes[i].layout === '/admin'
-        ) {
+        if (isRouteActive(routes[i]) && routes[i].layout === '/admin') {
           return routes[i].name;
         }
       }
@@ -56,9 +60,7 @@ export default function Dashboard(props) {
           return categoryActiveNavbar;
         }
       } else {
-        if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1
-        ) {
+        if (isRouteActive(routes[i])) {
           return routes[i].secondary;
         }
       }
@@ -79,9 +81,7 @@ export default function Dashboard(props) {
           return categoryActiveNavbar;
         }
       } else {
-        if (
-          window.location.href.indexOf(routes[i].layout + routes[i].path) !== -1
-        ) {
+        if (isRouteActive(routes[i])) {
           return routes[i].messageNavbar;
         }
       }

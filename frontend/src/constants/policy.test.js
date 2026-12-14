@@ -120,19 +120,19 @@ describe('route policy', () => {
     expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/apartment')).toBe(true);
   });
 
-  it('keeps account administration (/admin/resident) ADMIN-only', () => {
-    expect(getRouteAction('/admin/resident')).toBe(ACTIONS.ACCOUNT_MANAGE);
-    expect(canAccessRoute(ROLES.ADMIN, '/admin/resident')).toBe(true);
-    expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/resident')).toBe(false);
-    expect(canAccessRoute(ROLES.STAFF, '/admin/resident')).toBe(false);
+  it('keeps account administration (/admin/users) ADMIN-only', () => {
+    expect(getRouteAction('/admin/users')).toBe(ACTIONS.ACCOUNT_MANAGE);
+    expect(canAccessRoute(ROLES.ADMIN, '/admin/users')).toBe(true);
+    expect(canAccessRoute(ROLES.ACCOUNTANT, '/admin/users')).toBe(false);
+    expect(canAccessRoute(ROLES.STAFF, '/admin/users')).toBe(false);
 
     const routes = [
-      { path: '/admin/resident' },
+      { path: '/admin/users' },
       { path: '/admin/dashboard' },
     ];
     expect(
       filterAuthorizedRoutes(ROLES.ADMIN, routes).map((route) => route.path),
-    ).toEqual(['/admin/resident', '/admin/dashboard']);
+    ).toEqual(['/admin/users', '/admin/dashboard']);
     expect(
       filterAuthorizedRoutes(ROLES.ACCOUNTANT, routes).map((route) => route.path),
     ).toEqual(['/admin/dashboard']);
@@ -147,10 +147,10 @@ describe('route policy', () => {
         (route) => `${route.layout}${route.path}`,
       );
 
-    expect(pathsFor(ROLES.ADMIN)).toContain('/admin/resident');
+    expect(pathsFor(ROLES.ADMIN)).toContain('/admin/users');
     expect(pathsFor(ROLES.ADMIN)).toContain('/admin/dashboard');
-    expect(pathsFor(ROLES.ACCOUNTANT)).not.toContain('/admin/resident');
-    expect(pathsFor(ROLES.STAFF)).not.toContain('/admin/resident');
+    expect(pathsFor(ROLES.ACCOUNTANT)).not.toContain('/admin/users');
+    expect(pathsFor(ROLES.STAFF)).not.toContain('/admin/users');
     // All-role routes stay available to every role.
     for (const role of [ROLES.ACCOUNTANT, ROLES.STAFF]) {
       expect(pathsFor(role)).toEqual(
@@ -171,12 +171,12 @@ describe('route policy', () => {
       filterAuthorizedRoutes(ROLES.STAFF, withoutAction).map(
         (route) => `${route.layout}${route.path}`,
       ),
-    ).not.toContain('/admin/resident');
+    ).not.toContain('/admin/users');
     expect(
       filterAuthorizedRoutes(ROLES.ADMIN, withoutAction).map(
         (route) => `${route.layout}${route.path}`,
       ),
-    ).toContain('/admin/resident');
+    ).toContain('/admin/users');
   });
 
   it('leaves unmapped routes untouched during migration', () => {

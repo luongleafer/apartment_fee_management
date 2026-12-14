@@ -25,12 +25,15 @@ preserve `default` exports.
   per-field server errors), `FormSelect.js`. `showRequired` controls
   the red asterisk independently of `isRequired`; pass `name` for controlled
   forms.
-- `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`, `PaginatedTableModal`
+- `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`
   (see [modals/AGENTS.md](modals/AGENTS.md)).
 - `tables/ServerTable.js` — shared server-rendered (server-paginated)
   table shell for the apartment/residence admin screens, plus
   `getPaginationItems` and the `toFormError`/`isFormError` form-error
-  helpers (`parseApiError`: per-field errors, server message otherwise).
+  helpers (`parseApiError`: per-field errors, server message otherwise;
+  `toFormError(error, isMappedField?)` keeps the summary when any
+  `errors[]` entry is unmapped — the residence tables pass a predicate,
+  other consumers keep the legacy per-field-only behaviour).
 - `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking)
   and `NavbarLinksAdmin.js` (`SidebarResponsive`, logout that
   immediately calls `clearSession()` + `queryClient.clear()` and navigates to
@@ -39,11 +42,11 @@ preserve `default` exports.
   for `react-custom-scrollbars-2`.
 - `sidebar/` — `Sidebar.js` (`Sidebar` fixed desktop + `SidebarResponsive`
   mobile drawer) and `components/` (`Brand.js`, `Content.js`, `Links.js`).
-  `Links.js` receives its routes as a prop from the layouts (it does not import `src/routes.js`) and renders entries with `/admin`, `/user`,
-  or `/auth` layout **and** an `icon` (`/* eslint-disable */` inside `Links.js`).
+  `Links.js` receives its routes as a prop from the layouts (it does not import `src/routes.js`) and renders entries with `/admin`
+  or `/auth` layout **and** an `icon`; active matching is segment-exact
+  (`isActivePath`: `pathname === layout + path` or `startsWith(path + '/')`).
 - `profile/` — `Banner.js`, `Information.js`, `General.js`,
-  `ApartmentList.js`, `ApartmentDetailModal.js`, `UserListModal.js`,
-  `BillListModal.js`, `ChangePassModal.js`. Supports
+  `ChangePassModal.js`. Supports
   `views/common/Profile.jsx` (`GET /me` via `useMeQuery`). `General` displays
   fullName/email/phone (+ username/role read-only, no age) with an edit mode
   calling `identityApi.updateMe` (`PUT /me`, only those three fields; success
@@ -58,7 +61,5 @@ preserve `default` exports.
   `identityApi.storeFreshSession` (pre-change tokens are revoked) before the
   `['me']` cache is updated; an empty/malformed body falls back to
   invalidating/refetching `/me` instead of crashing.
-  `ApartmentList` still calls legacy `/user/*` endpoints directly (panel
-  removal is M5-01).
-  `UserListModal` was formerly reused by the removed legacy bill table; the
-  apartment table no longer uses it since M2-14.
+  (The legacy `ApartmentList`/`ApartmentDetailModal`/`UserListModal`/
+  `BillListModal` panels were removed with the resident shell.)

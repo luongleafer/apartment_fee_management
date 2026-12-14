@@ -1,26 +1,30 @@
-/* eslint-disable */
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 // chakra imports
 import { Box, Flex, HStack, Text, useColorModeValue } from '@chakra-ui/react';
 
+// Segment-exact match: pathname equals the full route path or continues
+// with '/', so e.g. '/admin/users' is not active on '/admin/residence'
+// (and vice versa) merely because one is a string prefix of name/path.
+export function isActivePath(pathname, fullPath) {
+  const current = (pathname || '').toLowerCase();
+  const target = (fullPath || '').toLowerCase();
+  return current === target || current.startsWith(`${target}/`);
+}
+
 export function SidebarLinks(props) {
   //   Chakra color mode
   let location = useLocation();
   let activeColor = useColorModeValue('gray.700', 'white');
-  let inactiveColor = useColorModeValue(
-    'secondaryGray.600',
-    'secondaryGray.600',
-  );
   let activeIcon = useColorModeValue('brand.500', 'white');
   let textColor = useColorModeValue('secondaryGray.500', 'white');
   let brandColor = useColorModeValue('brand.500', 'brand.400');
 
   const { routes } = props;
 
-  // verifies if routeName is the one active (in browser input)
-  const activeRoute = (routeName) => {
-    return location.pathname.includes(routeName);
+  // verifies if the route is the active one (segment-exact, see isActivePath)
+  const activeRoute = (route) => {
+    return isActivePath(location.pathname, `${route.layout}${route.path}`);
   };
 
   // this function creates the links from the secondary accordions (for example auth -> sign-in -> default)
@@ -47,90 +51,44 @@ export function SidebarLinks(props) {
           </React.Fragment>
         );
       } else if (
-        (route.layout === '/admin' ||
-          route.layout === '/auth' ||
-          route.layout === '/user') &&
+        (route.layout === '/admin' || route.layout === '/auth') &&
         route.icon // Only display routes that have an icon
       ) {
         return (
           <NavLink key={index} to={route.layout + route.path}>
-            {route.icon ? (
-              <Box>
-                <HStack
-                  spacing={
-                    activeRoute(route.path.toLowerCase()) ? '22px' : '26px'
-                  }
-                  py="5px"
-                  ps="10px"
-                >
-                  <Flex w="100%" alignItems="center" justifyContent="center">
-                    <Box
-                      color={
-                        activeRoute(route.path.toLowerCase())
-                          ? activeIcon
-                          : textColor
-                      }
-                      me="18px"
-                    >
-                      {route.icon}
-                    </Box>
-                    <Text
-                      me="auto"
-                      color={
-                        activeRoute(route.path.toLowerCase())
-                          ? activeColor
-                          : textColor
-                      }
-                      fontWeight={
-                        activeRoute(route.path.toLowerCase())
-                          ? 'bold'
-                          : 'normal'
-                      }
-                    >
-                      {route.name}
-                    </Text>
-                  </Flex>
+            <Box>
+              <HStack
+                spacing={activeRoute(route) ? '22px' : '26px'}
+                py="5px"
+                ps="10px"
+              >
+                <Flex w="100%" alignItems="center" justifyContent="center">
                   <Box
-                    h="36px"
-                    w="4px"
-                    bg={
-                      activeRoute(route.path.toLowerCase())
-                        ? brandColor
-                        : 'transparent'
-                    }
-                    borderRadius="5px"
-                  />
-                </HStack>
-              </Box>
-            ) : (
-              <Box>
-                <HStack
-                  spacing={
-                    activeRoute(route.path.toLowerCase()) ? '22px' : '26px'
-                  }
-                  py="5px"
-                  ps="10px"
-                >
+                    color={activeRoute(route) ? activeIcon : textColor}
+                    me="18px"
+                  >
+                    {route.icon}
+                  </Box>
                   <Text
                     me="auto"
-                    color={
-                      activeRoute(route.path.toLowerCase())
-                        ? activeColor
-                        : inactiveColor
-                    }
-                    fontWeight={
-                      activeRoute(route.path.toLowerCase()) ? 'bold' : 'normal'
-                    }
+                    color={activeRoute(route) ? activeColor : textColor}
+                    fontWeight={activeRoute(route) ? 'bold' : 'normal'}
                   >
                     {route.name}
                   </Text>
-                  <Box h="36px" w="4px" bg="brand.400" borderRadius="5px" />
-                </HStack>
-              </Box>
-            )}
+                </Flex>
+                <Box
+                  h="36px"
+                  w="4px"
+                  bg={activeRoute(route) ? brandColor : 'transparent'}
+                  borderRadius="5px"
+                />
+              </HStack>
+            </Box>
           </NavLink>
         );
       }
+      return null;
     });
   };
   //  BRAND

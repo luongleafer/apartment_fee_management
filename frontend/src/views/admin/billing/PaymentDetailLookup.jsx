@@ -5,7 +5,7 @@ import { useBillingMutations, useReceiptQuery } from 'hooks/admin/useAdminBillin
 import PaymentCancelModal from './PaymentCancelModal';
 import ReceiptPrintView from './ReceiptPrintView';
 
-// Lookup by payment id (NEW GET /payments/{id}, role=all — no BILLING_PRINT
+// Lookup by payment id (GET /payments/{id} per billing.md, role=all — no BILLING_PRINT
 // gate). ADMIN may cancel a non-cancelled payment via PaymentCancelModal.
 export default function PaymentDetailLookup({ canCancel = false, initialId, onCancelled }) {
   const [inputId, setInputId] = useState(initialId ?? '');

@@ -20,6 +20,7 @@ function initialFees(periodFees = []) {
         name: fee.name,
         isActive: fee.isActive,
         overrideUnitPrice: fee.overrideUnitPrice ?? fee.unitPrice ?? '',
+        isExisting: true,
       }))
     : [{ feeTypeId: '', overrideUnitPrice: '' }];
 }
@@ -76,6 +77,13 @@ export default function PeriodModal({
       (!Number.isInteger(Number(fee.overrideUnitPrice)) || Number(fee.overrideUnitPrice) < 0)
     )) {
       setValidationError('Đơn giá ghi đè phải là số nguyên không âm.');
+      return;
+    }
+    // Backend treats a null/omitted overrideUnitPrice on an attached fee as
+    // "keep the existing period price" (fee.md PATCH fees), not as a reset —
+    // so clearing is blocked for fees already in the period.
+    if (fees.some((fee) => fee.isExisting && (fee.overrideUnitPrice === '' || fee.overrideUnitPrice === null))) {
+      setValidationError('Không thể xóa đơn giá đợt của loại phí đã có trong đợt. Hãy nhập đơn giá mới; để trống chỉ áp dụng khi thêm loại phí mới.');
       return;
     }
     setValidationError('');
@@ -212,7 +220,7 @@ export default function PeriodModal({
               </HStack>
             ))}
             <Text fontSize="sm" color="gray.600">
-              Để trống đơn giá khi thêm phí để dùng đơn giá mặc định. Đơn giá được lưu riêng cho đợt thu.
+              Để trống đơn giá khi thêm phí để dùng đơn giá mặc định. Loại phí đã có trong đợt không thể xóa đơn giá đợt; hãy nhập đơn giá mới. Đơn giá được lưu riêng cho đợt thu.
             </Text>
             <Button
               alignSelf="flex-start"

@@ -10,6 +10,7 @@ import {
   getReceipt,
   listHouseholdObligations,
   listObligations,
+  listPayments,
   publishPeriod,
 } from './billingApi';
 
@@ -74,15 +75,53 @@ describe('billingApi', () => {
     expect(api.post).toHaveBeenCalledWith('/payments/1001/cancel', { reason: 'Nộp nhầm' });
   });
 
-  it('loads receipt and period notices with params', async () => {
+  it('loads receipt by id', async () => {
     api.get.mockResolvedValue({ data: billing.paymentDetail });
     await getReceipt(1001);
     expect(api.get).toHaveBeenLastCalledWith('/payments/1001');
-    api.get.mockResolvedValueOnce({ data: billing.periodNoticePage });
-    await getPeriodNotices(7, { apartmentId: 10, onlyUnpaid: true, page: 0, size: 20, sort: 'apartmentId,asc' });
-    expect(api.get).toHaveBeenLastCalledWith('/periods/7/notices', {
-      params: { page: 0, size: 20, sort: 'apartmentId,asc', apartmentId: 10, onlyUnpaid: true },
+  });
+
+  it('lists payments with the backend whitelist filters and server pagination', async () => {
+    api.get.mockResolvedValue({ data: billing.paymentPage });
+    await expect(listPayments({
+      periodId: 7, periodType: 'MONTHLY', feeTypeId: 4, feeTypeCalcMethod: 'PER_M2',
+      paidFrom: '2026-12-01T00:00:00', paidTo: '2026-12-31T23:59:59', apartmentId: 2,
+      page: 0, size: 20, sort: 'id,asc', stray: 'drop-me',
+    })).resolves.toEqual(billing.paymentPage);
+    expect(api.get).toHaveBeenCalledWith('/payments', {
+      params: {
+        page: 0, size: 20, sort: 'id,asc', periodId: 7, periodType: 'MONTHLY', feeTypeId: 4,
+        feeTypeCalcMethod: 'PER_M2', paidFrom: '2026-12-01T00:00:00',
+        paidTo: '2026-12-31T23:59:59', apartmentId: 2,
+      },
     });
+  });
+
+  it('period notices are a doc-shaped mock: no HTTP, filtered by apartmentId/onlyUnpaid, paginated', async () => {
+    const byApartment = await getPeriodNotices(7, { apartmentId: 10, onlyUnpaid: true, page: 0, size: 20, sort: 'apartmentId,asc' });
+    expect(api.get).not.toHaveBeenCalled();
+    expect(byApartment.content).toHaveLength(1);
+    expect(byApartment.content[0]).toMatchObject({
+      collectionPeriod: { id: 7, name: 'Thu phí tháng 12/2026', type: 'MONTHLY', status: 'OPEN' },
+      apartment: { id: 10, code: '1203' },
+      householdId: 5,
+      recipient: { fullName: 'Nguyễn Văn A', phone: '0900000001', type: 'HOUSEHOLD_HEAD' },
+      totalAmountDue: 528500, totalAmountPaid: 0, totalAmountRemaining: 528500,
+    });
+    expect(byApartment.content[0].items[0]).toMatchObject({
+      obligationId: 101, feeType: { id: 1, name: 'Phí dịch vụ' }, amountRemaining: 528500, status: 'UNPAID',
+    });
+    expect(byApartment).toMatchObject({ page: 0, size: 20, totalElements: 1, totalPages: 1 });
+
+    // onlyUnpaid defaults to true: the fully paid apartment (12) is excluded.
+    const unpaid = await getPeriodNotices(7, { page: 0, size: 20 });
+    expect(unpaid.content.map((n) => n.apartment.id)).toEqual([10, 11]);
+    const all = await getPeriodNotices(7, { onlyUnpaid: false, page: 0, size: 1 });
+    expect(all.content.map((n) => n.apartment.id)).toEqual([10]);
+    expect(all).toMatchObject({ totalElements: 3, totalPages: 3 });
+    const page2 = await getPeriodNotices(7, { onlyUnpaid: false, page: 2, size: 1 });
+    expect(page2.content.map((n) => n.apartment.id)).toEqual([12]);
+    expect(api.get).not.toHaveBeenCalled();
   });
 
   it('createUtilityBill posts {feeTypeId,householdId,amount} only', async () => {

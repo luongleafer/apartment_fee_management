@@ -8,16 +8,19 @@ import {
   closePeriod,
   createPayment,
   listObligations,
+  listPayments,
   publishPeriod,
 } from 'services/billingApi';
 import {
   useBillingMutations,
   useObligationsQuery,
+  usePaymentsQuery,
 } from './useAdminBilling';
 
 jest.mock('services/billingApi', () => ({
   __esModule: true,
   listObligations: jest.fn(),
+  listPayments: jest.fn(),
   getObligation: jest.fn(),
   listHouseholdObligations: jest.fn(),
   publishPeriod: jest.fn(),
@@ -54,6 +57,20 @@ describe('useAdminBilling', () => {
       'admin', 'obligations', 'list', { page: 0, size: 20, apartmentId: 2 },
     ]);
     expect(queryClient.getQueryData(adminKeys.obligations.list(params))).toEqual(page);
+  });
+
+  it('uses the payments list key (no duplicate detail alias) and requests the server payments page', async () => {
+    const page = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
+    listPayments.mockResolvedValue(page);
+    const params = { periodId: 7, apartmentId: 2, paidFrom: '2026-12-01T00:00:00', page: 0, size: 20 };
+    const { result } = hookWithClient(() => usePaymentsQuery(params), queryClient);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listPayments).toHaveBeenCalledWith(params);
+    expect(adminKeys.payments.list(params)).toEqual([
+      'admin', 'payments', 'list', { page: 0, size: 20, periodId: 7, paidFrom: '2026-12-01T00:00:00', apartmentId: 2 },
+    ]);
+    expect(adminKeys.payments.detail).toBeUndefined();
+    expect(queryClient.getQueryData(adminKeys.payments.list(params))).toEqual(page);
   });
 
   it('refreshes periods, obligations and payments after publish/close/create/cancel', async () => {
