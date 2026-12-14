@@ -4,16 +4,20 @@ import com.bluemoon.common.exception.BusinessRuleException;
 import com.bluemoon.common.exception.ConflictException;
 import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.common.web.PageResponse;
+import com.bluemoon.residence.dto.CreateTempAbsenceRequest;
 import com.bluemoon.residence.dto.CreateTempResidenceRequest;
+import com.bluemoon.residence.dto.TempAbsenceResponse;
 import com.bluemoon.residence.dto.TempResidenceResponse;
 import com.bluemoon.residence.dto.TemporaryResidenceInput;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.Resident;
 import com.bluemoon.residence.entity.ResidentStatus;
+import com.bluemoon.residence.entity.TempAbsence;
 import com.bluemoon.residence.entity.TempResidence;
 import com.bluemoon.residence.repository.HouseholdRepository;
 import com.bluemoon.residence.repository.ResidenceChangeRepository;
 import com.bluemoon.residence.repository.ResidentRepository;
+import com.bluemoon.residence.repository.TempAbsenceRepository;
 import com.bluemoon.residence.repository.TempResidenceRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,7 +33,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Read and write operations for temporary residence registrations ({@code /api/temp-residences}).
+ * Read and write operations for temporary residence and temporary absence registrations
+ * ({@code /api/temp-residences}, {@code /api/temp-absences}).
  */
 @Service
 public class TempRegistrationService {
@@ -40,6 +45,7 @@ public class TempRegistrationService {
     private final ResidentRepository residentRepository;
     private final ResidenceChangeRepository residenceChangeRepository;
     private final TempResidenceRepository tempResidenceRepository;
+    private final TempAbsenceRepository tempAbsenceRepository;
     private final ResidenceEventWriter eventWriter;
     private final Clock clock;
 
@@ -48,6 +54,7 @@ public class TempRegistrationService {
             ResidentRepository residentRepository,
             ResidenceChangeRepository residenceChangeRepository,
             TempResidenceRepository tempResidenceRepository,
+            TempAbsenceRepository tempAbsenceRepository,
             ResidenceEventWriter eventWriter,
             Clock clock
     ) {
@@ -55,6 +62,7 @@ public class TempRegistrationService {
         this.residentRepository = residentRepository;
         this.residenceChangeRepository = residenceChangeRepository;
         this.tempResidenceRepository = tempResidenceRepository;
+        this.tempAbsenceRepository = tempAbsenceRepository;
         this.eventWriter = eventWriter;
         this.clock = clock;
     }
@@ -105,6 +113,57 @@ public class TempRegistrationService {
                 effectivePageable
         );
         return PageResponse.of(page, TempResidenceResponse::from);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TempAbsenceResponse createTempAbsence(CreateTempAbsenceRequest request) {
+        Resident resident = lockActiveResident(request.residentId());
+
+        LocalDate latestEntryDate = residenceChangeRepository
+                .findLatestEntryDateOfResident(resident.getId())
+                .orElse(null);
+        if (request.toDate().isBefore(request.fromDate())
+                || (latestEntryDate != null && request.fromDate().isBefore(latestEntryDate))) {
+            throw new BusinessRuleException("INVALID_DATE_RANGE", "Thời hạn tạm vắng không hợp lệ");
+        }
+
+        if (tempAbsenceRepository.existsOverlapping(resident.getId(), request.fromDate(), request.toDate())) {
+            throw new ConflictException("Thời gian tạm vắng trùng với lần đăng ký khác");
+        }
+
+        TempAbsence tempAbsence = new TempAbsence();
+        tempAbsence.setResident(resident);
+        tempAbsence.setFromDate(request.fromDate());
+        tempAbsence.setToDate(request.toDate());
+        tempAbsence.setDestination(request.destination());
+        tempAbsence.setReason(request.reason());
+        TempAbsence saved = tempAbsenceRepository.save(tempAbsence);
+        return TempAbsenceResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TempAbsenceResponse> listTempAbsences(
+            Long residentId,
+            Long householdId,
+            Boolean current,
+            Pageable pageable
+    ) {
+        Pageable effectivePageable = ResidenceQuerySupport.normalizePageable(
+                pageable,
+                ALLOWED_SORT_FIELDS,
+                Set.of(),
+                "fromDate",
+                Sort.Direction.DESC,
+                Map.of()
+        );
+        LocalDate activeOn = Boolean.TRUE.equals(current) ? LocalDate.now(clock) : null;
+        Page<TempAbsence> page = tempAbsenceRepository.search(
+                residentId,
+                householdId,
+                activeOn,
+                effectivePageable
+        );
+        return PageResponse.of(page, TempAbsenceResponse::from);
     }
 
     private Resident lockActiveResident(Long residentId) {
