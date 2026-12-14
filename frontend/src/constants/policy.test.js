@@ -160,6 +160,7 @@ describe('route policy', () => {
           '/admin/apartment',
           '/admin/bill',
           '/admin/fee',
+          '/admin/reports',
         ]),
       );
     }
@@ -186,6 +187,7 @@ describe('route policy', () => {
 
   it('exposes the action behind each mapped route', () => {
     expect(getRouteAction('/admin/dashboard')).toBe(ACTIONS.REPORT_VIEW);
+    expect(getRouteAction('/admin/reports')).toBe(ACTIONS.REPORT_VIEW);
     expect(getRouteAction('/admin/bill')).toBe(ACTIONS.BILLING_READ);
     expect(getRouteAction('/admin/fee')).toBe(ACTIONS.FEE_READ);
 

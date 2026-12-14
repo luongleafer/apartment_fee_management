@@ -8,6 +8,7 @@ import {
   MdPeople,
   MdLocationCity,
   MdAttachMoney,
+  MdBarChart,
 } from 'react-icons/md';
 
 // Admin, user Imports
@@ -20,6 +21,7 @@ import ChangePassword from 'views/auth/changePassword';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
 import Residence from 'views/admin/residence';
+import Reporting from 'views/admin/reporting';
 import HomePage from 'views/common/HomePage';
 import { ACTIONS } from 'constants/policy';
 // Admin routes
@@ -83,6 +85,14 @@ export const adminRoutes = [
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
     component: <Billing />,
     action: ACTIONS.BILLING_READ,
+  },
+  {
+    name: 'Báo cáo và thống kê',
+    layout: '/admin',
+    path: '/reports',
+    icon: <Icon as={MdBarChart} width="20px" height="20px" color="inherit" />,
+    component: <Reporting />,
+    action: ACTIONS.REPORT_VIEW,
   },
 ];
 

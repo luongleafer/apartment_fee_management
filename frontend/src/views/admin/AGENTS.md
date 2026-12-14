@@ -10,11 +10,14 @@ Parent rules: [../AGENTS.md](../AGENTS.md). Milestones: [../../../TODO.md](../..
 | `billing/`   | [billing/AGENTS.md](billing/AGENTS.md)     | Rendered at `/admin/bill` via `BillingPage` (obligations + payments tabs; single-payment form + detail lookup) | [billing.md](../../../../docs/knowledge-base/modules/billing.md) |
 | `user/`      | [user/AGENTS.md](user/AGENTS.md)           | `/admin/users` — account-administration screen (ADMIN-only via policy)                           | [identity.md](../../../../docs/knowledge-base/modules/identity.md) |
 | `residence/` | [residence/AGENTS.md](residence/AGENTS.md) | `/admin/residence` — households/residents/temporary stays (reads all roles, writes ADMIN/STAFF) | [residence.md](../../../../docs/knowledge-base/modules/residence.md) |
+| `reporting/` | [reporting/AGENTS.md](reporting/AGENTS.md) | `/admin/reports` — obligation/payment reports, dashboard summary cards, Excel exports (read-only; all roles via `REPORT_VIEW`) | [reporting.md](../../../../docs/knowledge-base/modules/reporting.md) |
 
 Screens follow the list/table/modal/filter pattern in `views/AGENTS.md`. Server
 state comes from `hooks/admin/*`; transport comes from `services/billingApi.js`
 for billing, `services/feeApi.js` for fee/period, `services/identityApi.js`
-for `user/` account administration, `services/residenceApi.js` for `apartment/` and `residence/`.
+for `user/` account administration, `services/residenceApi.js` for `apartment/` and `residence/`,
+`services/reportingApi.js` for `reporting/` (detail tables reuse
+`services/billingApi.js` obligations/payments lists).
 Residence writes (create/edit/move-out/change/temp-create, apartment
 create/edit/delete/owner-write) are ADMIN/STAFF only via
 `ACTIONS.RESIDENCE_WRITE`; reads are visible to all roles

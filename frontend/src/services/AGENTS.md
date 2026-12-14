@@ -119,11 +119,30 @@ omitted), `cancelPayment(id,{reason})` → `POST /payments/{id}/cancel`,
 `getPeriodNotices(periodId,{apartmentId,onlyUnpaid,page,size,sort})`
 (BILLING_PRINT ADMIN/ACCOUNTANT; 🟡 planned — returns doc-shaped mock data, no HTTP call),
 `createUtilityBill` (transport-only, v2 🟡), `listPayments` (filters
-`periodId,periodType,feeTypeId,feeTypeCalcMethod,paidFrom,paidTo,apartmentId`; backend-implemented
+`periodId,periodType,feeTypeId,feeTypeCalcMethod,paidFrom,paidTo,apartmentId,status`
+(status planned in billing.md for reporting reconciliation; backend-implemented
 per billing.md GET /payments — billing.md still labels it 🟡, owner delta pending in docs/).
 Payments are also looked up by id (`GET /payments/{id}`).
 Lists use `buildPageQuery`/`normalizePageResponse`; query keys live in
 `adminKeys.js`.
+
+### `reportingApi.js`
+
+Reporting transport per [reporting.md](../../../docs/knowledge-base/modules/reporting.md)
+(🟢 summary/obligations/payments + Excel exports, read-only):
+`getReportSummary()` → `GET /reports/summary` (no params),
+`getObligationReport(filters)` → `GET /reports/obligations`
+(`periodId`/`feeTypeId`/`apartmentId`/`status`/`unpaidOnly`/`overdue`),
+`getPaymentReport(filters)` → `GET /reports/payments` (`periodId`/`periodType`/
+`feeTypeId`/`feeTypeCalcMethod`/`paidFrom`/`paidTo`/`apartmentId`),
+`exportObligationReport(filters)`/`exportPaymentReport(filters)` →
+`GET /reports/<...>s/export?format=xlsx` with `responseType:'blob'`, returning
+`{blob, filename}` via `parseContentDispositionFilename` from
+`residenceApi.js` (fallbacks `obligations.xlsx`/`payments.xlsx`). Params are
+whitelisted by destructuring, ids coerced to numbers, empty values omitted
+via `buildQueryParams` (`unpaidOnly:false`/`overdue:false` are sent as
+`false`); `page`/`size`/`sort` are never sent to `/reports/*`. Keys:
+`adminKeys.reports` (summary/obligations/payments).
 
 ### `residenceApi.js`
 

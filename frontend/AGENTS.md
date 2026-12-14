@@ -44,6 +44,7 @@ Windows PowerShell: `$env:CI='true'; npm test -- --passWithNoTests`. The Jest ha
 | `src/views/admin/fee/`       | [AGENTS.md](src/views/admin/fee/AGENTS.md)                               | `/admin/fee` — fee types and collection periods (🟢 per fee.md; writes ADMIN/ACCOUNTANT) |
 | `src/views/admin/residence/` | [src/views/admin/residence/AGENTS.md](src/views/admin/residence/AGENTS.md) | Households/residents/temporary stays + resident export (M2; reads all roles, writes ADMIN/STAFF) |
 | `src/views/admin/user/`      | [AGENTS.md](src/views/admin/user/AGENTS.md)                              | Account-administration screen (ADMIN-only via policy)           |
+| `src/views/admin/reporting/` | [AGENTS.md](src/views/admin/reporting/AGENTS.md)                         | `/admin/reports` — obligation/payment reports + Excel exports (read-only, all roles) |
 
 Covered via [src/AGENTS.md](src/AGENTS.md) (no separate branch file): `src/authguard/`, `src/constants/`, `src/contexts/`, `src/utils/`, `src/test/`, `src/assets/`, `src/views/auth/` and `src/views/common/` — see the *Top-level files* / *Core subfolders* sections there (and [views/AGENTS.md](src/views/AGENTS.md) for the view folders). `src/views/admin/billing/` and `src/views/admin/fee/` have their own branch files (rows above).
 

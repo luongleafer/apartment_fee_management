@@ -1,11 +1,11 @@
-import { billing, errors, fee, identity, residence } from './fixtures';
+import { billing, errors, fee, identity, reporting, residence } from './fixtures';
 import { API_ERROR_CODES, parseApiError } from '../services/apiErrors';
 import { normalizePageResponse } from '../services/pagination';
 import { ENUM_LABELS } from '../utils/formatters';
 
 const { axiosError } = errors;
 
-const FIXTURE_GROUPS = { identity, residence, fee, billing };
+const FIXTURE_GROUPS = { identity, residence, fee, billing, reporting };
 
 const PAGES = {
   'identity.accountPage': identity.accountPage,
@@ -159,6 +159,22 @@ describe('fixture contract', () => {
     expect(billing.obligation).not.toHaveProperty('apartmentId');
     expect(billing.obligation).not.toHaveProperty('periodId');
     expect(billing.obligation).not.toHaveProperty('feeTypeId');
+  });
+
+  it('keeps reporting fixtures on the documented reporting.md shape', () => {
+    expect(Object.keys(reporting.summary).sort()).toEqual(['obligations', 'payments', 'periods']);
+    expect(Object.keys(reporting.summary.periods).sort()).toEqual(['closed', 'draft', 'open', 'total']);
+    expect(Object.keys(reporting.summary.obligations).sort()).toEqual([
+      'overdueAmountRemaining', 'overdueCount', 'paidCount', 'partialCount',
+      'totalAmountDue', 'totalAmountPaid', 'totalAmountRemaining', 'totalCount', 'unpaidCount',
+    ]);
+    expect(Object.keys(reporting.summary.payments).sort()).toEqual([
+      'cancelledCount', 'mandatoryAmount', 'totalAmount', 'validCount', 'voluntaryAmount',
+    ]);
+    expect(reporting.obligationReport).toEqual(reporting.summary.obligations);
+    expect(Object.keys(reporting.paymentReport).sort()).toEqual([
+      'paidApartmentCount', 'paymentCount', 'totalAmount', 'totalApartments',
+    ]);
   });
 
   it('uses enum values that have Vietnamese labels', () => {

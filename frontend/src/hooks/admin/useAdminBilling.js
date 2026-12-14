@@ -72,6 +72,7 @@ export function useBillingMutations() {
     queryClient.invalidateQueries({ queryKey: adminKeys.obligations.root });
     queryClient.invalidateQueries({ queryKey: adminKeys.payments.root });
     queryClient.invalidateQueries({ queryKey: adminKeys.periods.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.reports.root });
   };
   return {
     publishPeriod: useMutation({

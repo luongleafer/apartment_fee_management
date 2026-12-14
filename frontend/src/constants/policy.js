@@ -56,6 +56,7 @@ export const ROUTE_POLICIES = Object.freeze({
   '/admin/residence': ACTIONS.RESIDENCE_READ,
   '/admin/fee': ACTIONS.FEE_READ,
   '/admin/bill': ACTIONS.BILLING_READ,
+  '/admin/reports': ACTIONS.REPORT_VIEW,
 });
 
 export function getAllowedRoles(action) {

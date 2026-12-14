@@ -140,6 +140,15 @@ export const RESIDENT_LABELS = Object.freeze({
  * Format integer VND. Returns `''` for missing or non-integer values so a
  * malformed payload never renders as a rounded amount.
  */
+/** Integer count with vi-VN grouping (`1200` -> `1.200`); '' when invalid. */
+export function formatCount(value) {
+  if (value === null || value === undefined || value === '') return '';
+  const number =
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof number !== 'number' || !Number.isInteger(number)) return '';
+  return VND_FORMATTER.format(number);
+}
+
 export function formatVnd(amount) {
   if (amount === null || amount === undefined || amount === '') return '';
 

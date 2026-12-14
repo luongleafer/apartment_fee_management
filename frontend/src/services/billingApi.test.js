@@ -97,6 +97,14 @@ describe('billingApi', () => {
     });
   });
 
+  it('listPayments accepts status (reporting reconciliation, billing.md planned)', async () => {
+    api.get.mockResolvedValue({ data: billing.paymentPage });
+    await listPayments({ status: 'VALID', page: 0, size: 20 });
+    expect(api.get).toHaveBeenCalledWith('/payments', {
+      params: { page: 0, size: 20, status: 'VALID' },
+    });
+  });
+
   it('period notices are a doc-shaped mock: no HTTP, filtered by apartmentId/onlyUnpaid, paginated', async () => {
     const byApartment = await getPeriodNotices(7, { apartmentId: 10, onlyUnpaid: true, page: 0, size: 20, sort: 'apartmentId,asc' });
     expect(api.get).not.toHaveBeenCalled();
