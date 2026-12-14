@@ -141,7 +141,7 @@ Trường hợp lỗi:
 | Phát hành đợt thu sau hạn nộp phí                       | `422`       | `CANNOT_PUBLISH`   | `Không thể phát hành đợt thu sau hạn nộp phí`           |
 | Phát hành đợt thu phí chứa loại phí không còn hoạt động | `422`       | `INACTIVE_FEE`     | `Đợt thu phí chứa loại phí không hợp lệ.`               |
 | Phát hành đợt thu phí trống                             | `422`       | `EMPTY_PERIOD`     | `Đợt thu phí chưa được thêm loại phí nào.`              |
-|                                                         |             |                    |                                                         |
+
 
 
 
@@ -297,13 +297,13 @@ Thành công: `201`, `Location` là URI chỉ đến khoản nộp vừa tạo.
 
 Trường hợp lỗi:
 
-| Lỗi                                                                                 | HTTP Status | `code`                   | `message`                                                               |
-| ----------------------------------------------------------------------------------- | ----------- | ------------------------ | ----------------------------------------------------------------------- |
-| Căn hộ/công nợ/đợt thu/loại phí không tồn tại                                       | `404`       | `NOT_FOUND`              | `Không tìm thấy hộ dân/công nợ/đợt thu/loại phí với mã {id}`            |
-| Giá trị `obligationId`, `periodId` hoặc `feeTypeId` không hợp lệ với `apartmentId`. | `409`       | `CONFLICT_PAYMENT`       | `Không tìm thấy công nợ, đợt thu phí hoặc loại phí phù hợp với căn hộ.` |
-| Giá trị `periodId`, `feeTypeId` mâu thuẫn                                           | `409`       | `CONFLICT_PERIOD_FEE`    | `Không tìm thấy loại phí tương ứng với đợt thu.`                        |
-| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ                            | `422`       | `OVERPAYMENT`            | `Không được nộp quá số tiền cần nộp của công nợ`                        |
-| Nộp tiền cho đợt thu chưa phát hành hoặc đã đóng                                    | `422`       | `PERIOD_NOT_OPEN`        | `Không thể nộp khoản tiền cho đợt thu đã phát hành hoặc đã đóng.`       |
+| Lỗi                                                                                 | HTTP Status | `code`                | `message`                                                               |
+| ----------------------------------------------------------------------------------- | ----------- | --------------------- | ----------------------------------------------------------------------- |
+| Căn hộ/công nợ/đợt thu/loại phí không tồn tại                                       | `404`       | `NOT_FOUND`           | `Không tìm thấy hộ dân/công nợ/đợt thu/loại phí với mã {id}`            |
+| Giá trị `obligationId`, `periodId` hoặc `feeTypeId` không hợp lệ với `apartmentId`. | `409`       | `CONFLICT_PAYMENT`    | `Không tìm thấy công nợ, đợt thu phí hoặc loại phí phù hợp với căn hộ.` |
+| Giá trị `periodId`, `feeTypeId` mâu thuẫn                                           | `409`       | `CONFLICT_PERIOD_FEE` | `Không tìm thấy loại phí tương ứng với đợt thu.`                        |
+| Khoản tiền nộp vượt quá số tiền còn phải nộp của công nợ                            | `422`       | `OVERPAYMENT`         | `Không được nộp quá số tiền cần nộp của công nợ`                        |
+| Nộp tiền cho đợt thu chưa phát hành hoặc đã đóng                                    | `422`       | `PERIOD_NOT_OPEN`     | `Không thể nộp khoản tiền cho đợt thu chưa phát hành hoặc đã đóng.`     |
 
 
 ### `GET /payments/{id}`
