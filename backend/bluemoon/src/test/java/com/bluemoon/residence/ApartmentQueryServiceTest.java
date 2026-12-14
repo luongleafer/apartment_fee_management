@@ -1,5 +1,6 @@
 package com.bluemoon.residence;
 
+import com.bluemoon.common.exception.NotFoundException;
 import com.bluemoon.residence.api.ApartmentQueryService;
 import com.bluemoon.residence.api.BillingApartmentDTO;
 import com.bluemoon.residence.entity.Apartment;
@@ -19,9 +20,11 @@ import org.springframework.test.context.ActiveProfiles;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -109,6 +112,49 @@ class ApartmentQueryServiceTest {
         List<BillingApartmentDTO> result = apartmentQueryService.getApartmentsForBilling();
 
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findActiveHouseholdIdReturnsActiveHouseholdWhenOccupied() {
+        Apartment occupied = saveApartment("C1", 1, new BigDecimal("80.00"), ApartmentType.STANDARD, ApartmentStatus.OCCUPIED);
+        saveHousehold(occupied, LocalDate.of(2023, 1, 1), LocalDate.of(2024, 6, 30));
+        Household activeHousehold = saveHousehold(occupied, LocalDate.of(2025, 1, 1), null);
+
+        Optional<Long> result = apartmentQueryService.findActiveHouseholdId(occupied.getId());
+
+        assertEquals(Optional.of(activeHousehold.getId()), result);
+    }
+
+    @Test
+    void findActiveHouseholdIdReturnsEmptyWhenVacantOrOnlyMovedOutHouseholds() {
+        Apartment vacant = saveApartment("C2", 2, new BigDecimal("70.00"), ApartmentType.STANDARD, ApartmentStatus.VACANT);
+        Apartment formerOnly = saveApartment("C3", 3, new BigDecimal("75.00"), ApartmentType.STANDARD, ApartmentStatus.VACANT);
+        saveHousehold(formerOnly, LocalDate.of(2023, 1, 1), LocalDate.of(2024, 12, 31));
+
+        assertEquals(Optional.empty(), apartmentQueryService.findActiveHouseholdId(vacant.getId()));
+        assertEquals(Optional.empty(), apartmentQueryService.findActiveHouseholdId(formerOnly.getId()));
+    }
+
+    @Test
+    void findActiveHouseholdIdThrowsNotFoundWhenApartmentDoesNotExist() {
+        assertThrows(NotFoundException.class, () -> apartmentQueryService.findActiveHouseholdId(999_999L));
+        assertThrows(NotFoundException.class, () -> apartmentQueryService.findActiveHouseholdId(null));
+    }
+
+    @Test
+    void getApartmentIdOfHouseholdReturnsApartmentIdForActiveAndMovedOutHouseholds() {
+        Apartment apartment = saveApartment("D1", 4, new BigDecimal("90.00"), ApartmentType.STANDARD, ApartmentStatus.OCCUPIED);
+        Household movedOut = saveHousehold(apartment, LocalDate.of(2023, 1, 1), LocalDate.of(2024, 6, 30));
+        Household active = saveHousehold(apartment, LocalDate.of(2025, 1, 1), null);
+
+        assertEquals(apartment.getId(), apartmentQueryService.getApartmentIdOfHousehold(active.getId()));
+        assertEquals(apartment.getId(), apartmentQueryService.getApartmentIdOfHousehold(movedOut.getId()));
+    }
+
+    @Test
+    void getApartmentIdOfHouseholdThrowsNotFoundWhenHouseholdDoesNotExist() {
+        assertThrows(NotFoundException.class, () -> apartmentQueryService.getApartmentIdOfHousehold(999_999L));
+        assertThrows(NotFoundException.class, () -> apartmentQueryService.getApartmentIdOfHousehold(null));
     }
 
     private Apartment saveApartment(

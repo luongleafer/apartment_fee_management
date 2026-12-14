@@ -179,9 +179,9 @@ erDiagram
 
     utility_bill {
         bigint id PK
-        bigint period_id FK
-        bigint household_id FK
-        varchar provider "ELECTRICITY | WATER | INTERNET"
+        bigint period_id FK "cùng fee_type_id tham chiếu period_fee"
+        bigint fee_type_id FK "loại phí có calc_method = IMPORTED"
+        bigint household_id FK "UNIQUE(period_id, fee_type_id, household_id)"
         bigint amount
     }
 
@@ -207,6 +207,7 @@ erDiagram
     user_account ||--o{ payment : "thu"
     household ||--o{ utility_bill : "hóa đơn"
     collection_period ||--o{ utility_bill : "kỳ"
+    fee_type ||--o{ utility_bill : "loại"
 ```
 
 `vehicle` và `utility_bill` thuộc v2.
