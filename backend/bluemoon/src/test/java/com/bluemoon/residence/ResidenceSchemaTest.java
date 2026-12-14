@@ -20,9 +20,13 @@ import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -156,6 +160,49 @@ class ResidenceSchemaTest {
                         Date.valueOf(LocalDate.of(2025, 6, 10)),
                         Date.valueOf(LocalDate.of(2025, 6, 9)),
                         "Stay"
+                )
+        );
+    }
+
+    @Test
+    void residenceChangeHasCorrectionColumns() {
+        Map<String, Map<String, Object>> columns = jdbcTemplate.queryForList(
+                "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS "
+                        + "WHERE TABLE_NAME = 'residence_change'"
+        ).stream().collect(Collectors.toMap(
+                row -> ((String) row.get("COLUMN_NAME")).toLowerCase(),
+                row -> row
+        ));
+
+        assertTrue(columns.containsKey("original_change_date"));
+        assertEquals("DATE", ((String) columns.get("original_change_date").get("DATA_TYPE")).toUpperCase());
+        assertEquals("YES", columns.get("original_change_date").get("IS_NULLABLE"));
+
+        assertTrue(columns.containsKey("corrected_at"));
+        assertEquals("YES", columns.get("corrected_at").get("IS_NULLABLE"));
+
+        assertTrue(columns.containsKey("corrected_by"));
+        assertEquals("YES", columns.get("corrected_by").get("IS_NULLABLE"));
+
+        UserAccount recorder = testUsers.create("residence_corr_staff", Role.STAFF, AccountStatus.ACTIVE, false);
+        long apartmentId = insertApartment("803", 8, new BigDecimal("72.00"));
+        long householdId = insertHousehold(apartmentId, LocalDate.of(2025, 1, 1), null);
+        long residentId = insertResident(householdId, "Resident Corr", "HEAD", "ACTIVE");
+
+        assertThrows(DataIntegrityViolationException.class, () ->
+                jdbcTemplate.update(
+                        "INSERT INTO residence_change "
+                                + "(resident_id, type, household_id, relation_to_head, change_date, recorded_by, created_at, "
+                                + "original_change_date, corrected_at, corrected_by) "
+                                + "VALUES (?, 'MOVE_IN', ?, 'HEAD', ?, ?, ?, ?, ?, ?)",
+                        residentId,
+                        householdId,
+                        Date.valueOf(LocalDate.of(2025, 1, 2)),
+                        recorder.getId(),
+                        Timestamp.valueOf(LocalDateTime.of(2025, 1, 2, 10, 0, 0)),
+                        Date.valueOf(LocalDate.of(2025, 1, 1)),
+                        Timestamp.valueOf(LocalDateTime.of(2025, 1, 3, 10, 0, 0)),
+                        999_999_999L
                 )
         );
     }
