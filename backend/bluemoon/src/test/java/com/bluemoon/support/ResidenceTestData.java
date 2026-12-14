@@ -185,6 +185,47 @@ public class ResidenceTestData {
         return extractId(keyHolder, "residence_change");
     }
 
+    @Transactional
+    public long tempResidence(long residentId, LocalDate from, LocalDate to) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                    """
+                            INSERT INTO temp_residence (resident_id, from_date, to_date, reason)
+                            VALUES (?, ?, ?, ?)
+                            """,
+                    new String[]{"id"}
+            );
+            ps.setLong(1, residentId);
+            ps.setDate(2, Date.valueOf(from));
+            ps.setDate(3, Date.valueOf(to));
+            ps.setNull(4, Types.VARCHAR);
+            return ps;
+        }, keyHolder);
+        return extractId(keyHolder, "temp_residence");
+    }
+
+    @Transactional
+    public long tempAbsence(long residentId, LocalDate from, LocalDate to) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                    """
+                            INSERT INTO temp_absence (resident_id, from_date, to_date, destination, reason)
+                            VALUES (?, ?, ?, ?, ?)
+                            """,
+                    new String[]{"id"}
+            );
+            ps.setLong(1, residentId);
+            ps.setDate(2, Date.valueOf(from));
+            ps.setDate(3, Date.valueOf(to));
+            ps.setNull(4, Types.VARCHAR);
+            ps.setNull(5, Types.VARCHAR);
+            return ps;
+        }, keyHolder);
+        return extractId(keyHolder, "temp_absence");
+    }
+
     private long extractId(KeyHolder keyHolder, String tableName) {
         Map<String, Object> keys = keyHolder.getKeys();
         if (keys != null) {
