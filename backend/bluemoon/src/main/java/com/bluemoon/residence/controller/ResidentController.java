@@ -1,18 +1,24 @@
 package com.bluemoon.residence.controller;
 
 import com.bluemoon.common.web.PageResponse;
+import com.bluemoon.residence.dto.AddResidentRequest;
 import com.bluemoon.residence.dto.ResidenceChangeResponse;
 import com.bluemoon.residence.dto.ResidentResponse;
 import com.bluemoon.residence.entity.ResidenceType;
 import com.bluemoon.residence.entity.ResidentStatus;
 import com.bluemoon.residence.service.ResidentService;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -53,5 +59,15 @@ public class ResidentController {
     @PreAuthorize("isAuthenticated()")
     public List<ResidenceChangeResponse> listChanges(@PathVariable Long id) {
         return residentService.listChanges(id);
+    }
+
+    @PostMapping("/households/{id}/residents")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+    public ResidentResponse add(
+            @PathVariable Long id,
+            @Valid @RequestBody AddResidentRequest request
+    ) {
+        return residentService.add(id, request);
     }
 }
