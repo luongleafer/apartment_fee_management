@@ -72,6 +72,23 @@ describe('Links (SidebarLinks)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('when collapsed, hides labels and category heading but keeps links accessible by route name', () => {
+    renderWithProviders(<Links routes={routes} collapsed />, {
+      initialEntries: ['/admin/dashboard'],
+    });
+
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    expect(screen.queryByText('Main Pages')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/admin/dashboard',
+    );
+    expect(screen.getByRole('link', { name: 'Nested One' })).toHaveAttribute(
+      'href',
+      '/admin/nested-one',
+    );
+  });
+
   it('renders a category name as heading and recurses into its items', () => {
     renderLinks();
 

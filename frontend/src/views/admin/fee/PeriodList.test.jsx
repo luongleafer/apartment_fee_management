@@ -62,12 +62,55 @@ describe('PeriodList state rules', () => {
     expect(screen.getByRole('button', { name: /sửa tên\/hạn nộp/i })).toBeInTheDocument();
     const closedRow = screen.getByText(closedPeriod.name).closest('tr');
     expect(within(closedRow).queryByRole('button', { name: /sửa|chi tiết để sửa/i })).not.toBeInTheDocument();
+    expect(within(closedRow).getByRole('button', { name: 'Xem' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: fee.period.name }));
+    const draftRow = screen.getByText(fee.period.name).closest('tr');
+    fireEvent.click(within(draftRow).getByRole('button', { name: 'Chi tiết để sửa' }));
     expect(await screen.findByText('Đơn giá áp dụng')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /^sửa đợt thu$/i })).toBeInTheDocument();
     expect(getPeriod).toHaveBeenCalledWith(fee.period.id);
     expect(getPeriodFees).toHaveBeenCalledWith(fee.period.id);
+  });
+
+  it('filters type and status via the shared FilterModal', async () => {
+    renderWithProviders(<PeriodList canWrite />);
+    await screen.findByText(fee.period.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Loại/), {
+      target: { value: 'MONTHLY' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Trạng thái/), {
+      target: { value: 'DRAFT' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lọc' }));
+    // FilterModal delays onFilterSuccess by 300 ms of fake progress.
+    await waitFor(
+      () => {
+        expect(listPeriods).toHaveBeenLastCalledWith(
+          expect.objectContaining({ page: 0, size: 20, type: 'MONTHLY', status: 'DRAFT' }),
+        );
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it('paginates via the Sau button through onPageChange', async () => {
+    listPeriods.mockResolvedValue({
+      content: [fee.period],
+      page: 0,
+      size: 20,
+      totalElements: 21,
+      totalPages: 2,
+    });
+    renderWithProviders(<PeriodList canWrite />);
+    await screen.findByText(fee.period.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    await waitFor(() => {
+      expect(listPeriods).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, size: 20 }),
+      );
+    });
   });
 
   it('hides all period writes when canWrite is false', async () => {
@@ -115,7 +158,9 @@ describe('PeriodList state rules', () => {
     updatePeriodFees.mockResolvedValue([]);
     updatePeriod.mockResolvedValue(fee.period);
     renderWithProviders(<PeriodList canWrite />);
-    fireEvent.click(await screen.findByRole('button', { name: fee.period.name }));
+    await screen.findByText(fee.period.name);
+    const draftRow = screen.getByText(fee.period.name).closest('tr');
+    fireEvent.click(within(draftRow).getByRole('button', { name: 'Chi tiết để sửa' }));
     fireEvent.click(await screen.findByRole('button', { name: /^sửa đợt thu$/i }));
     await screen.findByLabelText('Đơn giá đợt 1 (VND)');
     fireEvent.change(screen.getByLabelText('Đơn giá đợt 1 (VND)'), { target: { value: '' } });
@@ -126,7 +171,9 @@ describe('PeriodList state rules', () => {
 
   it('loads period notices and opens the browser-print view for authorized roles', async () => {
     renderWithProviders(<PeriodList canPrintNotices />);
-    fireEvent.click(await screen.findByRole('button', { name: openPeriod.name }));
+    await screen.findByText(openPeriod.name);
+    const openRow = screen.getByText(openPeriod.name).closest('tr');
+    fireEvent.click(within(openRow).getByRole('button', { name: 'Xem' }));
     fireEvent.click(await screen.findByRole('button', { name: /in thông báo thu tiền/i }));
     expect(await screen.findByText('Thông báo thu tiền')).toBeInTheDocument();
     expect(getPeriodNotices).toHaveBeenCalledWith(openPeriod.id, expect.objectContaining({ onlyUnpaid: true, sort: 'apartmentId,asc', page: 0, size: 20 }));

@@ -3,9 +3,9 @@ import {
   Alert,
   Box,
   Button,
+  Flex,
   Heading,
   HStack,
-  Select,
   Spinner,
   Table,
   Tbody,
@@ -14,8 +14,10 @@ import {
   Th,
   Thead,
   Tr,
+  useDisclosure,
 } from '@chakra-ui/react';
 import BaseModal from 'components/modals/BaseModal';
+import ServerTable from 'components/tables/ServerTable';
 import { getPageRange } from 'services/pagination';
 import { parseApiError } from 'services/apiErrors';
 import { formatDate, formatEnumLabel, formatVnd } from 'utils/formatters';
@@ -29,6 +31,8 @@ import { usePeriodNoticesQuery } from 'hooks/admin/useAdminBilling';
 import PeriodActions from 'views/admin/billing/PeriodActions';
 import PeriodNoticePrintView from 'views/admin/billing/PeriodNoticePrintView';
 import PeriodModal from './PeriodModal';
+import { PeriodFilterModal } from './FilterModal';
+import { periodColumns } from './ColumnsData';
 
 function feeTypeId(fee) {
   return fee.feeTypeId ?? fee.id;
@@ -80,6 +84,7 @@ export default function PeriodList({
     size: 20,
     sort: 'apartmentId,asc',
   });
+  const periodFilterModal = useDisclosure();
   const query = usePeriodsQuery(params);
   const detail = usePeriodQuery(selectedId);
   const detailFees = usePeriodFeesQuery(selectedId);
@@ -87,11 +92,41 @@ export default function PeriodList({
   const noticePageRange = getPageRange(notices.data || noticeParams);
   const mutations = usePeriodMutations();
   const rows = query.data?.content || [];
-  const pageRange = getPageRange(query.data || { page: params.page, size: params.size });
   const currentPeriod = detail.data || rows.find((row) => row.id === selectedId);
 
-  const applyFilter = (key, value) =>
-    setParams((current) => ({ ...current, page: 0, [key]: value || undefined }));
+  // Pick only known keys (the modal also sends filterLogic, never forwarded).
+  const handleFilterSuccess = (values = {}) =>
+    setParams((current) => ({
+      ...current,
+      page: 0,
+      type: values.type || undefined,
+      status: values.status || undefined,
+    }));
+
+  const handlePageChange = (page) =>
+    setParams((current) => ({ ...current, page }));
+
+  const formatCell = (row, accessor) => {
+    switch (accessor) {
+      case 'name':
+        return row.name ?? '';
+      case 'type':
+      case 'status':
+        return formatEnumLabel(row[accessor]);
+      case 'startDate':
+      case 'endDate':
+      case 'paymentDueDate':
+        return formatDate(row[accessor]);
+      default:
+        return row[accessor] ?? '';
+    }
+  };
+
+  const selectionLabel = (row) => {
+    if (canWrite && row.status === 'DRAFT') return 'Chi tiết để sửa';
+    if (canWrite && row.status === 'OPEN') return 'Sửa tên/hạn nộp';
+    return 'Xem';
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -170,85 +205,42 @@ export default function PeriodList({
     }
   };
 
-  if (query.isLoading) return <Spinner aria-label="Đang tải đợt thu" />;
-  if (query.isError) {
-    return <Alert status="error">{parseApiError(query.error).message || 'Không tải được danh sách đợt thu.'}</Alert>;
-  }
-
   return (
     <Box>
-      <HStack mb={4} wrap="wrap">
-        <Select
-          aria-label="Lọc loại đợt thu"
-          value={params.type || ''}
-          maxW="220px"
-          onChange={(event) => applyFilter('type', event.target.value)}
-        >
-          <option value="">Tất cả loại đợt</option>
-          <option value="MONTHLY">{formatEnumLabel('MONTHLY')}</option>
-          <option value="CAMPAIGN">{formatEnumLabel('CAMPAIGN')}</option>
-        </Select>
-        <Select
-          aria-label="Lọc trạng thái đợt thu"
-          value={params.status || ''}
-          maxW="220px"
-          onChange={(event) => applyFilter('status', event.target.value)}
-        >
-          <option value="">Tất cả trạng thái</option>
-          {['DRAFT', 'OPEN', 'CLOSED'].map((status) => (
-            <option key={status} value={status}>{formatEnumLabel(status)}</option>
-          ))}
-        </Select>
-        {canWrite && <Button onClick={openCreate}>Tạo đợt thu</Button>}
-      </HStack>
       {canWrite && formError && !modalOpen && <Alert status="error" mb={3}>{formError.message}</Alert>}
-      <Table variant="simple">
-        <Thead>
-          <Tr>
-            <Th>Tên</Th><Th>Loại</Th><Th>Ngày bắt đầu</Th><Th>Ngày kết thúc</Th><Th>Hạn nộp</Th><Th>Trạng thái</Th>
-            {(canWrite || canPublishClose) && <Th>Thao tác</Th>}
-          </Tr>
-        </Thead>
-        <Tbody>
-          {rows.length === 0 && (
-            <Tr><Td colSpan={canWrite || canPublishClose ? 7 : 6}>Chưa có đợt thu nào</Td></Tr>
-          )}
-          {rows.map((row) => (
-            <Tr key={row.id}>
-              <Td>
-                <Button variant="link" onClick={() => setSelectedId(row.id)}>{row.name}</Button>
-              </Td>
-              <Td>{formatEnumLabel(row.type)}</Td>
-              <Td>{formatDate(row.startDate)}</Td>
-              <Td>{formatDate(row.endDate)}</Td>
-              <Td>{formatDate(row.paymentDueDate)}</Td>
-              <Td>{formatEnumLabel(row.status)}</Td>
-              {(canWrite || canPublishClose) && (
-                <Td>
-                  {canPublishClose && <PeriodActions period={row} canPublishClose={canPublishClose} />}
-                  {canWrite && row.status === 'DRAFT' && (
-                    <Button size="sm" onClick={() => setSelectedId(row.id)}>Chi tiết để sửa</Button>
-                  )}
-                  {canWrite && row.status === 'OPEN' && (
-                    <Button size="sm" onClick={() => setSelectedId(row.id)}>Sửa tên/hạn nộp</Button>
-                  )}
-                </Td>
-              )}
-            </Tr>
-          ))}
-        </Tbody>
-      </Table>
-      <HStack mt={3}>
-        <Button size="sm" isDisabled={params.page === 0} onClick={() => setParams((p) => ({ ...p, page: p.page - 1 }))}>
-          Trước
-        </Button>
-        <Text aria-live="polite">
-          {pageRange.from}–{pageRange.to} / {query.data?.totalElements || 0}
-        </Text>
-        <Button size="sm" isDisabled={(query.data?.totalPages || 0) <= params.page + 1} onClick={() => setParams((p) => ({ ...p, page: p.page + 1 }))}>
-          Sau
-        </Button>
-      </HStack>
+      <ServerTable
+        title="Đợt thu"
+        columnsConfig={periodColumns}
+        tableData={rows}
+        pageMeta={query.data}
+        queryLoading={query.isLoading}
+        queryError={query.error}
+        emptyText="Chưa có đợt thu nào"
+        onPageChange={handlePageChange}
+        createLabel={canWrite ? 'Tạo đợt thu' : undefined}
+        onCreate={openCreate}
+        onFilter={periodFilterModal.onOpen}
+        formatCell={formatCell}
+        renderActions={(row) => (
+          <Flex gap="4px" flexWrap="wrap">
+            <Button size="sm" onClick={() => setSelectedId(row.id)}>
+              {selectionLabel(row)}
+            </Button>
+            {canPublishClose && <PeriodActions period={row} canPublishClose={canPublishClose} />}
+          </Flex>
+        )}
+      />
+
+      <PeriodFilterModal
+        key={String(periodFilterModal.isOpen)}
+        isOpen={periodFilterModal.isOpen}
+        onClose={periodFilterModal.onClose}
+        onFilterSuccess={handleFilterSuccess}
+        initialValues={{
+          type: params.type ?? 'None',
+          status: params.status ?? 'None',
+        }}
+      />
 
       {selectedId !== null && (
         <Box mt={6} borderWidth="1px" borderRadius="md" p={4}>

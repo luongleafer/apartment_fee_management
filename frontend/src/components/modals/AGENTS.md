@@ -29,7 +29,8 @@ Generic confirmation dialog built on `BaseModal`.
 
 ## `FilterModal.js`
 
-Config-driven filter form shared by the user/apartment/residence screens.
+Config-driven filter form shared by the user/apartment/residence screens
+and the fee/billing/reporting wrappers.
 
 - Field config: `{ name, label, column: 0|1, type?, placeholder?, options?,
   defaultValue? }`. With `options` it renders `FormSelect`, otherwise

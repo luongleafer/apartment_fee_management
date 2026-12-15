@@ -10,11 +10,17 @@ import { adminRoutes } from 'routes.js';
 import { filterAuthorizedRoutes } from 'constants/policy';
 import { useMeQuery } from 'hooks/useMe';
 import { getStoredUser } from 'services/session';
+
+export const contentWidthFor = (collapsed) =>
+  collapsed ? 'calc( 100% - 80px )' : 'calc( 100% - 300px )';
+
 // Custom Chakra theme
 export default function Dashboard(props) {
   const { ...rest } = props;
   // states and functions
   const [fixed] = useState(false);
+  // toggleSidebar === true means the sidebar is collapsed (icon rail);
+  // false means expanded.
   const [toggleSidebar, setToggleSidebar] = useState(false);
   // Segment-exact match: pathname equals layout+path or continues with
   // '/', so '/admin/residence' never matches the '/admin/users' route (or
@@ -106,9 +112,12 @@ export default function Dashboard(props) {
     currentUser?.role,
     adminRoutes,
   );
+  const contentWidth = contentWidthFor(toggleSidebar);
   return (
     <Box>
       <Box>
+        {/* setToggleSidebar must remain the raw useState setter because
+            Sidebar invokes it with an updater function. */}
         <SidebarContext.Provider
           value={{
             toggleSidebar,
@@ -123,12 +132,8 @@ export default function Dashboard(props) {
             overflow="auto"
             position="relative"
             maxHeight="100%"
-            w={{ base: '100%', xl: 'calc( 100% - 290px )' }}
-            maxWidth={{ base: '100%', xl: 'calc( 100% - 290px )' }}
-            transition="all 0.33s cubic-bezier(0.685, 0.0473, 0.346, 1)"
-            transitionDuration=".2s, .2s, .35s"
-            transitionProperty="top, bottom, width"
-            transitionTimingFunction="linear, linear, ease"
+            w={{ base: '100%', xl: contentWidth }}
+            maxWidth={{ base: '100%', xl: contentWidth }}
           >
             <Portal>
               <Box>
@@ -141,6 +146,7 @@ export default function Dashboard(props) {
                   message={getActiveNavbarText(adminRoutes)}
                   fixed={fixed}
                   {...rest}
+                  collapsed={toggleSidebar}
                 />
               </Box>
             </Portal>

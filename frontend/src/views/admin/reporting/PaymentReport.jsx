@@ -1,47 +1,61 @@
 import React, { useState } from 'react';
-import {
-  Alert, Box, Button, HStack, Input, Select, Spinner, Table, Tbody, Td, Text, Th, Thead, Tr,
-} from '@chakra-ui/react';
+import { Alert, Box, HStack, Spinner, useDisclosure } from '@chakra-ui/react';
+import ActionButton from 'components/buttons/ActionButton';
+import ServerTable from 'components/tables/ServerTable';
+import { useApartmentsQuery } from 'hooks/admin/useAdminApartments';
 import { usePaymentsQuery } from 'hooks/admin/useAdminBilling';
+import { useFeeTypesQuery, usePeriodsQuery } from 'hooks/admin/useAdminFee';
 import { usePaymentReportQuery } from 'hooks/admin/useAdminReporting';
 import { useBlobExport } from 'hooks/useBlobExport';
 import { parseApiError } from 'services/apiErrors';
 import { exportPaymentReport } from 'services/reportingApi';
-import { getPageRange } from 'services/pagination';
 import { formatCount, formatDateTime, formatEnumLabel, formatVnd, toLocalIsoInstant } from 'utils/formatters';
 import StatCard from './StatCard';
-import { ApartmentSelect, FeeTypeSelect, PeriodSelect } from './FilterSelects';
+import { paymentReportColumns } from './ColumnsData';
+import { PaymentReportFilterModal } from './FilterModal';
 
-const emptyForm = {
-  periodId: '', periodType: '', feeTypeId: '', feeTypeCalcMethod: '',
-  paidFromLocal: '', paidToLocal: '', apartmentId: '',
+const emptyFilters = {
+  periodId: undefined,
+  periodType: undefined,
+  feeTypeCalcMethod: undefined,
+  feeTypeId: undefined,
+  apartmentId: undefined,
+  paidFrom: undefined,
+  paidTo: undefined,
 };
 
-function toFilters(form) {
-  return {
-    periodId: form.periodId || undefined,
-    periodType: form.periodType || undefined,
-    feeTypeId: form.feeTypeId || undefined,
-    feeTypeCalcMethod: form.feeTypeCalcMethod || undefined,
-    paidFrom: form.paidFromLocal ? toLocalIsoInstant(form.paidFromLocal) || undefined : undefined,
-    paidTo: form.paidToLocal ? toLocalIsoInstant(form.paidToLocal) || undefined : undefined,
-    apartmentId: form.apartmentId || undefined,
-  };
+function seedDynamic(value, options) {
+  if (value) return String(value);
+  return options.length > 0 ? 'None' : '';
 }
 
 export default function PaymentReport() {
-  const [form, setForm] = useState(emptyForm);
-  const [filters, setFilters] = useState(() => toFilters(emptyForm));
+  const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(0);
   const { isExporting, runBlobExport } = useBlobExport();
+  const filterModal = useDisclosure();
+
+  const periodsQuery = usePeriodsQuery({ page: 0, size: 100 });
+  const feeTypesQuery = useFeeTypesQuery({ page: 0, size: 100 });
+  const apartmentsQuery = useApartmentsQuery({ page: 0, size: 100 });
+  const periodOptions = (periodsQuery.data?.content || []).map((row) => ({
+    value: String(row.id),
+    label: row.name ?? String(row.id),
+  }));
+  const feeTypeOptions = (feeTypesQuery.data?.content || []).map((row) => ({
+    value: String(row.id),
+    label: row.name ?? String(row.id),
+  }));
+  const apartmentOptions = (apartmentsQuery.data?.content || []).map((row) => ({
+    value: String(row.id),
+    label: row.code ?? String(row.id),
+  }));
 
   const report = usePaymentReportQuery(filters);
   // status=VALID is sent per reporting.md; the backend GET /payments does
   // not bind it yet (planned in billing.md), so cancelled rows may appear
   // in the detail list — see the info Alert above the table.
   const detail = usePaymentsQuery({ ...filters, status: 'VALID', page, size: 20 });
-  const rows = detail.data?.content || [];
-  const pageRange = getPageRange(detail.data || { page, size: 20 });
   const stats = report.data || {};
   const paidApartments = stats.paidApartmentCount ?? 0;
   const totalApartments = stats.totalApartments ?? 0;
@@ -49,78 +63,48 @@ export default function PaymentReport() {
     ? `${formatCount(paidApartments)}/${formatCount(totalApartments)} (${Math.round((paidApartments * 100) / totalApartments)}%)`
     : '0/0';
 
-  const apply = () => {
-    setFilters(toFilters(form));
+  const handleFilterSuccess = (values) => {
+    setFilters({
+      periodId: values.periodId || undefined,
+      periodType: values.periodType || undefined,
+      feeTypeCalcMethod: values.feeTypeCalcMethod || undefined,
+      feeTypeId: values.feeTypeId || undefined,
+      apartmentId: values.apartmentId || undefined,
+      paidFrom: values.paidFrom ? toLocalIsoInstant(values.paidFrom) || undefined : undefined,
+      paidTo: values.paidTo ? toLocalIsoInstant(values.paidTo) || undefined : undefined,
+    });
     setPage(0);
+  };
+
+  const handleExport = () => runBlobExport(() => exportPaymentReport(filters));
+
+  const handlePageChange = (nextPage) => setPage(nextPage);
+
+  const formatCell = (row, accessor) => {
+    switch (accessor) {
+      case 'paymentId':
+        return row.id;
+      case 'apartmentCode':
+        return row.paidFor?.apartment?.code ?? row.paidFor?.apartment?.id ?? '—';
+      case 'feeTypeName':
+        return row.paidFor?.feeType?.name ?? '—';
+      case 'amount':
+        return formatVnd(row.amount);
+      case 'method':
+        return formatEnumLabel(row.method);
+      case 'paidAt':
+        return formatDateTime(row.paidAt);
+      case 'status':
+        return formatEnumLabel(row.status);
+      default:
+        return row[accessor] ?? '';
+    }
   };
 
   const parsedError = report.isError ? parseApiError(report.error) : null;
 
   return (
     <Box>
-      <HStack mb={3} wrap="wrap">
-        <PeriodSelect
-          ariaLabel="Báo cáo khoản nộp: đợt thu"
-          value={form.periodId}
-          onChange={(e) => setForm((f) => ({ ...f, periodId: e.target.value }))}
-        />
-        <Select
-          aria-label="Báo cáo khoản nộp: loại đợt thu"
-          value={form.periodType}
-          maxW="200px"
-          onChange={(e) => setForm((f) => ({ ...f, periodType: e.target.value }))}
-        >
-          <option value="">Tất cả loại đợt thu</option>
-          {['MONTHLY', 'CAMPAIGN'].map((type) => (
-            <option key={type} value={type}>{formatEnumLabel(type)}</option>
-          ))}
-        </Select>
-        <FeeTypeSelect
-          ariaLabel="Báo cáo khoản nộp: loại phí"
-          value={form.feeTypeId}
-          onChange={(e) => setForm((f) => ({ ...f, feeTypeId: e.target.value }))}
-        />
-        <Select
-          aria-label="Báo cáo khoản nộp: cách tính phí"
-          value={form.feeTypeCalcMethod}
-          maxW="220px"
-          onChange={(e) => setForm((f) => ({ ...f, feeTypeCalcMethod: e.target.value }))}
-        >
-          <option value="">Tất cả cách tính phí</option>
-          {['PER_M2', 'VOLUNTARY', 'PER_VEHICLE', 'IMPORTED'].map((method) => (
-            <option key={method} value={method}>{formatEnumLabel(method)}</option>
-          ))}
-        </Select>
-        <Input
-          aria-label="Báo cáo khoản nộp: nộp từ"
-          placeholder="Nộp từ"
-          type="datetime-local"
-          value={form.paidFromLocal}
-          maxW="220px"
-          onChange={(e) => setForm((f) => ({ ...f, paidFromLocal: e.target.value }))}
-        />
-        <Input
-          aria-label="Báo cáo khoản nộp: nộp đến"
-          placeholder="Nộp đến"
-          type="datetime-local"
-          value={form.paidToLocal}
-          maxW="220px"
-          onChange={(e) => setForm((f) => ({ ...f, paidToLocal: e.target.value }))}
-        />
-        <ApartmentSelect
-          ariaLabel="Báo cáo khoản nộp: căn hộ"
-          value={form.apartmentId}
-          onChange={(e) => setForm((f) => ({ ...f, apartmentId: e.target.value }))}
-        />
-        <Button onClick={apply}>Lọc</Button>
-        <Button
-          onClick={() => runBlobExport(() => exportPaymentReport(filters))}
-          isDisabled={isExporting}
-        >
-          Xuất Excel khoản nộp
-        </Button>
-      </HStack>
-
       {report.isLoading ? (
         <Spinner aria-label="Đang tải báo cáo khoản nộp" />
       ) : report.isError ? (
@@ -141,41 +125,41 @@ export default function PaymentReport() {
         Danh sách chi tiết bên dưới gửi bộ lọc trạng thái hợp lệ nhưng máy chủ hiện chưa hỗ trợ lọc này, nên có thể bao gồm cả khoản nộp đã hủy; số liệu tổng hợp và file xuất Excel chỉ tính khoản nộp hợp lệ.
       </Alert>
 
-      <Text fontWeight="700" mb={2}>Chi tiết khoản nộp hợp lệ</Text>
-      {detail.isLoading ? (
-        <Spinner aria-label="Đang tải chi tiết khoản nộp" />
-      ) : detail.isError ? (
-        <Alert status="error">{parseApiError(detail.error).message || 'Không tải được chi tiết khoản nộp.'}</Alert>
-      ) : (
-        <>
-          <Table variant="simple">
-            <Thead>
-              <Tr>
-                <Th>Mã thanh toán</Th><Th>Căn hộ</Th><Th>Loại phí</Th><Th>Số tiền</Th><Th>Phương thức</Th><Th>Thời gian nộp</Th><Th>Trạng thái</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {rows.length === 0 && <Tr><Td colSpan={7}>Chưa có thanh toán nào</Td></Tr>}
-              {rows.map((row) => (
-                <Tr key={row.id}>
-                  <Td>{row.id}</Td>
-                  <Td>{row.paidFor?.apartment?.code ?? row.paidFor?.apartment?.id ?? '—'}</Td>
-                  <Td>{row.paidFor?.feeType?.name ?? '—'}</Td>
-                  <Td>{formatVnd(row.amount)}</Td>
-                  <Td>{formatEnumLabel(row.method)}</Td>
-                  <Td>{formatDateTime(row.paidAt)}</Td>
-                  <Td>{formatEnumLabel(row.status)}</Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
-          <HStack mt={3}>
-            <Button size="sm" isDisabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Trước</Button>
-            <Text aria-live="polite">{pageRange.from}–{pageRange.to} / {detail.data?.totalElements || 0}</Text>
-            <Button size="sm" isDisabled={(detail.data?.totalPages || 0) <= page + 1} onClick={() => setPage((p) => p + 1)}>Sau</Button>
-          </HStack>
-        </>
-      )}
+      <ServerTable
+        title="Chi tiết khoản nộp hợp lệ"
+        columnsConfig={paymentReportColumns}
+        tableData={detail.data?.content || []}
+        pageMeta={detail.data}
+        queryLoading={detail.isLoading}
+        queryError={detail.error}
+        emptyText="Chưa có thanh toán nào"
+        onFilter={filterModal.onOpen}
+        headerExtra={(
+          <ActionButton variant="whiteBrand" onClick={handleExport} isDisabled={isExporting}>
+            Xuất Excel khoản nộp
+          </ActionButton>
+        )}
+        onPageChange={handlePageChange}
+        formatCell={formatCell}
+      />
+      <PaymentReportFilterModal
+        key={String(filterModal.isOpen)}
+        isOpen={filterModal.isOpen}
+        onClose={filterModal.onClose}
+        onFilterSuccess={handleFilterSuccess}
+        periodOptions={periodOptions}
+        feeTypeOptions={feeTypeOptions}
+        apartmentOptions={apartmentOptions}
+        initialValues={{
+          periodId: seedDynamic(filters.periodId, periodOptions),
+          periodType: filters.periodType || 'None',
+          feeTypeCalcMethod: filters.feeTypeCalcMethod || 'None',
+          feeTypeId: seedDynamic(filters.feeTypeId, feeTypeOptions),
+          apartmentId: seedDynamic(filters.apartmentId, apartmentOptions),
+          paidFrom: filters.paidFrom ? String(filters.paidFrom).slice(0, 16) : '',
+          paidTo: filters.paidTo ? String(filters.paidTo).slice(0, 16) : '',
+        }}
+      />
     </Box>
   );
 }

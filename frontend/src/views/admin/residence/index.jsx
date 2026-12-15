@@ -1,4 +1,12 @@
-import { Box, SimpleGrid, Tab, TabList, TabPanel, TabPanels, Tabs } from '@chakra-ui/react';
+import {
+  Box,
+  SimpleGrid,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Tabs,
+} from '@chakra-ui/react';
 import { useState } from 'react';
 import { useMeQuery } from 'hooks/useMe';
 import {
@@ -12,10 +20,7 @@ import { getStoredUser } from 'services/session';
 import HouseholdTable from './HouseholdTable';
 import ResidentTable from './ResidentTable';
 import TempTable from './TempTable';
-import {
-  householdColumns,
-  residentColumns,
-} from './ColumnsData';
+import { householdColumns, residentColumns } from './ColumnsData';
 
 /**
  * Residence management (households / residents / temporary stays).
@@ -74,7 +79,8 @@ export default function Settings() {
     setter((prev) => ({ ...prev, ...partial }));
 
   const handleTempParams = (which, partial) => {
-    const setter = which === 'absences' ? setTempAbsenceParams : setTempResidenceParams;
+    const setter =
+      which === 'absences' ? setTempAbsenceParams : setTempResidenceParams;
     if (partial.keyword !== undefined) {
       // ServerTable search box carries a residentId keyword for temp lists.
       setter((prev) => ({ ...prev, residentId: partial.keyword, page: 0 }));
@@ -85,7 +91,11 @@ export default function Settings() {
 
   return (
     <Box pt={{ base: '130px', md: '80px', xl: '80px' }}>
-      <SimpleGrid mb="20px" columns={{ sm: 1, md: 1 }} spacing={{ base: '20px', xl: '20px' }}>
+      <SimpleGrid
+        mb="20px"
+        columns={{ sm: 1, md: 1 }}
+        spacing={{ base: '20px', xl: '20px' }}
+      >
         <Tabs>
           <TabList>
             <Tab>Hộ gia đình</Tab>
@@ -132,7 +142,11 @@ export default function Settings() {
                 canWrite={canWrite}
                 kind={tempKind}
                 onKindChange={setTempKind}
-                currentFilters={tempKind === 'absence' ? tempAbsenceParams : tempResidenceParams}
+                currentFilters={
+                  tempKind === 'absence'
+                    ? tempAbsenceParams
+                    : tempResidenceParams
+                }
                 onParamsChange={handleTempParams}
               />
             </TabPanel>

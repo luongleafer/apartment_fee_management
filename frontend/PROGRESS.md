@@ -26,7 +26,7 @@ Status values: **not started**, **in progress**, **done**. 🟡/🟢 per [04#tr�
 | not started |      3 |
 | **Total**   | **79** |
 
-Branch check 2026-12-14 (audit-fix pass): FE `$env:CI='true'; npm test -- --passWithNoTests` 55 suites / 536 tests pass; `npm run build` Compiled successfully (only the node DEP0176 tooling deprecation notice, no app warnings). Backend figures from the prior cycle unchanged (225/225) — not re-run in this FE-only change. Contracts are 🟢 in `docs/knowledge-base/modules/*.md` tables (notices/utility-bills 🟡; billing.md `GET /payments` owner delta pending in `docs/`), satisfying evidence rule 4 per M3 precedent where cited; no live smoke recorded in this change. Row-to-milestone counts: M0 10, M1 21, M2 17, M3 7, M4 16, M5 8.
+Branch check 2026-12-14 (audit-fix pass): FE `$env:CI='true'; npm test -- --passWithNoTests` 55 suites / 536 tests pass; `npm run build` Compiled successfully (only the node DEP0176 tooling deprecation notice, no app warnings). Backend figures from the prior cycle unchanged (225/225) — not re-run in this FE-only change. Contracts are 🟢 in `docs/knowledge-base/modules/*.md` tables (notices/utility-bills 🟡; billing.md `GET /payments` owner delta pending in `docs/`), satisfying evidence rule 4 per M3 precedent where cited; no live smoke recorded in this change. Row-to-milestone counts: M0 10, M1 21, M2 17, M3 7, M4 16, M5 8. Branch check 2026-12-15 (ServerTable + FilterModal migration for fee/billing/reporting lists): FE `CI=true npm test -- --passWithNoTests` 59 suites / 574 tests pass; `npm run build` Compiled successfully. Backend not re-run (FE-only); no milestone status changed and no live smoke recorded in this change.
 
 ## M0 — Contract-aligned foundation
 

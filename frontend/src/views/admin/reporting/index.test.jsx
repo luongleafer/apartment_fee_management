@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from 'test/renderWithProviders';
 import { billing, fee, reporting } from 'test/fixtures';
 import { formatVnd } from 'utils/formatters';
@@ -68,23 +68,47 @@ describe('ReportingPage', () => {
   it('filter change applies to the obligation report and detail queries', async () => {
     renderWithProviders(<ReportingPage />);
     await screen.findByText(formatVnd(reporting.obligationReport.totalAmountDue));
-    fireEvent.change(screen.getByLabelText('Báo cáo công nợ: đợt thu'), { target: { value: '7' } });
-    fireEvent.change(screen.getByLabelText('Báo cáo công nợ: trạng thái'), { target: { value: 'UNPAID' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('option', { name: fee.period.name })).toHaveValue('7');
+    fireEvent.change(dialog.getByLabelText(/Đợt thu/), { target: { value: '7' } });
+    fireEvent.change(dialog.getByLabelText(/Trạng thái/), { target: { value: 'UNPAID' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lọc' }));
     await waitFor(() => expect(reportingApi.getObligationReport).toHaveBeenLastCalledWith(
-      expect.objectContaining({ periodId: '7', status: 'UNPAID' }),
+      expect.objectContaining({
+        periodId: '7', status: 'UNPAID', unpaidOnly: false, overdue: false,
+      }),
     ));
     await waitFor(() => expect(listObligations).toHaveBeenLastCalledWith(
       expect.objectContaining({ periodId: '7', status: 'UNPAID', page: 0 }),
     ));
   });
 
+  it('unpaidOnly "Có" in the filter modal applies to aggregates only, not the detail query', async () => {
+    renderWithProviders(<ReportingPage />);
+    await screen.findByText(formatVnd(reporting.obligationReport.totalAmountDue));
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText(/Chỉ công nợ còn nợ/), { target: { value: 'true' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lọc' }));
+    await waitFor(() => expect(reportingApi.getObligationReport).toHaveBeenLastCalledWith(
+      expect.objectContaining({ unpaidOnly: true, overdue: false }),
+    ));
+    expect(await screen.findByText(/chỉ áp dụng cho số liệu tổng hợp phía trên/)).toBeInTheDocument();
+    await waitFor(() => expect(listObligations).toHaveBeenCalled());
+    const lastParams = listObligations.mock.calls.at(-1)[0];
+    expect(lastParams).not.toHaveProperty('unpaidOnly');
+    expect(lastParams).not.toHaveProperty('overdue');
+  });
+
   it('export button calls exportObligationReport with the applied filters', async () => {
     renderWithProviders(<ReportingPage />);
     await screen.findByText(formatVnd(reporting.obligationReport.totalAmountDue));
-    fireEvent.change(screen.getByLabelText('Báo cáo công nợ: đợt thu'), { target: { value: '7' } });
-    fireEvent.change(screen.getByLabelText('Báo cáo công nợ: trạng thái'), { target: { value: 'UNPAID' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText(/Đợt thu/), { target: { value: '7' } });
+    fireEvent.change(dialog.getByLabelText(/Trạng thái/), { target: { value: 'UNPAID' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lọc' }));
     await waitFor(() => expect(reportingApi.getObligationReport).toHaveBeenLastCalledWith(
       expect.objectContaining({ periodId: '7', status: 'UNPAID' }),
     ));
@@ -112,9 +136,11 @@ describe('ReportingPage', () => {
     await screen.findByText(formatVnd(reporting.obligationReport.totalAmountDue));
     fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo khoản nộp' }));
     await screen.findByText('30/120 (25%)');
-    fireEvent.change(screen.getByLabelText('Báo cáo khoản nộp: nộp từ'), { target: { value: '2026-12-01T08:30' } });
-    fireEvent.change(screen.getByLabelText('Báo cáo khoản nộp: nộp đến'), { target: { value: '2026-12-31T17:45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText(/Nộp từ/), { target: { value: '2026-12-01T08:30' } });
+    fireEvent.change(dialog.getByLabelText(/Nộp đến/), { target: { value: '2026-12-31T17:45' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lọc' }));
     await waitFor(() => expect(reportingApi.getPaymentReport).toHaveBeenLastCalledWith(
       expect.objectContaining({
         paidFrom: '2026-12-01T08:30:00',
@@ -128,12 +154,53 @@ describe('ReportingPage', () => {
         status: 'VALID',
       }),
     ));
+    const p = reportingApi.getPaymentReport.mock.calls.at(-1)[0];
+    expect(p).not.toHaveProperty('status');
     fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel khoản nộp' }));
     await waitFor(() => expect(reportingApi.exportPaymentReport).toHaveBeenCalledWith(
       expect.objectContaining({
         paidFrom: '2026-12-01T08:30:00',
         paidTo: '2026-12-31T17:45:00',
       }),
+    ));
+  });
+
+  it('obligation detail pagination ("Sau") calls listObligations with page 1 without unpaidOnly/overdue', async () => {
+    // Local 2-page override so the ServerTable "Sau" next-page button is enabled;
+    // the shared fixture (and existing tests) stay untouched.
+    listObligations.mockResolvedValue({
+      ...billing.obligationPage, totalElements: 21, totalPages: 2,
+    });
+    renderWithProviders(<ReportingPage />);
+    await screen.findByText(formatVnd(reporting.obligationReport.totalAmountDue));
+    await waitFor(() => expect(listObligations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 0, size: 20 }),
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    await waitFor(() => expect(listObligations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, size: 20 }),
+    ));
+    const lastParams = listObligations.mock.calls.at(-1)[0];
+    expect(lastParams).not.toHaveProperty('unpaidOnly');
+    expect(lastParams).not.toHaveProperty('overdue');
+  });
+
+  it('payment detail pagination ("Sau") calls listPayments with page 1 and status VALID', async () => {
+    // Local 2-page override so the ServerTable "Sau" next-page button is enabled;
+    // the shared fixture (and existing tests) stay untouched.
+    listPayments.mockResolvedValue({
+      ...billing.paymentPage, totalElements: 21, totalPages: 2,
+    });
+    renderWithProviders(<ReportingPage />);
+    await screen.findByText(formatVnd(reporting.obligationReport.totalAmountDue));
+    fireEvent.click(screen.getByRole('tab', { name: 'Báo cáo khoản nộp' }));
+    await screen.findByText('30/120 (25%)');
+    await waitFor(() => expect(listPayments).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 0, size: 20, status: 'VALID' }),
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    await waitFor(() => expect(listPayments).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, size: 20, status: 'VALID' }),
     ));
   });
 

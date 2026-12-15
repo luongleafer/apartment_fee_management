@@ -13,6 +13,11 @@ import PropTypes from 'prop-types';
 import React, { useState, useEffect } from 'react';
 import AdminNavbarLinks from 'components/navbar/NavbarLinksAdmin';
 
+export const navbarWidths = (collapsed) => ({
+  xl: collapsed ? 'calc(100vw - 130px)' : 'calc(100vw - 350px)',
+  '2xl': collapsed ? 'calc(100vw - 145px)' : 'calc(100vw - 365px)',
+});
+
 export default function Navbar(props) {
   const [scrolled, setScrolled] = useState(false);
 
@@ -24,7 +29,7 @@ export default function Navbar(props) {
     };
   });
 
-  const { secondary, message, brandText } = props;
+  const { secondary, message, brandText, collapsed = false } = props;
 
   // Here are all the props that may change depending on navbar's type or state.(secondary, variant, scrolled)
   let mainText = useColorModeValue('navy.700', 'white');
@@ -60,10 +65,6 @@ export default function Navbar(props) {
       borderRadius='16px'
       borderWidth='1.5px'
       borderStyle='solid'
-      transitionDelay='0s, 0s, 0s, 0s'
-      transitionDuration=' 0.25s, 0.25s, 0.25s, 0s'
-      transition-property='box-shadow, background-color, filter, border'
-      transitionTimingFunction='linear, linear, linear, linear'
       alignItems={{ xl: 'center' }}
       display={secondary ? 'block' : 'flex'}
       minH='75px'
@@ -86,8 +87,7 @@ export default function Navbar(props) {
         base: 'calc(100vw - 6%)',
         md: 'calc(100vw - 8%)',
         lg: 'calc(100vw - 6%)',
-        xl: 'calc(100vw - 350px)',
-        '2xl': 'calc(100vw - 365px)',
+        ...navbarWidths(collapsed),
       }}>
       <Flex
         w='100%'
@@ -148,6 +148,7 @@ export default function Navbar(props) {
 }
 
 Navbar.propTypes = {
+  collapsed: PropTypes.bool,
   brandText: PropTypes.string,
   variant: PropTypes.string,
   secondary: PropTypes.bool,

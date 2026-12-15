@@ -1,41 +1,24 @@
 import React, { useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  HStack,
-  Input,
-  Select,
-  Spinner,
-  Table,
-  Tbody,
-  Td,
-  Text,
-  Th,
-  Thead,
-  Tr,
-} from '@chakra-ui/react';
+import { Alert, Box, Button, Flex, useDisclosure } from '@chakra-ui/react';
 import ConfirmModal from 'components/modals/ConfirmModal';
-import { getPageRange } from 'services/pagination';
+import ServerTable from 'components/tables/ServerTable';
 import { parseApiError } from 'services/apiErrors';
 import { formatEnumLabel, formatVnd } from 'utils/formatters';
 import { useFeeTypeMutations, useFeeTypesQuery } from 'hooks/admin/useAdminFee';
 import FeeTypeModal from './FeeTypeModal';
+import { FeeTypeFilterModal } from './FilterModal';
+import { feeTypeColumns } from './ColumnsData';
 
 export default function FeeTypeList({ canWrite = false }) {
   const [params, setParams] = useState({ page: 0, size: 20 });
-  const [nameInput, setNameInput] = useState('');
-  const [calcMethodFilter, setCalcMethodFilter] = useState('');
-  const [activeFilter, setActiveFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deactivating, setDeactivating] = useState(null);
   const [formError, setFormError] = useState(null);
   const [actionError, setActionError] = useState(null);
+  const filterModal = useDisclosure();
   const query = useFeeTypesQuery(params);
   const mutations = useFeeTypeMutations();
-  const rows = query.data?.content || [];
-  const pageRange = getPageRange(query.data || { page: params.page, size: params.size });
 
   const openCreate = () => {
     setEditing(null);
@@ -47,16 +30,27 @@ export default function FeeTypeList({ canWrite = false }) {
     setFormError(null);
     setModalOpen(true);
   };
-  const applyFilters = (event) => {
-    event.preventDefault();
+
+  const handleSearch = ({ keyword, page }) =>
+    setParams((current) => ({
+      ...current,
+      page: page ?? 0,
+      // GET /fee-types filters by `name`, never `keyword`.
+      name: keyword?.trim() || undefined,
+    }));
+
+  const handlePageChange = (page) =>
+    setParams((current) => ({ ...current, page }));
+
+  // Merge into current params so the name search filter survives; pick only
+  // known keys (the modal also sends filterLogic, which is never forwarded).
+  const handleFilterSuccess = (values = {}) =>
     setParams((current) => ({
       ...current,
       page: 0,
-      name: nameInput.trim() || undefined,
-      calcMethod: calcMethodFilter || undefined,
-      active: activeFilter === '' ? undefined : activeFilter === 'true',
+      calcMethod: values.calcMethod || undefined,
+      active: values.active === undefined ? undefined : values.active === 'true',
     }));
-  };
 
   const handleSave = async (payload) => {
     setFormError(null);
@@ -83,92 +77,75 @@ export default function FeeTypeList({ canWrite = false }) {
     }
   };
 
-  if (query.isLoading) return <Spinner aria-label="Đang tải loại phí" />;
-  if (query.isError) {
-    return <Alert status="error">{parseApiError(query.error).message || 'Không tải được danh sách loại phí.'}</Alert>;
-  }
+  const formatCell = (row, accessor) => {
+    switch (accessor) {
+      case 'name':
+        return row.name ?? '';
+      case 'calcMethod':
+        return formatEnumLabel(row.calcMethod);
+      case 'unitPrice':
+        return formatVnd(row.unitPrice);
+      case 'isActive':
+        return row.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động';
+      default:
+        return row[accessor] ?? '';
+    }
+  };
 
   return (
     <Box>
-      <form onSubmit={applyFilters}>
-        <HStack mb={4} align="end" wrap="wrap">
-          <Input
-            aria-label="Tên loại phí"
-            placeholder="Tìm theo tên"
-            value={nameInput}
-            onChange={(event) => setNameInput(event.target.value)}
-            maxW="260px"
-          />
-          <Select
-            name="calcMethod"
-            aria-label="Lọc cách tính"
-            maxW="220px"
-            value={calcMethodFilter}
-            onChange={(event) => setCalcMethodFilter(event.target.value)}
-          >
-            <option value="">Tất cả cách tính</option>
-            {['PER_M2', 'PER_VEHICLE', 'IMPORTED', 'VOLUNTARY'].map((method) => (
-              <option key={method} value={method}>{formatEnumLabel(method)}</option>
-            ))}
-          </Select>
-          <Select
-            name="active"
-            aria-label="Lọc trạng thái loại phí"
-            maxW="220px"
-            value={activeFilter}
-            onChange={(event) => setActiveFilter(event.target.value)}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="true">Đang hoạt động</option>
-            <option value="false">Ngừng hoạt động</option>
-          </Select>
-          <Button type="submit">Lọc</Button>
-          {canWrite && <Button onClick={openCreate}>Tạo loại phí</Button>}
-        </HStack>
-      </form>
-      {actionError && <Alert status="error" mb={3}>{actionError}</Alert>}
-      <Table variant="simple">
-        <Thead>
-          <Tr>
-            <Th>Tên</Th><Th>Cách tính</Th><Th>Đơn giá</Th><Th>Trạng thái</Th>
-            {canWrite && <Th>Thao tác</Th>}
-          </Tr>
-        </Thead>
-        <Tbody>
-          {rows.length === 0 && (
-            <Tr><Td colSpan={canWrite ? 5 : 4}>Chưa có loại phí nào</Td></Tr>
-          )}
-          {rows.map((row) => (
-            <Tr key={row.id}>
-              <Td>{row.name}</Td>
-              <Td>{formatEnumLabel(row.calcMethod)}</Td>
-              <Td>{formatVnd(row.unitPrice)}</Td>
-              <Td>{row.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</Td>
-              {canWrite && (
-                <Td>
-                  <Button size="sm" mr={2} onClick={() => openEdit(row)}>Sửa</Button>
+      {actionError && (
+        <Alert status="error" mb={3}>
+          {actionError}
+        </Alert>
+      )}
+      <ServerTable
+        title="Loại phí"
+        columnsConfig={feeTypeColumns}
+        tableData={query.data?.content || []}
+        pageMeta={query.data}
+        queryLoading={query.isLoading}
+        queryError={query.error}
+        emptyText="Chưa có loại phí nào"
+        searchLabel="Tên loại phí"
+        searchPlaceholder="Tìm theo tên"
+        onSearch={handleSearch}
+        onPageChange={handlePageChange}
+        createLabel={canWrite ? 'Tạo loại phí' : undefined}
+        onCreate={openCreate}
+        onFilter={filterModal.onOpen}
+        formatCell={formatCell}
+        renderActions={
+          canWrite
+            ? (row) => (
+                <Flex gap="4px" flexWrap="wrap">
+                  <Button size="sm" onClick={() => openEdit(row)}>
+                    Sửa
+                  </Button>
                   {row.isActive && (
-                    <Button size="sm" colorScheme="red" onClick={() => setDeactivating(row)}>
+                    <Button
+                      size="sm"
+                      colorScheme="red"
+                      onClick={() => setDeactivating(row)}
+                    >
                       Vô hiệu hóa
                     </Button>
                   )}
-                </Td>
-              )}
-            </Tr>
-          ))}
-        </Tbody>
-      </Table>
-      <HStack mt={3}>
-        <Button size="sm" isDisabled={params.page === 0} onClick={() => setParams((p) => ({ ...p, page: p.page - 1 }))}>
-          Trước
-        </Button>
-        <Text aria-live="polite">
-          {pageRange.from}–{pageRange.to} / {query.data?.totalElements || 0}
-        </Text>
-        <Button size="sm" isDisabled={(query.data?.totalPages || 0) <= params.page + 1} onClick={() => setParams((p) => ({ ...p, page: p.page + 1 }))}>
-          Sau
-        </Button>
-      </HStack>
+                </Flex>
+              )
+            : undefined
+        }
+      />
+      <FeeTypeFilterModal
+        key={String(filterModal.isOpen)}
+        isOpen={filterModal.isOpen}
+        onClose={filterModal.onClose}
+        onFilterSuccess={handleFilterSuccess}
+        initialValues={{
+          calcMethod: params.calcMethod ?? 'None',
+          active: params.active === undefined ? 'None' : String(params.active),
+        }}
+      />
       {canWrite && (
         <>
           <FeeTypeModal

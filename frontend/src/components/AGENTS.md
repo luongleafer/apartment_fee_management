@@ -32,23 +32,32 @@ preserve `default` exports.
   visible, so required/ordering validation and `04#chung`'s date format are
   unchanged. Use it instead of `type="date"` (whose `mm/dd/yyyy` rendering
   follows the browser locale and cannot be forced).
-- `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal`
-  (see [modals/AGENTS.md](modals/AGENTS.md)).
+- `modals/` — `BaseModal`, `ConfirmModal`, `FilterModal` (shared by the
+  user/apartment/residence screens and the fee/billing/reporting wrappers;
+  see [modals/AGENTS.md](modals/AGENTS.md)).
 - `tables/ServerTable.js` — shared server-rendered (server-paginated)
-  table shell for the apartment/residence admin screens, plus
+  table shell for the apartment/residence admin screens, now also used by
+  the fee/ lists, the billing/ lists and the reporting/ detail tables.
+  Pagination calls `onPageChange` when passed, else falls back to
+  `onSearch({page})`; the search box renders only when `onSearch` is passed
+  (lists without a keyword API pass only `onPageChange`). Plus
   `getPaginationItems` and the `toFormError`/`isFormError` form-error
   helpers (`parseApiError`: per-field errors, server message otherwise;
   `toFormError(error, isMappedField?)` keeps the summary when any
   `errors[]` entry is unmapped — the residence tables pass a predicate,
   other consumers keep the legacy per-field-only behaviour).
-- `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking)
+- `navbar/` — `Navbar.js` (breadcrumb + active route title + scroll tracking;
+  its width responds to the `collapsed` prop passed by the admin layout)
   and `NavbarLinksAdmin.js` (`SidebarResponsive`, logout that
   immediately calls `clearSession()` + `queryClient.clear()` and navigates to
   `/auth/sign-in`).
 - `scrollbar/Scrollbar.js` — presentational `renderTrack`/`renderThumb`/`renderView`
   for `react-custom-scrollbars-2`.
 - `sidebar/` — `Sidebar.js` (`Sidebar` fixed desktop + `SidebarResponsive`
-  mobile drawer) and `components/` (`Brand.js`, `Content.js`, `Links.js`).
+  mobile drawer; the desktop sidebar is collapsible to an icon rail, state
+  owned by the layout via `SidebarContext` (`toggleSidebar`, true =
+  collapsed) with an internal-state fallback when no provider is present)
+  and `components/` (`Brand.js`, `Content.js`, `Links.js`).
   `Links.js` receives its routes as a prop from the layouts (it does not import `src/routes.js`) and renders entries with `/admin`
   or `/auth` layout **and** an `icon`; active matching is segment-exact
   (`isActivePath`: `pathname === layout + path` or `startsWith(path + '/')`).
