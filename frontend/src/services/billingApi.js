@@ -85,8 +85,9 @@ export function getReceipt(id) {
 
 // GET /payments list (backend PaymentController.list; billing.md
 // "GET /payments"). Whitelist only: periodId, periodType, feeTypeId,
-// feeTypeCalcMethod, paidFrom, paidTo, apartmentId + page/size/sort.
-// Elements have the same shape as GET /payments/{id}.
+// feeTypeCalcMethod, paidFrom, paidTo, apartmentId, status (planned in
+// billing.md for reporting reconciliation; omitted when not given) +
+// page/size/sort. Elements have the same shape as GET /payments/{id}.
 export function listPayments({
   periodId,
   periodType,
@@ -95,6 +96,7 @@ export function listPayments({
   paidFrom,
   paidTo,
   apartmentId,
+  status,
   page,
   size,
   sort,
@@ -103,7 +105,7 @@ export function listPayments({
     page,
     size,
     sort,
-    filters: { periodId, periodType, feeTypeId, feeTypeCalcMethod, paidFrom, paidTo, apartmentId },
+    filters: { periodId, periodType, feeTypeId, feeTypeCalcMethod, paidFrom, paidTo, apartmentId, status },
   });
   return api.get('/payments', { params }).then((response) =>
     normalizePageResponse(response.data, params),

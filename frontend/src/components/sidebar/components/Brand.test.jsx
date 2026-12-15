@@ -9,4 +9,10 @@ describe('Brand', () => {
 
     expect(screen.getByText('BlueMoon')).toBeInTheDocument();
   });
+
+  it('does not render the BlueMoon text when collapsed', () => {
+    renderWithProviders(<Brand collapsed />);
+
+    expect(screen.queryByText('BlueMoon')).not.toBeInTheDocument();
+  });
 });

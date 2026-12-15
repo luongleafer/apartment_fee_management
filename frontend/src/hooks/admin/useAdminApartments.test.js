@@ -101,6 +101,7 @@ describe('useApartmentMutations', () => {
     expect(fn).toHaveBeenCalledTimes(1);
     expect(fn.mock.calls[0].slice(0, calledWith.length)).toEqual(calledWith);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.apartments.root });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.reports.root });
   });
 
   it('does not invalidate when a mutation fails', async () => {
@@ -148,6 +149,7 @@ describe('apartment owners hooks', () => {
     await act(async () => { await result.current.create.mutateAsync({ apartmentId: 1, payload: ownerPayload }); });
     expect(createApartmentOwner).toHaveBeenCalledWith(1, ownerPayload);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.apartments.root });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.reports.root });
   });
 
   it('owner update calls updateApartmentOwner(id, payload) and invalidates apartments root', async () => {
@@ -157,5 +159,6 @@ describe('apartment owners hooks', () => {
     await act(async () => { await result.current.update.mutateAsync({ id: 501, payload: ownerPayload }); });
     expect(updateApartmentOwner).toHaveBeenCalledWith(501, ownerPayload);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.apartments.root });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.reports.root });
   });
 });

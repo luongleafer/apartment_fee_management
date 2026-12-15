@@ -91,6 +91,7 @@ describe('useAdminBilling', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.obligations.root });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.payments.root });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.periods.root });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.reports.root });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.payments.receipt(1001) });
   });
 });

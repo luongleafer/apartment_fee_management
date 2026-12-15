@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useContext, useState } from 'react';
+import { SidebarContext } from 'contexts/SidebarContext';
 
 // chakra imports
 import {
@@ -12,6 +13,7 @@ import {
   useDisclosure,
   DrawerContent,
   DrawerCloseButton,
+  IconButton,
 } from '@chakra-ui/react';
 import Content from 'components/sidebar/components/Content';
 import {
@@ -23,12 +25,29 @@ import { Scrollbars } from 'react-custom-scrollbars-2';
 import PropTypes from 'prop-types';
 
 // Assets
-import { IoMenuOutline } from 'react-icons/io5';
+import {
+  IoChevronBackOutline,
+  IoChevronForwardOutline,
+  IoMenuOutline,
+} from 'react-icons/io5';
 
 function Sidebar(props) {
   const { routes } = props;
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  // External mode when a layout provides SidebarContext: toggleSidebar
+  // === true means the sidebar is collapsed (icon rail). Without a
+  // provider, fall back to the internal state above.
+  const sidebarContext = useContext(SidebarContext);
+  const external =
+    sidebarContext &&
+    typeof sidebarContext.setToggleSidebar === 'function';
+  const collapsed = external
+    ? sidebarContext.toggleSidebar
+    : internalCollapsed;
+  const setCollapsed = external
+    ? sidebarContext.setToggleSidebar
+    : setInternalCollapsed;
 
-  let variantChange = '0.2s linear';
   let shadow = useColorModeValue(
     '14px 17px 40px 4px rgba(112, 144, 176, 0.08)',
     'unset',
@@ -46,14 +65,15 @@ function Sidebar(props) {
       minH="100%"
     >
       <Box
+        id="bluemoon-sidebar"
         bg={sidebarBg}
-        transition={variantChange}
-        w="300px"
+        w={collapsed ? '80px' : '300px'}
         h="100vh"
         m={sidebarMargins}
         minH="100%"
         overflowX="hidden"
         boxShadow={shadow}
+        position="relative"
       >
         <Scrollbars
           autoHide
@@ -61,8 +81,29 @@ function Sidebar(props) {
           renderThumbVertical={renderThumb}
           renderView={renderView}
         >
-          <Content routes={routes} />
+          <Content routes={routes} collapsed={collapsed} />
         </Scrollbars>
+        <IconButton
+          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          aria-expanded={!collapsed}
+          aria-controls="bluemoon-sidebar"
+          icon={
+            <Icon
+              as={collapsed ? IoChevronForwardOutline : IoChevronBackOutline}
+              w="24px"
+              h="24px"
+            />
+          }
+          size="md"
+          borderRadius="full"
+          bg={sidebarBg}
+          boxShadow={shadow}
+          position="absolute"
+          top="16px"
+          right={collapsed ? '20px' : '8px'}
+          zIndex="10"
+          onClick={() => setCollapsed((prev) => !prev)}
+        />
       </Box>
     </Box>
   );

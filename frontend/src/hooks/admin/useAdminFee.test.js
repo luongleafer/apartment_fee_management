@@ -69,6 +69,7 @@ describe('useAdminFee', () => {
     expect(createFeeType).toHaveBeenCalledWith({ name: 'Phí mới' });
     expect(deactivateFeeType).toHaveBeenCalledWith(4);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.feeTypes.root });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.reports.root });
   });
 
   it('caches server periods under adminKeys and invalidates on fee changes', async () => {
@@ -88,5 +89,6 @@ describe('useAdminFee', () => {
     });
     expect(updatePeriodFees).toHaveBeenCalledWith(7, []);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.periods.root });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: adminKeys.reports.root });
   });
 });

@@ -48,8 +48,15 @@ wrapper around a caller-supplied blob-export request, not server state.
   `adminKeys.payments.root`), receipt-by-id query (`GET /payments/{id}`,
   role=all), and the period-notices query (periodId + params);
   `useBillingMutations` provides publish/close, `createPayment`, and
-  `cancelPayment`, invalidating the shared period, obligation, and payment
-  roots (plus the payment receipt detail).
+  `cancelPayment`, invalidating the shared period, obligation, payment
+  roots (plus the payment receipt detail) and `adminKeys.reports.root`
+  (fee/period and apartment/owner mutations do the same for reports).
+- `useAdminReporting.js` — `useReportSummaryQuery()` →
+  `GET /reports/summary`, `useObligationReportQuery(filters)` →
+  `GET /reports/obligations`, `usePaymentReportQuery(filters)` →
+  `GET /reports/payments` via `services/reportingApi.js`; keys are
+  `adminKeys.reports.*`. Read-only (no mutations); Excel exports go through
+  `useBlobExport` in the consuming views.
 - `useAdminUsers.js` — `useUsersQuery(params)` + `useUserMutations()`
   (`create`, `update({ id, payload })`, `changeRole`, `changeStatus`,
   `resetPassword`) via `services/identityApi.js` (`listAdminUsers`/

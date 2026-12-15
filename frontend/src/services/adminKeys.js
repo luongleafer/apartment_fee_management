@@ -2,7 +2,14 @@
 // Keep list keys nested under the resource root so a single
 // invalidateQueries({ queryKey: adminKeys.users.root }) refreshes every
 // filtered/unfiltered variant.
-import { buildPageQuery } from 'services/pagination';
+import { buildPageQuery, buildQueryParams } from 'services/pagination';
+
+// Normalized filter object for report keys (no page/size/sort).
+function buildQueryParamsForReport(filters = {}, fields) {
+  return buildQueryParams(
+    fields.reduce((acc, field) => ({ ...acc, [field]: filters[field] }), {}),
+  );
+}
 
 export const adminKeys = {
   users: {
@@ -125,10 +132,35 @@ export const adminKeys = {
           paidFrom: filters.paidFrom,
           paidTo: filters.paidTo,
           apartmentId: filters.apartmentId,
+          status: filters.status,
         },
       }),
     ],
     receipt: (id) => ['admin', 'payments', 'receipt', id],
+  },
+  reports: {
+    root: ['admin', 'reports'],
+    summary: ['admin', 'reports', 'summary'],
+    obligations: (filters = {}) => [
+      'admin',
+      'reports',
+      'obligations',
+      buildQueryParamsForReport(filters, ['periodId', 'feeTypeId', 'apartmentId', 'status', 'unpaidOnly', 'overdue']),
+    ],
+    payments: (filters = {}) => [
+      'admin',
+      'reports',
+      'payments',
+      buildQueryParamsForReport(filters, [
+        'periodId',
+        'periodType',
+        'feeTypeId',
+        'feeTypeCalcMethod',
+        'paidFrom',
+        'paidTo',
+        'apartmentId',
+      ]),
+    ],
   },
   apartments: {
     root: ['admin', 'apartments'],

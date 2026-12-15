@@ -22,7 +22,8 @@ import { getPageRange } from 'services/pagination';
 // Windowed page list copied from views/admin/user/UserTable.js: first/last
 // plus current +/-2 with ellipsis markers. Server-side pagination only —
 // this component renders the fetched page and never slices/searches/sorts
-// client-side.
+// client-side. Pagination uses onPageChange when passed (decoupled from the
+// search box, which renders only with onSearch), else falls back to onSearch.
 export function getPaginationItems(currentPage, totalPages) {
   if (!totalPages || totalPages <= 1) {
     return totalPages === 1 ? [0] : [];
@@ -84,6 +85,7 @@ export default function ServerTable({
   searchLabel = 'Tìm kiếm',
   searchPlaceholder = 'Tìm kiếm',
   onSearch,
+  onPageChange,
   createLabel,
   onCreate,
   onFilter,
@@ -104,7 +106,8 @@ export default function ServerTable({
   const totalElements = pageMeta?.totalElements ?? tableData.length;
   const { from, to } = getPageRange({ page, size, totalElements });
 
-  const changePage = (nextPage) => onSearch?.({ page: nextPage });
+  const changePage = (nextPage) =>
+    onPageChange ? onPageChange(nextPage) : onSearch?.({ page: nextPage });
 
   const debouncedSearch = (value) => {
     clearTimeout(searchTimer.current);
@@ -114,14 +117,31 @@ export default function ServerTable({
   };
 
   return (
-    <Card flexDirection="column" w="100%" px="0px" overflowX={{ sm: 'scroll', lg: 'hidden' }}>
+    <Card
+      flexDirection="column"
+      w="100%"
+      px="0px"
+      overflowX={{ sm: 'scroll', lg: 'hidden' }}
+    >
       <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
-        <Text color={textColor} fontSize="22px" fontWeight="700" lineHeight="100%">
+        <Text
+          color={textColor}
+          fontSize="22px"
+          fontWeight="700"
+          lineHeight="100%"
+        >
           {title}
         </Text>
       </Flex>
 
-      <Flex px="25px" mb="12px" justifyContent="space-between" align="center" flexWrap="wrap" gap="8px">
+      <Flex
+        px="25px"
+        mb="12px"
+        justifyContent="space-between"
+        align="center"
+        flexWrap="wrap"
+        gap="8px"
+      >
         <Flex align="center" gap="8px" flexWrap="wrap">
           {createLabel && onCreate && (
             <ActionButton onClick={onCreate}>{createLabel}</ActionButton>
@@ -159,7 +179,13 @@ export default function ServerTable({
 
       {queryLoading ? (
         <Flex justify="center" align="center" py="20px">
-          <Spinner thickness="4px" speed="0.65s" emptyColor="gray.200" color="blue.500" size="xl" />
+          <Spinner
+            thickness="4px"
+            speed="0.65s"
+            emptyColor="gray.200"
+            color="blue.500"
+            size="xl"
+          />
         </Flex>
       ) : (
         <>
@@ -168,14 +194,20 @@ export default function ServerTable({
               <Tr>
                 {columnsConfig.map(({ Header, accessor }) => (
                   <Th key={accessor} pe="10px" borderColor={borderColor}>
-                    <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
+                    <Text
+                      fontSize={{ sm: '10px', lg: '12px' }}
+                      color="gray.400"
+                    >
                       {Header}
                     </Text>
                   </Th>
                 ))}
                 {renderActions && (
                   <Th pe="10px" borderColor={borderColor}>
-                    <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
+                    <Text
+                      fontSize={{ sm: '10px', lg: '12px' }}
+                      color="gray.400"
+                    >
                       Thao tác
                     </Text>
                   </Th>
@@ -185,7 +217,10 @@ export default function ServerTable({
             <Tbody>
               {tableData.length === 0 && (
                 <Tr>
-                  <Td colSpan={columnsConfig.length + (renderActions ? 1 : 0)} textAlign="center">
+                  <Td
+                    colSpan={columnsConfig.length + (renderActions ? 1 : 0)}
+                    textAlign="center"
+                  >
                     <Text color={textColor} fontSize="sm" py="16px">
                       {emptyText}
                     </Text>
@@ -195,9 +230,15 @@ export default function ServerTable({
               {tableData.map((row, rowIndex) => (
                 <Tr key={row.id ?? rowIndex}>
                   {columnsConfig.map(({ accessor }) => (
-                    <Td key={accessor} fontSize={{ sm: '14px' }} borderColor="transparent">
+                    <Td
+                      key={accessor}
+                      fontSize={{ sm: '14px' }}
+                      borderColor="transparent"
+                    >
                       <Text color={textColor} fontSize="sm" fontWeight="700">
-                        {formatCell ? formatCell(row, accessor) : row[accessor] ?? ''}
+                        {formatCell
+                          ? formatCell(row, accessor)
+                          : (row[accessor] ?? '')}
                       </Text>
                     </Td>
                   ))}
@@ -211,9 +252,18 @@ export default function ServerTable({
             </Tbody>
           </Table>
 
-          <Flex justifyContent="center" align="center" gap="8px" mt={4} mb={4} flexWrap="wrap">
+          <Flex
+            justifyContent="center"
+            align="center"
+            gap="8px"
+            mt={4}
+            mb={4}
+            flexWrap="wrap"
+          >
             <Text fontSize="sm" color={textColor}>
-              {totalElements === 0 ? '0 trong 0' : `${from}–${to} trong ${totalElements}`}
+              {totalElements === 0
+                ? '0 trong 0'
+                : `${from}–${to} trong ${totalElements}`}
             </Text>
             <Button
               onClick={() => changePage(Math.max(page - 1, 0))}
@@ -248,7 +298,9 @@ export default function ServerTable({
               ),
             )}
             <Button
-              onClick={() => changePage(Math.min(page + 1, Math.max(totalPages - 1, 0)))}
+              onClick={() =>
+                changePage(Math.min(page + 1, Math.max(totalPages - 1, 0)))
+              }
               isDisabled={totalPages === 0 || page >= totalPages - 1}
               size="sm"
               variant="outline"

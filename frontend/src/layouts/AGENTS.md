@@ -10,7 +10,9 @@ not put page business logic here.
 
 - `admin/index.js` — `/admin/*` shell using `adminRoutes`, `Navbar` (logoText
   `'Bảng điều khiển BlueMoon'`; `brandText` is dynamic, from `getActiveRoute(adminRoutes)`;
-  "fixed" refers to the `fixed` prop), 290 px `xl` sidebar offset, fallback `/admin/dashboard`.
+  "fixed" refers to the `fixed` prop), `xl` sidebar offset driven by
+  `SidebarContext` `toggleSidebar` (true = collapsed: 300px expanded /
+  80px collapsed), fallback `/admin/dashboard`.
 - `auth/index.js` & `auth/Default.js` — public `/auth/*` shell (`authRoutes`,
   fallback `/auth/sign-in/`) plus the `AuthIllustration` split-screen wrapper
   (`illustrationBackground` prop). Keep auth routes outside `AuthGuard`.

@@ -34,8 +34,10 @@ export function useApartmentFloorsQuery() {
 
 export function useApartmentMutations() {
   const queryClient = useQueryClient();
-  const invalidate = () =>
+  const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: adminKeys.apartments.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.reports.root });
+  };
 
   return {
     create: useMutation({
@@ -63,8 +65,10 @@ export function useApartmentOwnersQuery(apartmentId, params) {
 
 export function useApartmentOwnerMutations() {
   const queryClient = useQueryClient();
-  const invalidate = () =>
+  const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: adminKeys.apartments.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.reports.root });
+  };
 
   return {
     create: useMutation({

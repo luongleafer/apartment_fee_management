@@ -61,7 +61,9 @@ export const RELATION_VALUES = [
 ];
 
 // Relations allowed for non-head members (HEAD transitions use HEAD_CHANGE).
-export const NON_HEAD_RELATION_VALUES = RELATION_VALUES.filter((v) => v !== 'HEAD');
+export const NON_HEAD_RELATION_VALUES = RELATION_VALUES.filter(
+  (v) => v !== 'HEAD',
+);
 
 export const RESIDENCE_TYPE_VALUES = ['PERMANENT', 'TEMPORARY'];
 

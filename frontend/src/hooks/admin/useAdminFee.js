@@ -55,8 +55,10 @@ export function usePeriodFeesQuery(id, enabled = true) {
 
 export function useFeeTypeMutations() {
   const queryClient = useQueryClient();
-  const invalidate = () =>
+  const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: adminKeys.feeTypes.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.reports.root });
+  };
   return {
     create: useMutation({ mutationFn: (payload) => createFeeType(payload), onSuccess: invalidate }),
     update: useMutation({
@@ -72,8 +74,10 @@ export function useFeeTypeMutations() {
 
 export function usePeriodMutations() {
   const queryClient = useQueryClient();
-  const invalidate = () =>
+  const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: adminKeys.periods.root });
+    queryClient.invalidateQueries({ queryKey: adminKeys.reports.root });
+  };
   return {
     create: useMutation({ mutationFn: createPeriod, onSuccess: invalidate }),
     update: useMutation({

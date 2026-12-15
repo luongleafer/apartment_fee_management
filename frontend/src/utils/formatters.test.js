@@ -2,6 +2,7 @@ import {
   ENUM_LABELS,
   formatDate,
   formatDateTime,
+  formatCount,
   formatEnumLabel,
   formatVnd,
   RESIDENCE_CHANGE_LABELS,
@@ -32,6 +33,15 @@ describe('formatVnd', () => {
     expect(formatVnd(-850000)).toBe('-850.000 đ');
     expect(formatVnd(' 850000 ')).toBe('850.000 đ');
     expect(formatVnd(1234567890)).toBe('1.234.567.890 đ');
+  });
+});
+
+describe('formatCount', () => {
+  it('formats integer counts with Vietnamese grouping, no suffix', () => {
+    expect(formatCount(1200)).toBe('1.200');
+    expect(formatCount(0)).toBe('0');
+    expect(formatCount(null)).toBe('');
+    expect(formatCount(1.5)).toBe('');
   });
 });
 
