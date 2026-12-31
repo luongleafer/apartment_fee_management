@@ -137,3 +137,7 @@ npm run build                          # Build bản production
 - [Thiết kế cơ sở dữ liệu (ERD)](docs/knowledge-base/03-erd.md)
 - [Quy ước API](docs/knowledge-base/04-api-conventions.md)
 - [Cài đặt & vận hành CSDL](docs/knowledge-base/06-database.md)
+
+## Mức sử dụng AI
+
+Hầu như toàn bộ mã nguồn và tài liệu của dự án được tạo/chỉnh sửa bởi các công cụ LLM và coding agent. Đội ngũ con người chịu trách nhiệm xác minh và quản lý logic nghiệp vụ, quản lý tiến độ và đảm bảo chất lượng.
